@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=cloudCommander
+Comment=Desktop client for AWS resources
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/cloudCommander %u
+Terminal=false
+Type=Application
+Icon=cloudCommander
+Categories=Utility;
+StartupWMClass=cloudCommander
+
+ 

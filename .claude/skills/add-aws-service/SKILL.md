@@ -1,6 +1,6 @@
 ---
 name: add-aws-service
-description: Add support for another AWS service (for example EC2, Lambda or CloudWatch metrics) or a new resource view to awsCommander. Use when a new service, resource list, detail view or AWS action is requested.
+description: Add support for another AWS service (for example EC2, Lambda or CloudWatch metrics) or a new resource view to cloudCommander. Use when a new service, resource list, detail view or AWS action is requested.
 ---
 
 # Add an AWS service

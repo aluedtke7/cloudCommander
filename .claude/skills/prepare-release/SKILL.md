@@ -1,6 +1,6 @@
 ---
 name: prepare-release
-description: Prepare a new awsCommander release - pick the version, preview the grouped release notes and check that everything is ready to tag. Use when the user wants to release, publish a new version or see the release notes for the next version.
+description: Prepare a new cloudCommander release - pick the version, preview the grouped release notes and check that everything is ready to tag. Use when the user wants to release, publish a new version or see the release notes for the next version.
 ---
 
 # Prepare a release

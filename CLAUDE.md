@@ -1,4 +1,4 @@
-# awsCommander
+# cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives access to AWS resources, similar to the AWS console but
 better at the things listed under "Product goals". First services: Step Functions and ECS, plus the CloudWatch
@@ -22,12 +22,15 @@ The roadmap, architecture and open questions are in [docs/PLAN.md](docs/PLAN.md)
 ## Stack
 
 - Go, Wails **v3.2.0** (pin the CLI, the Go module and `@wailsio/runtime` to the same version)
-- Go module path: `github.com/aluedtke7/awsCommander`, MIT license
+- Go module path: `github.com/aluedtke7/cloudCommander`, MIT license
 - Svelte 5 with TypeScript and Vite
 - AWS SDK for Go v2. No calls to the `aws` CLI and no scraping of the console.
 
 Wails v3 differs a lot from v2 and most examples online are for v2. Check the v3.2.0 module source
 (`go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3`) before using an API from memory.
+
+Commands: `wails3 build` creates `frontend/bindings` and `frontend/dist`, which are not in Git but needed to compile and
+test. Then `wails3 task test` runs all checks. Translations are in `frontend/src/locales`, used by Go (menus) and Svelte.
 
 ## Product goals
 

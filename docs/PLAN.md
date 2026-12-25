@@ -1,14 +1,18 @@
 # Plan
 
-Stand: 25.12.2026. Die Entwürfe sind freigegeben, Meilenstein 0 ist abgeschlossen. Es gibt noch keinen
-Anwendungscode. Als Nächstes folgt Meilenstein 1.
+Stand: 25.12.2026. Die Entwürfe sind freigegeben, Meilenstein 0 ist abgeschlossen. Das Grundgerüst
+(Meilenstein 1) steht und ist auf macOS geprüft. Offen sind der erste Lauf der GitHub Actions und ein Blick auf die App
+unter Windows und Linux.
 
 ## Entscheidungen
 
 | Thema | Entscheidung |
 |---|---|
+| Name | cloudCommander. „AWS“ gehört nach den Markenregeln von AWS nicht in Produktnamen |
+| App-Symbol | Wolke mit Start (links) und Logs (rechts), wählbar in Glas (Standard), Flach und Neon. Quellen in `build/icons` |
 | Plattformen | macOS nur Apple Silicon, Linux und Windows jeweils x86-64 und ARM64 |
-| Repository | Öffentlich unter `github.com/aluedtke7/awsCommander`, MIT-Lizenz, Updates über GitHub Releases |
+| Repository | Öffentlich unter `github.com/aluedtke7/cloudCommander`, MIT-Lizenz, Updates über GitHub Releases |
+| Git-Hash | SHA-1. SHA-256 ist bei GitHub erst eine Vorschau (Stand Dezember 2026) und später nicht mehr änderbar |
 | Signierung | Vorerst keine Apple- oder Windows-Zertifikate |
 | Sprache | Deutsch und Englisch, umschaltbar, Standard ist die Systemsprache |
 | AWS-Anmeldung | IAM Identity Center (SSO), Profile aus `~/.aws`, AssumeRole mit MFA, Access Keys im Schlüsselbund |
@@ -108,6 +112,9 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 
 ## Bekannte Grenzen
 
+- Go 1.27 verlangt macOS 13 oder neuer.
+- Das gewählte App-Symbol gilt nur bei laufender App. Unter Linux kommt es fest aus der `.desktop`-Datei, die Auswahl
+  ist dort ausgeblendet.
 - **Unsignierte App:** macOS und Windows warnen beim ersten Start. Auf dem Mac muss die App in den
   Systemeinstellungen freigegeben werden. Ob Updates ohne erneute Warnung laufen, wird in Meilenstein 2 geprüft.
 - **ECS-Anzeige in der Liste:** AWS liefert sie nicht mit. Die App muss dafür den Verlauf je Execution abrufen. Sie
