@@ -26,6 +26,10 @@ var (
 // mfaDuration is how long a sign-in with an MFA code lasts.
 const mfaDuration = 12 * time.Hour
 
+// maxRoleDuration is what AWS allows if a role is assumed with temporary
+// credentials. The app renews them anyway, so it never needs more.
+const maxRoleDuration = time.Hour
+
 // plan says how a stage gets its credentials and what the user has to do for it.
 type plan struct {
 	provider aws.CredentialsProvider
@@ -97,7 +101,7 @@ func (s *Service) profilePlan(ctx context.Context, p *config.SharedConfig, regio
 				o.RoleSessionName = p.RoleSessionName
 			}
 			if p.RoleDurationSeconds != nil {
-				o.Duration = *p.RoleDurationSeconds
+				o.Duration = min(*p.RoleDurationSeconds, maxRoleDuration)
 			}
 		}), nil
 	case p.SSOSession != nil && p.SSOAccountID != "":

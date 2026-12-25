@@ -19,7 +19,12 @@
   import { stages } from "./lib/stages.svelte";
 
   const mac = $derived(preferences.view.activeStyle === "macos");
-  const methods = [Method.MethodSSO, Method.MethodProfile, Method.MethodRole, Method.MethodKey] as const;
+  const methods = [
+    [Method.MethodSSO, "person"],
+    [Method.MethodProfile, "document"],
+    [Method.MethodRole, "swap"],
+    [Method.MethodKey, "key"],
+  ] as const;
 
   // Most users have one Identity Center, so start with the one in use.
   const known = stages.views.find((v) => v.stage.login.method === Method.MethodSSO)?.stage;
@@ -80,7 +85,7 @@
   function choose(name: string) {
     profile = name;
     const own = profiles.find((p) => p.name === name)?.region;
-    if (own && method !== Method.MethodSSO) region = own;
+    if (own && (method === Method.MethodProfile || method === Method.MethodRole)) region = own;
   }
 
   function changeSession() {
@@ -193,16 +198,15 @@
     if (complete && !adding) add();
   }}
 >
-  <h1 class={{ below: System.IsMac() }}>{t("addStage.title")}</h1>
-  <div class="columns">
-    <div class="methods" role="radiogroup" aria-labelledby="methods">
+  <div class="sidebar">
+    {#if System.IsMac()}<div class="titlebar"></div>{/if}
+    <div role="radiogroup" aria-labelledby="methods">
       <h2 id="methods">{t("stage.login")}</h2>
-      {#each methods as m (m)}
-        <div>
+      {#each methods as [m, icon] (m)}
+        <label>
           <input
             type="radio"
             name="method"
-            id="method-{m}"
             aria-describedby="method-{m}-note"
             checked={method === m}
             onchange={() => {
@@ -211,14 +215,17 @@
               choose(profile);
             }}
           />
-          <div>
-            <label for="method-{m}">{t(`method.${m}` as "method.sso")}</label>
-            <p id="method-{m}-note">{t(`method.${m}.note` as "method.sso.note")}</p>
-          </div>
-        </div>
+          <Icon name={icon} size={17} />
+          <span>
+            {t(`method.${m}` as "method.sso")}
+            <small id="method-{m}-note">{t(`method.${m}.note` as "method.sso.note")}</small>
+          </span>
+        </label>
       {/each}
     </div>
-
+  </div>
+  <div class="main">
+    <h1 class={{ titlebar: System.IsMac() }}>{t("addStage.title")}</h1>
     <div class="fields">
       {#if method === Method.MethodSSO}
         <Group title={t("addStage.step1")}>
@@ -339,68 +346,103 @@
       {/if}
       <Group title={t(method === Method.MethodSSO ? "addStage.step3" : "addStage.display")}>
         <Row label={t("stage.name")} for="name">
-          <input id="name" class="control" maxlength="30" placeholder="DEV" bind:value={name} />
+          <input id="name" class="control" maxlength="30" placeholder={t("addStage.name.hint")} bind:value={name} />
         </Row>
         <Row label={t("stage.color")}><ColorPicker value={color} onchange={(c) => (color = c)} /></Row>
       </Group>
     </div>
+    <footer>
+      <p class="error" role="alert">{error && t("signin.error", { error })}</p>
+      <Button onclick={() => Windows.CloseAddStage()}>{t("button.cancel")}</Button>
+      <Button type="submit" primary disabled={!complete || !!adding}>
+        {t(adding ? "addStage.checking" : "addStage.title")}
+      </Button>
+    </footer>
   </div>
-  <footer>
-    <p class="error" role="alert">{error && t("signin.error", { error })}</p>
-    <Button onclick={() => Windows.CloseAddStage()}>{t("button.cancel")}</Button>
-    <Button type="submit" primary disabled={!complete || !!adding}>
-      {t(adding ? "addStage.checking" : "addStage.title")}
-    </Button>
-  </footer>
 </form>
 
 <style>
   .window {
     height: 100%;
-    box-sizing: border-box;
-    padding: 14px;
     display: flex;
-    flex-direction: column;
-    gap: 14px;
     background: var(--panel);
   }
-  .mac {
-    padding: 0 22px 22px;
-  }
   .native {
-    background: var(--content);
+    background: transparent;
   }
-  h1 {
-    font-size: 17px;
+  .sidebar {
+    width: 236px;
+    flex: none;
+    box-sizing: border-box;
+    padding: 10px;
+    border-right: 1px solid var(--line);
+    background: var(--bg);
   }
-  /* Leaves room for the window buttons. */
-  .below {
-    padding-top: 42px;
+  .mac .sidebar {
+    padding-top: 0;
+    background: var(--sidebar);
+  }
+  /* The frosted glass of the window shows here. */
+  .mac.native .sidebar {
+    background: var(--glass);
+  }
+  .titlebar {
+    height: 52px;
+    flex: none;
     --wails-draggable: drag;
   }
   h2 {
-    font-size: inherit;
+    padding: 0 10px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
   }
-  .columns {
-    flex: 1;
-    min-height: 0;
+  /* The whole row shows the selection, so the radio button itself is hidden. */
+  label:has(input[type="radio"]) {
+    position: relative;
+    padding: 7px 10px;
     display: flex;
-    gap: 22px;
+    align-items: center;
+    gap: 10px;
+    border-radius: var(--radius);
   }
-  .methods {
-    width: 218px;
-    flex: none;
+  label:has(input[type="radio"]:checked) {
+    background: var(--selected);
+    font-weight: 600;
+  }
+  label:has(input[type="radio"]:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+  }
+  label :global(svg) {
+    color: var(--accent);
+  }
+  small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .main {
+    flex: 1;
+    min-width: 0;
+    padding: 14px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
-  .methods > div {
+  .mac .main {
+    padding: 0 20px 20px;
+    background: var(--content);
+  }
+  h1 {
     display: flex;
-    gap: 9px;
-  }
-  .methods input {
-    margin: 3px 0 0;
-    accent-color: var(--accent);
+    align-items: center;
+    font-size: 17px;
   }
   .fields {
     flex: 1;

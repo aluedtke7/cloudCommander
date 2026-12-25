@@ -166,5 +166,6 @@
   "addStage.keyWarning.text": "Use IAM Identity Center if you can. The key is only stored in the system's keychain.",
   "addStage.checking": "Checking …",
   "addStage.choose": "Please choose",
-  "stage.remove.confirm": "Remove"
+  "stage.remove.confirm": "Remove",
+  "addStage.name.hint": "e.g. DEV"
 }

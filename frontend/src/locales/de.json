@@ -122,7 +122,7 @@
   "method.profile": "Vorhandenes Profil",
   "method.profile.note": "Aus ~/.aws/config",
   "method.role": "Rolle annehmen",
-  "method.role.note": "AssumeRole, auf Wunsch mit MFA",
+  "method.role.note": "AssumeRole, auch mit MFA",
   "method.key": "Access Key",
   "method.key.note": "Gespeichert im Schlüsselbund",
   "protection.readonly": "Nur lesen",
@@ -166,5 +166,6 @@
   "addStage.keyWarning.text": "Wenn möglich, nutze IAM Identity Center. Der Schlüssel liegt nur im Schlüsselbund des Systems.",
   "addStage.checking": "Wird geprüft …",
   "addStage.choose": "Bitte wählen",
-  "stage.remove.confirm": "Entfernen"
+  "stage.remove.confirm": "Entfernen",
+  "addStage.name.hint": "z. B. DEV"
 }

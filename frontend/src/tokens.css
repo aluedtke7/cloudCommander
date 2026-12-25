@@ -6,6 +6,7 @@
   --text: #1b1f24;
   --muted: #5a626d;
   --line: #dde1e6;
+  --hint: #b3bac3;
   --accent: #0a5fd6;
   --accent-text: #ffffff;
   --selected: #e2edfd;
@@ -31,6 +32,7 @@
   --text: #f0f2f5;
   --muted: #aab2bd;
   --line: #3a3e45;
+  --hint: #6c747f;
   --accent: #5ba0ff;
   --accent-text: #0b1420;
   --selected: #26405f;
@@ -177,6 +179,8 @@ input {
   color: var(--muted);
 }
 
-.control::placeholder {
-  color: var(--muted);
+/* A hint must not look like a value. */
+.control::placeholder,
+select.control:has(option[value=""]:checked) {
+  color: var(--hint);
 }

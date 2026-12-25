@@ -175,6 +175,9 @@ func (f fakeSTS) AssumeRole(ctx context.Context, in *sts.AssumeRoleInput, _ ...f
 	if err != nil {
 		return nil, err
 	}
+	if c.SessionToken != "" && aws.ToInt32(in.DurationSeconds) > 3600 {
+		return nil, errors.New("the requested DurationSeconds exceeds the 1 hour session limit for roles assumed by role chaining")
+	}
 	if strings.HasSuffix(*in.RoleArn, "NeedsMFA") && c.SessionToken != "mfa" {
 		return nil, errors.New("AccessDenied")
 	}
@@ -545,6 +548,26 @@ mfa_serial = arn:aws:iam::`+devAccount+`:mfa/anna
 	}
 	if _, err := f.Add(t.Context(), profile("missing"), "", ""); err == nil {
 		t.Error("missing profile was accepted")
+	}
+}
+
+// AWS limits a role that is assumed with temporary credentials to one hour,
+// whatever the profile says.
+func TestLongDurationWithRoleChaining(t *testing.T) {
+	f := newFixture(t)
+	role := func(account, source string) string {
+		return "role_arn = arn:aws:iam::" + account + ":role/x\nsource_profile = " + source + "\nduration_seconds = 43200\n"
+	}
+	f.write(t, "config", "[profile web]\nsso_start_url = "+startURL+"\nsso_region = eu-central-1\nsso_account_id = "+devAccount+
+		"\nsso_role_name = ReadOnly\n[profile from-sso]\n"+role(prodAccount, "web")+
+		"[profile first]\n"+role(devAccount, "base")+"[profile from-role]\n"+role(prodAccount, "first")+
+		"[profile from-mfa]\n"+role(prodAccount, "base")+"mfa_serial = arn:aws:iam::"+devAccount+":mfa/anna\n")
+	f.write(t, "credentials", "[base]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n")
+	for _, name := range []string{"from-sso", "from-role", "from-mfa"} {
+		st := stage.Stage{Name: name, Region: "eu-central-1", Login: stage.Login{Method: stage.MethodProfile, Profile: name}}
+		if added, err := f.Add(t.Context(), st, "", "123456"); err != nil || added.AccountID != prodAccount {
+			t.Errorf("%s: account %q, %v", name, added.AccountID, err)
+		}
 	}
 }
 
