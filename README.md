@@ -4,6 +4,8 @@ Desktop app for macOS, Linux and Windows that gives quick access to AWS resource
 and their CloudWatch Logs. It is in early development: the app starts and remembers its settings, but does not connect
 to AWS yet.
 
+Installed versions update themselves from the GitHub releases, after asking you.
+
 The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
 
 ## Development

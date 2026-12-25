@@ -11,7 +11,7 @@ import (
 
 var (
 	system   = System{Language: locale.German, Style: StyleMac}
-	defaults = Settings{Language: LanguageSystem, Style: StyleSystem, Theme: ThemeSystem, Icon: IconGlass, RestoreWindow: true}
+	defaults = Settings{Language: LanguageSystem, Style: StyleSystem, Theme: ThemeSystem, Icon: IconGlass, RestoreWindow: true, CheckForUpdates: true}
 )
 
 func open(t *testing.T, path string, onChange func(View)) *Service {

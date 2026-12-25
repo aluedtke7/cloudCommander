@@ -8,10 +8,14 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/aluedtke7/cloudCommander/internal/settings"
+	"github.com/aluedtke7/cloudCommander/internal/update"
 	"github.com/aluedtke7/cloudCommander/internal/windowstate"
 )
 
-const settingsWindowName = "settings"
+const (
+	settingsWindowName = "settings"
+	updateWindowName   = "update"
+)
 
 // macWindow lets the page draw up to the window edge, with glass behind it.
 var macWindow = application.MacWindow{
@@ -24,6 +28,7 @@ type Windows struct {
 	app      *application.App
 	settings *settings.Service
 	tracker  *windowstate.Tracker
+	updates  *update.Service
 	main     *application.WebviewWindow
 }
 
@@ -127,6 +132,33 @@ func (w *Windows) CloseSettings() {
 	}
 }
 
+// openUpdate shows the update window, or brings it to the front.
+func (w *Windows) openUpdate() {
+	if window, ok := w.app.Window.GetByName(updateWindowName); ok {
+		window.Focus()
+		return
+	}
+	window := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:      updateWindowName,
+		Title:     w.text()["update.title"],
+		URL:       "/#update",
+		Width:     600,
+		Height:    460,
+		MinWidth:  480,
+		MinHeight: 320,
+		Mac:       macWindow,
+	})
+	window.SetMenu(nil)
+	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { w.updates.Dismiss() })
+}
+
+// CloseUpdate closes the update window.
+func (w *Windows) CloseUpdate() {
+	if window, ok := w.app.Window.GetByName(updateWindowName); ok {
+		window.Close()
+	}
+}
+
 // settingsChanged brings everything outside the web pages in line with view.
 func (w *Windows) settingsChanged(view settings.View) {
 	w.app.Event.Emit(settingsChangedEvent, view)
@@ -137,6 +169,9 @@ func (w *Windows) settingsChanged(view settings.View) {
 	}
 	if window, ok := w.app.Window.GetByName(settingsWindowName); ok {
 		window.SetTitle(w.text()["settings.title"])
+	}
+	if window, ok := w.app.Window.GetByName(updateWindowName); ok {
+		window.SetTitle(w.text()["update.title"])
 	}
 }
 

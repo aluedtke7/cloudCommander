@@ -68,6 +68,9 @@ func run() error {
 		OnShutdown: tracker.Flush,
 	})
 	windows.app, windows.settings, windows.tracker = app, preferences, tracker
+	if err := addUpdates(app, windows, configDir); err != nil {
+		return err
+	}
 	windows.applyMenu()
 	windows.openMain()
 	return app.Run()

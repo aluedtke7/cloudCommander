@@ -1,0 +1,141 @@
+name: Release
+
+# A tag like v1.2.3 builds all packages and creates a draft release. Publishing
+# the draft is a manual step, only then the app offers it as an update. Started
+# by hand, the workflow only builds the packages, to try them out.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-latest }
+          - { name: linux-x64, os: ubuntu-24.04 }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: windows-x64, os: windows-latest }
+          - { name: windows-arm64, os: windows-11-arm }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set version
+        id: version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+        run: |
+          build/set-version.sh "${TAG#v}"
+          echo "file=cloudCommander-${TAG#v}-${{ matrix.name }}" >>"$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        run: |
+          nsis='/c/Program Files (x86)/NSIS'
+          [ -x "$nsis/makensis.exe" ] || choco install nsis -y --no-progress
+          cygpath -w "$nsis" >>"$GITHUB_PATH"
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+      - name: Package
+        run: wails3 ${{ runner.os == 'macOS' && 'task darwin:package:dmg' || 'package' }}
+      - name: Test Go
+        run: go test ./...
+      # The updater needs archives with the app as their only entry.
+      - name: Collect files
+        env:
+          FILE: ${{ steps.version.outputs.file }}
+        run: |
+          mkdir release
+          case "$RUNNER_OS" in
+            macOS)
+              mv bin/cloudCommander.dmg "release/$FILE.dmg"
+              (cd bin && zip -qry "../release/$FILE.zip" cloudCommander.app)
+              ;;
+            Windows)
+              mv bin/cloudCommander-*-installer.exe "release/$FILE-installer.exe"
+              (cd bin && 7z a -bso0 "../release/$FILE.zip" cloudCommander.exe)
+              ;;
+            Linux)
+              mv bin/*.AppImage "release/$FILE.AppImage"
+              ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.name }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the release notes need all commits since the last tag
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install Linux libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - name: Write release notes
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
+          git log --format=%s "${previous:+$previous..}$TAG" | go run ./internal/cmd/releasenotes >notes.md
+          cat notes.md
+      - name: Sign the update manifest
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is missing"; exit 1; }
+          key=$RUNNER_TEMP/updater.key
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" >"$key")
+          wails3 updater manifest -version "${TAG#v}" -notes-file notes.md -key "$key" \
+            -url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" \
+            -output release/manifest.json release/*.zip release/*.AppImage
+          # Fails if the secret does not belong to the key built into the app.
+          wails3 updater verify -manifest release/manifest.json -publickey build/updater.pub
+      - name: Create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" --draft --verify-tag --title "cloudCommander ${TAG#v}" --notes-file notes.md release/*

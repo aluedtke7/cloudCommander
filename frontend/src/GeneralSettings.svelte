@@ -4,6 +4,8 @@
   import flat from "./icons/flat.png";
   import glass from "./icons/glass.png";
   import neon from "./icons/neon.png";
+  import Check from "./lib/Check.svelte";
+  import Group from "./lib/Group.svelte";
   import type { Key } from "./lib/i18n";
   import { preferences, t } from "./lib/preferences.svelte";
 
@@ -43,8 +45,7 @@
   </div>
 {/snippet}
 
-<fieldset>
-  <legend>{t("settings.appearance")}</legend>
+<Group title={t("settings.appearance")}>
   {@render choice("language", languages)}
   {@render choice("style", styles)}
   {@render choice("theme", themes)}
@@ -68,46 +69,19 @@
       </div>
     </div>
   {/if}
-</fieldset>
+</Group>
 
-<fieldset>
-  <legend>{t("settings.startup")}</legend>
-  <div class="check">
-    <input
-      id="restoreWindow"
-      type="checkbox"
-      aria-describedby="restoreWindow-note"
-      checked={value.restoreWindow}
-      onchange={(e) => onchange({ ...value, restoreWindow: e.currentTarget.checked })}
-    />
-    <div>
-      <label for="restoreWindow">{t("settings.restoreWindow")}</label>
-      <p id="restoreWindow-note">{t("settings.restoreWindow.note")}</p>
-    </div>
-  </div>
-</fieldset>
+<Group title={t("settings.startup")}>
+  <Check
+    id="restoreWindow"
+    label={t("settings.restoreWindow")}
+    note={t("settings.restoreWindow.note")}
+    checked={value.restoreWindow}
+    onchange={(restoreWindow) => onchange({ ...value, restoreWindow })}
+  />
+</Group>
 
 <style>
-  fieldset {
-    margin: 0;
-    padding: 10px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-panel);
-    background: var(--bg);
-  }
-  legend {
-    padding: 0 4px;
-    font-weight: 600;
-  }
-  /* macOS puts the heading above the box, Classic on its border. */
-  :global([data-style="macos"]) legend {
-    float: left;
-    width: 100%;
-    padding: 0 0 4px;
-  }
   .row {
     display: flex;
     align-items: center;
@@ -141,13 +115,7 @@
     margin: 0;
     vertical-align: -1px;
   }
-  .check {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-  }
   input {
-    margin: 3px 0 0;
     accent-color: var(--accent);
   }
   p {

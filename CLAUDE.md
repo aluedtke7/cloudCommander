@@ -65,4 +65,5 @@ test. Then `wails3 task test` runs all checks. Translations are in `frontend/src
 - Do not use `updater.Config.CheckInterval`: in v3.2.0 it calls `CheckAndInstall`, which downloads without asking.
   The app runs its own 6-hour timer that calls `Check` and shows the release notes first.
 - The Wails GitHub provider only verifies checksums. Signature checks need the endpoint provider with a signed manifest.
+- `build/version.txt` and the other version fields stay at 0.0.0. The release workflow sets them from the tag.
 - Release notes are grouped by commit prefix, so prefixes must be right.

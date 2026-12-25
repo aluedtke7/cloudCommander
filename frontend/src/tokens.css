@@ -11,6 +11,10 @@
   --selected: #e2edfd;
   --bad: #b3202a;
   --bad-bg: #fcebec;
+  --ok: #17693a;
+  --ok-bg: #dff3e7;
+  --improved: #5a32b8;
+  --improved-bg: #ece6fb;
   --field: #ffffff;
   --sidebar: rgb(235 240 248 / 0.72);
   --content: rgb(246 248 251 / 0.86);
@@ -29,6 +33,10 @@
   --selected: #26405f;
   --bad: #ff8c8f;
   --bad-bg: #46262a;
+  --ok: #6fd69a;
+  --ok-bg: #1f3d2c;
+  --improved: #bda4ff;
+  --improved-bg: #372c57;
   --field: #2c3036;
   --sidebar: rgb(38 42 49 / 0.72);
   --content: rgb(30 32 36 / 0.86);

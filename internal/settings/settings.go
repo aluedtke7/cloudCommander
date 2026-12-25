@@ -52,6 +52,8 @@ type Settings struct {
 	Icon     Icon     `json:"icon"`
 	// RestoreWindow opens the main window where it was closed.
 	RestoreWindow bool `json:"restoreWindow"`
+	// CheckForUpdates looks for new versions on start and every few hours.
+	CheckForUpdates bool `json:"checkForUpdates"`
 }
 
 // View is what the frontend needs: the preferences plus what "system" means on
@@ -92,10 +94,10 @@ type Service struct {
 // Open reads the settings from path. The returned service is usable even if err
 // is not nil; it then starts with the defaults.
 func Open(path string, system System, onChange func(View)) (*Service, error) {
-	s := Settings{RestoreWindow: true}
+	s := Settings{RestoreWindow: true, CheckForUpdates: true}
 	err := jsonfile.Read(path, &s)
 	if err != nil {
-		s = Settings{RestoreWindow: true}
+		s = Settings{RestoreWindow: true, CheckForUpdates: true}
 	}
 	return &Service{path: path, system: system, onChange: onChange, current: s.normalised()}, err
 }

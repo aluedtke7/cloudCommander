@@ -3,9 +3,17 @@
   import { Windows } from "../bindings/github.com/aluedtke7/cloudCommander";
   import type { Settings } from "../bindings/github.com/aluedtke7/cloudCommander/internal/settings";
   import GeneralSettings from "./GeneralSettings.svelte";
+  import UpdateSettings from "./UpdateSettings.svelte";
   import Button from "./lib/Button.svelte";
   import Icon from "./lib/Icon.svelte";
   import { preferences, t } from "./lib/preferences.svelte";
+
+  const categories = [
+    { title: "settings.general", icon: "gear", Page: GeneralSettings },
+    { title: "settings.updates", icon: "download", Page: UpdateSettings },
+  ] as const;
+  let current = $state(0);
+  const { title, Page } = $derived(categories[current]);
 
   const mac = $derived(preferences.view.activeStyle === "macos");
   // Classic collects changes until OK or Apply, macOS saves each one at once.
@@ -41,13 +49,17 @@
   <div class={["mac", { native: System.IsMac() }]}>
     <nav aria-label={t("settings.categories")}>
       <div class="titlebar"></div>
-      <button type="button" aria-current="page"><Icon name="gear" />{t("settings.general")}</button>
+      {#each categories as category, i (category.title)}
+        <button type="button" aria-current={i === current && "page"} onclick={() => (current = i)}>
+          <Icon name={category.icon} />{t(category.title)}
+        </button>
+      {/each}
     </nav>
     <main>
-      <h1 class="titlebar">{t("settings.general")}</h1>
+      <h1 class="titlebar">{t(title)}</h1>
       <!-- Re-create the form after a failed save, so it shows the stored values. -->
       {#key failures}
-        <GeneralSettings value={preferences.view.settings} onchange={save} />
+        <Page value={preferences.view.settings} onchange={save} />
       {/key}
       {@render failure()}
     </main>
@@ -55,9 +67,13 @@
 {:else}
   <div class="classic">
     {#if System.IsMac()}<div class="strip">{t("settings.title")}</div>{/if}
-    <div class="tabs"><button type="button" aria-current="page">{t("settings.general")}</button></div>
+    <div class="tabs">
+      {#each categories as category, i (category.title)}
+        <button type="button" aria-current={i === current && "page"} onclick={() => (current = i)}>{t(category.title)}</button>
+      {/each}
+    </div>
     <main>
-      <GeneralSettings value={draft ?? preferences.view.settings} onchange={(next) => (draft = next)} />
+      <Page value={draft ?? preferences.view.settings} onchange={(next) => (draft = next)} />
       {@render failure()}
     </main>
     <footer>
@@ -114,6 +130,9 @@
     gap: 9px;
     border: 0;
     border-radius: var(--radius);
+    background: transparent;
+  }
+  .mac nav button[aria-current="page"] {
     background: var(--selected);
     font-weight: 600;
   }
@@ -152,8 +171,13 @@
   .tabs button {
     height: 28px;
     padding: 0 12px;
+    margin-right: -1px;
     border: 1px solid var(--line);
-    border-bottom: 0;
+    background: var(--tab-off);
+  }
+  .tabs button[aria-current="page"] {
+    z-index: 1;
+    border-bottom-color: var(--bg);
     background: var(--bg);
     font-weight: 600;
   }

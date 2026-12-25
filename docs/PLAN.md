@@ -1,8 +1,9 @@
 # Plan
 
 Stand: 25.12.2026. Die Entwürfe sind freigegeben, Meilenstein 0 ist abgeschlossen. Das Grundgerüst
-(Meilenstein 1) steht und ist auf macOS geprüft. Offen sind der erste Lauf der GitHub Actions und ein Blick auf die App
-unter Windows und Linux.
+(Meilenstein 1) steht und ist auf macOS geprüft, die GitHub Actions bauen und testen es für Windows und Linux. Release
+und Update (Meilenstein 2) sind gebaut, das Selbst-Update ist auf macOS mit einem lokalen Server geprüft. Offen sind der
+Signaturschlüssel, das erste echte Release und ein Test unter Windows und Linux.
 
 ## Entscheidungen
 
@@ -28,6 +29,10 @@ unter Windows und Linux.
 | Logs der ECS-Tasks | `awslogs`, keine Unterstützung für FireLens |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
+| Veröffentlichen | Ein Tag erzeugt einen Entwurf auf GitHub. Erst wenn du ihn veröffentlichst, bietet die App das Update an |
+| Windows-Installation | Pro Benutzer, ohne Administratorrechte, damit sich die App selbst aktualisieren kann |
+| Einstellungen für Updates | Installierte Version, Schalter für die automatische Suche (Standard: an) und „Jetzt suchen“ |
+| „Später“ im Update-Fenster | Dieselbe Version meldet sich erst beim nächsten Start wieder |
 | Commits | Macht der Nutzer selbst, Texte auf Englisch |
 
 ## Was besser wird als in der AWS-Konsole
@@ -98,7 +103,11 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 - **Prüfung:** alle 6 Stunden und beim Start. Der eingebaute Zeitgeber von Wails 3.2.0 lädt Updates ohne Rückfrage
   herunter. Deshalb prüft die App selbst und zeigt zuerst die Release Notes.
 - **Sicherheit:** Die GitHub-Quelle von Wails prüft nur Prüfsummen. Für eine echte Signaturprüfung liegt dem Release
-  ein signiertes Manifest bei. Der private Schlüssel ist ein GitHub-Secret, das du anlegst.
+  ein Manifest mit signierten Dateien bei. Der private Schlüssel ist das GitHub-Secret `UPDATE_SIGNING_KEY`, das du
+  anlegst. Der öffentliche liegt in `build/updater.pub`. Geht der private verloren, können installierte Apps keine
+  Updates mehr prüfen.
+- **Version:** kommt aus dem Tag. Im Repository steht überall 0.0.0, das gilt als Entwicklungsversion und sucht nicht
+  nach Updates.
 - **Release Notes:** werden aus den Commits seit der letzten Version erzeugt. Das Manifest enthält nur die Notes der
   neuesten Version. Hat jemand Versionen übersprungen, holt die App die übrigen über die GitHub-API.
 
@@ -117,6 +126,7 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
   ist dort ausgeblendet.
 - **Unsignierte App:** macOS und Windows warnen beim ersten Start. Auf dem Mac muss die App in den
   Systemeinstellungen freigegeben werden. Ob Updates ohne erneute Warnung laufen, wird in Meilenstein 2 geprüft.
+- **Signatur der Updates:** Sie schützt die Dateien, nicht Versionsnummer und Release Notes im Manifest.
 - **ECS-Anzeige in der Liste:** AWS liefert sie nicht mit. Die App muss dafür den Verlauf je Execution abrufen. Sie
   lädt ihn nur für sichtbare Zeilen und merkt sich abgeschlossene Executions.
 - **Distributed Maps:** Die Unter-Executions stehen nicht im Verlauf der Execution. `ListMapRuns` und `DescribeMapRun`
