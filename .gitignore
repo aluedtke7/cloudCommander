@@ -10,3 +10,4 @@ build/linux/appimage
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 *.syso
 .DS_Store
+.idea
