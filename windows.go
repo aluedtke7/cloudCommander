@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/url"
 	"runtime"
 	"sync"
 
@@ -14,13 +15,26 @@ import (
 
 const (
 	settingsWindowName = "settings"
+	addStageWindowName = "addStage"
 	updateWindowName   = "update"
 )
 
-// macWindow lets the page draw up to the window edge, with glass behind it.
+// macWindow lets the page draw up to the window edge, with frosted glass behind
+// it. The page only lets it through with the build tag private_mac_apis.
 var macWindow = application.MacWindow{
-	Backdrop: application.MacBackdropLiquidGlass,
-	TitleBar: application.MacTitleBarHiddenInset,
+	Backdrop:            application.MacBackdropTranslucent,
+	TranslucentMaterial: application.NSVisualEffectMaterialSidebar,
+	TitleBar:            application.MacTitleBarHiddenInset,
+}
+
+// windowColour returns the colour behind the page. On macOS it must be opaque,
+// although the glass covers it: the GPU never comes to rest behind a window that
+// is see-through, as it is by default and with Liquid Glass.
+func windowColour() application.RGBA {
+	if runtime.GOOS == "darwin" {
+		return application.NewRGB(246, 247, 249)
+	}
+	return application.RGBA{}
 }
 
 // Windows opens and updates the app's windows.
@@ -43,6 +57,7 @@ func (w *Windows) openMain() {
 		MinWidth:           800,
 		MinHeight:          500,
 		UseApplicationMenu: true,
+		BackgroundColour:   windowColour(),
 		Mac:                macWindow,
 	}
 	last := w.tracker.State()
@@ -107,20 +122,32 @@ func (w *Windows) track() {
 	}
 }
 
-// OpenSettings shows the settings window, or brings it to the front.
-func (w *Windows) OpenSettings() {
+// showStageEvent tells the open settings window to show a stage.
+const showStageEvent = "settings:showStage"
+
+func init() {
+	application.RegisterEvent[string](showStageEvent)
+}
+
+// OpenSettings shows the settings window, or brings it to the front. It starts
+// with the stage that has the given ID, if there is one.
+func (w *Windows) OpenSettings(stageID string) {
 	if window, ok := w.app.Window.GetByName(settingsWindowName); ok {
 		window.Focus()
+		if stageID != "" {
+			w.app.Event.Emit(showStageEvent, stageID)
+		}
 		return
 	}
 	window := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:          settingsWindowName,
-		Title:         w.text()["settings.title"],
-		URL:           "/#settings",
-		Width:         740,
-		Height:        500,
-		DisableResize: true,
-		Mac:           macWindow,
+		Name:             settingsWindowName,
+		Title:            w.text()["settings.title"],
+		URL:              "/#settings/" + url.PathEscape(stageID),
+		Width:            940,
+		Height:           740,
+		DisableResize:    true,
+		BackgroundColour: windowColour(),
+		Mac:              macWindow,
 	})
 	window.SetMenu(nil)
 }
@@ -132,6 +159,32 @@ func (w *Windows) CloseSettings() {
 	}
 }
 
+// OpenAddStage shows the window that adds a stage, or brings it to the front.
+func (w *Windows) OpenAddStage() {
+	if window, ok := w.app.Window.GetByName(addStageWindowName); ok {
+		window.Focus()
+		return
+	}
+	window := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             addStageWindowName,
+		Title:            w.text()["addStage.title"],
+		URL:              "/#addStage",
+		Width:            800,
+		Height:           620,
+		DisableResize:    true,
+		BackgroundColour: windowColour(),
+		Mac:              macWindow,
+	})
+	window.SetMenu(nil)
+}
+
+// CloseAddStage closes the window that adds a stage.
+func (w *Windows) CloseAddStage() {
+	if window, ok := w.app.Window.GetByName(addStageWindowName); ok {
+		window.Close()
+	}
+}
+
 // openUpdate shows the update window, or brings it to the front.
 func (w *Windows) openUpdate() {
 	if window, ok := w.app.Window.GetByName(updateWindowName); ok {
@@ -139,14 +192,15 @@ func (w *Windows) openUpdate() {
 		return
 	}
 	window := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:      updateWindowName,
-		Title:     w.text()["update.title"],
-		URL:       "/#update",
-		Width:     600,
-		Height:    460,
-		MinWidth:  480,
-		MinHeight: 320,
-		Mac:       macWindow,
+		Name:             updateWindowName,
+		Title:            w.text()["update.title"],
+		URL:              "/#update",
+		Width:            600,
+		Height:           460,
+		MinWidth:         480,
+		MinHeight:        320,
+		BackgroundColour: windowColour(),
+		Mac:              macWindow,
 	})
 	window.SetMenu(nil)
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { w.updates.Dismiss() })
@@ -163,20 +217,24 @@ func (w *Windows) CloseUpdate() {
 func (w *Windows) settingsChanged(view settings.View) {
 	w.app.Event.Emit(settingsChangedEvent, view)
 	w.app.SetIcon(iconImage(view.Settings.Icon))
+	setAppearance(view.Settings.Theme)
 	menu := w.applyMenu()
 	if runtime.GOOS != "darwin" {
 		w.main.SetMenu(menu)
 	}
-	if window, ok := w.app.Window.GetByName(settingsWindowName); ok {
-		window.SetTitle(w.text()["settings.title"])
-	}
-	if window, ok := w.app.Window.GetByName(updateWindowName); ok {
-		window.SetTitle(w.text()["update.title"])
+	for name, title := range map[string]string{
+		settingsWindowName: "settings.title",
+		addStageWindowName: "addStage.title",
+		updateWindowName:   "update.title",
+	} {
+		if window, ok := w.app.Window.GetByName(name); ok {
+			window.SetTitle(w.text()[title])
+		}
 	}
 }
 
 func (w *Windows) applyMenu() *application.Menu {
-	menu := newMenu(w.text(), w.OpenSettings)
+	menu := newMenu(w.text(), func() { w.OpenSettings("") })
 	w.app.Menu.Set(menu)
 	return menu
 }

@@ -1,30 +1,58 @@
 <script lang="ts">
-  import { System } from "@wailsio/runtime";
+  import { Events, System } from "@wailsio/runtime";
+  import { onDestroy } from "svelte";
   import { Windows } from "../bindings/github.com/aluedtke7/cloudCommander";
   import type { Settings } from "../bindings/github.com/aluedtke7/cloudCommander/internal/settings";
+  import { Service as SignIns } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
+  import type { Stage } from "../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import GeneralSettings from "./GeneralSettings.svelte";
+  import StageSettings from "./StageSettings.svelte";
   import UpdateSettings from "./UpdateSettings.svelte";
   import Button from "./lib/Button.svelte";
   import Icon from "./lib/Icon.svelte";
   import { preferences, t } from "./lib/preferences.svelte";
+  import { stages } from "./lib/stages.svelte";
 
   const categories = [
-    { title: "settings.general", icon: "gear", Page: GeneralSettings },
-    { title: "settings.updates", icon: "download", Page: UpdateSettings },
+    { title: "settings.general", icon: "gear" },
+    { title: "settings.stages", icon: "key" },
+    { title: "settings.updates", icon: "download" },
   ] as const;
-  let current = $state(0);
-  const { title, Page } = $derived(categories[current]);
+  // The address may end with the ID of a stage to show.
+  const initial = decodeURIComponent(location.hash.split("/")[1] ?? "");
+  let stageID = $state(initial);
+  let current = $state(initial ? 1 : 0);
+  const { title } = $derived(categories[current]);
+  const Page = $derived(title === "settings.general" ? GeneralSettings : UpdateSettings);
+  onDestroy(
+    Events.On("settings:showStage", ({ data }) => {
+      stageID = data;
+      current = 1;
+    }),
+  );
 
   const mac = $derived(preferences.view.activeStyle === "macos");
   // Classic collects changes until OK or Apply, macOS saves each one at once.
   let draft = $state.raw<Settings>();
+  let allDrafts = $state.raw<Record<string, Stage>>({});
+  // A stage may be removed while it has unsaved changes.
+  const stageDrafts = $derived(
+    Object.fromEntries(Object.entries(allDrafts).filter(([id]) => stages.views.some((v) => v.stage.id === id))),
+  );
+  const changed = $derived(!!draft || Object.keys(stageDrafts).length > 0);
   let error = $state("");
   let failures = $state(0);
 
-  async function save(settings: Settings): Promise<boolean> {
+  /** Saves the drafts, together with the given changes. */
+  async function save(settings = draft, stage?: Stage): Promise<boolean> {
     try {
-      await preferences.save(settings);
+      if (settings) await preferences.save(settings);
       draft = undefined;
+      for (const s of stage ? [stage] : Object.values(stageDrafts)) {
+        await SignIns.Save(s);
+        const { [s.id]: _, ...rest } = allDrafts;
+        allDrafts = rest;
+      }
       error = "";
       return true;
     } catch (e) {
@@ -35,7 +63,7 @@
   }
 
   async function ok() {
-    if (!draft || (await save(draft))) Windows.CloseSettings();
+    if (await save()) Windows.CloseSettings();
   }
 </script>
 
@@ -59,7 +87,11 @@
       <h1 class="titlebar">{t(title)}</h1>
       <!-- Re-create the form after a failed save, so it shows the stored values. -->
       {#key failures}
-        <Page value={preferences.view.settings} onchange={save} />
+        {#if title === "settings.stages"}
+          <StageSettings drafts={{}} onchange={(stage) => save(undefined, stage)} bind:selected={stageID} />
+        {:else}
+          <Page value={preferences.view.settings} onchange={save} />
+        {/if}
       {/key}
       {@render failure()}
     </main>
@@ -73,13 +105,21 @@
       {/each}
     </div>
     <main>
-      <Page value={draft ?? preferences.view.settings} onchange={(next) => (draft = next)} />
+      {#if title === "settings.stages"}
+        <StageSettings
+          drafts={stageDrafts}
+          onchange={(stage) => (allDrafts = { ...allDrafts, [stage.id]: stage })}
+          bind:selected={stageID}
+        />
+      {:else}
+        <Page value={draft ?? preferences.view.settings} onchange={(next) => (draft = next)} />
+      {/if}
       {@render failure()}
     </main>
     <footer>
       <Button primary onclick={ok}>{t("button.ok")}</Button>
       <Button onclick={() => Windows.CloseSettings()}>{t("button.cancel")}</Button>
-      <Button disabled={!draft} onclick={() => draft && save(draft)}>{t("button.apply")}</Button>
+      <Button disabled={!changed} onclick={() => save()}>{t("button.apply")}</Button>
     </footer>
   </div>
 {/if}
@@ -115,6 +155,10 @@
     padding: 0 10px 10px;
     border-right: 1px solid var(--line);
     background: var(--sidebar);
+  }
+  /* The frosted glass of the window shows here. */
+  .mac.native nav {
+    background: var(--glass);
   }
   .mac .titlebar {
     height: 52px;

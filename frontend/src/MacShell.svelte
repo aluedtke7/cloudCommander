@@ -2,18 +2,19 @@
   import { System } from "@wailsio/runtime";
   import type { Snippet } from "svelte";
   import { Windows } from "../bindings/github.com/aluedtke7/cloudCommander";
+  import StageList from "./StageList.svelte";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
 
-  let { children }: { children: Snippet } = $props();
+  let { children, selected = $bindable() }: { children: Snippet; selected: string } = $props();
 </script>
 
 <div class={["shell", { native: System.IsMac() }]}>
   <nav aria-label={t("shell.navigation")}>
     <div class="titlebar"></div>
-    <h2>{t("shell.stages")}</h2>
-    <p>{t("shell.noStages")}</p>
-    <button type="button" onclick={() => Windows.OpenSettings()}><Icon name="gear" />{t("shell.settings")}</button>
+    <div class="stages"><StageList bind:selected /></div>
+    <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
+    <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
   </nav>
   <div class="main">
     <header class="titlebar">cloudCommander</header>
@@ -41,24 +42,23 @@
     background: var(--sidebar);
     border-right: 1px solid var(--line);
   }
+  /* The frosted glass of the window shows here. */
+  .native nav {
+    background: var(--glass);
+  }
   .titlebar {
     height: 52px;
     flex: none;
     --wails-draggable: drag;
   }
-  h2 {
-    padding: 0 10px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  p {
-    padding: 4px 10px;
-    color: var(--muted);
+  .stages {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
   }
   button {
     height: 32px;
-    margin-top: auto;
+    flex: none;
     padding: 0 10px;
     display: flex;
     align-items: center;

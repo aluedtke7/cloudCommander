@@ -13,3 +13,4 @@ build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 .idea
 /cloudCommander-updater.key
 /cloudCommander-updater.key.pub
+*.key

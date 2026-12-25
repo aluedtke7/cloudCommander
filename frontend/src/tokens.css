@@ -11,12 +11,15 @@
   --selected: #e2edfd;
   --bad: #b3202a;
   --bad-bg: #fcebec;
+  --warn: #9a4208;
+  --warn-bg: #fbe7da;
   --ok: #17693a;
   --ok-bg: #dff3e7;
   --improved: #5a32b8;
   --improved-bg: #ece6fb;
   --field: #ffffff;
   --sidebar: rgb(235 240 248 / 0.72);
+  --glass: transparent;
   --content: rgb(246 248 251 / 0.86);
   --tab-off: #e6e9ee;
   color-scheme: light;
@@ -33,12 +36,16 @@
   --selected: #26405f;
   --bad: #ff8c8f;
   --bad-bg: #46262a;
+  --warn: #ffb385;
+  --warn-bg: #4a2a17;
   --ok: #6fd69a;
   --ok-bg: #1f3d2c;
   --improved: #bda4ff;
   --improved-bg: #372c57;
   --field: #2c3036;
   --sidebar: rgb(38 42 49 / 0.72);
+  /* Keeps text readable when something bright is behind the window. */
+  --glass: rgb(20 22 26 / 0.45);
   --content: rgb(30 32 36 / 0.86);
   --tab-off: #22252a;
   color-scheme: dark;
@@ -99,4 +106,77 @@ input {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Stage colours. The name always stands next to them. */
+.stage-teal {
+  --stage-solid: #0b6e75;
+  --stage: #0b6e75;
+  --stage-bg: #e0f1f2;
+}
+
+[data-theme="dark"] .stage-teal {
+  --stage: #7fd6dc;
+  --stage-bg: #173b3e;
+}
+
+.stage-orange {
+  --stage-solid: #c2560c;
+  --stage: #9a4208;
+  --stage-bg: #fbe7da;
+}
+
+[data-theme="dark"] .stage-orange {
+  --stage: #ffb385;
+  --stage-bg: #4a2a17;
+}
+
+.stage-blue {
+  --stage-solid: #0a5fd6;
+  --stage: #0a4fb4;
+  --stage-bg: #e2edfd;
+}
+
+[data-theme="dark"] .stage-blue {
+  --stage: #8dbbff;
+  --stage-bg: #1f3558;
+}
+
+.stage-violet {
+  --stage-solid: #5a32b8;
+  --stage: #5a32b8;
+  --stage-bg: #ece6fb;
+}
+
+[data-theme="dark"] .stage-violet {
+  --stage: #bda4ff;
+  --stage-bg: #372c57;
+}
+
+.stage-gray {
+  --stage-solid: #5a626d;
+  --stage: #4a525d;
+  --stage-bg: #e6e9ee;
+}
+
+[data-theme="dark"] .stage-gray {
+  --stage: #c3cad3;
+  --stage-bg: #353a42;
+}
+
+.control {
+  height: var(--control-height);
+  box-sizing: border-box;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: min(var(--radius-control), 8px);
+  background: var(--field);
+}
+
+.control:disabled {
+  color: var(--muted);
+}
+
+.control::placeholder {
+  color: var(--muted);
 }

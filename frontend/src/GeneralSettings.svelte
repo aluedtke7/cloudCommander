@@ -79,6 +79,13 @@
     checked={value.restoreWindow}
     onchange={(restoreWindow) => onchange({ ...value, restoreWindow })}
   />
+  <Check
+    id="renewSignIns"
+    label={t("settings.renewSignIns")}
+    note={t("settings.renewSignIns.note")}
+    checked={value.renewSignIns}
+    onchange={(renewSignIns) => onchange({ ...value, renewSignIns })}
+  />
 </Group>
 
 <style>

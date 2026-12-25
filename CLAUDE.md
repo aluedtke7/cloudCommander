@@ -47,7 +47,7 @@ test. Then `wails3 task test` runs all checks. Translations are in `frontend/src
 - Every AWS call takes a `context.Context` and names its stage explicitly. There is no global "current account".
 - UI text goes through the translation files, always in German and English. AWS terms (Execution, Task, Cluster)
   stay in English in both.
-- One set of Svelte components for both styles. The macOS (Liquid Glass) and Classic (Windows, Linux) styles differ in
+- One set of Svelte components for both styles. The macOS (frosted glass) and Classic (Windows, Linux) styles differ in
   the window shell and in design tokens, not in duplicated views.
 - Never convey status or stage by color alone; add text or an icon.
 
@@ -57,6 +57,7 @@ test. Then `wails3 task test` runs all checks. Translations are in `frontend/src
 - Each stage has a protection level: read-only, confirm, or confirm by typing the resource name. New stages default to
   typing the name. Enforce the level in Go, not only in the UI.
 - Access keys and tokens live only in the system keychain. Never write them to settings, logs or error messages.
+- `internal/signin` hands out credentials per stage and refuses them if they belong to another account than the stage.
 - The repository is public: no real account IDs, ARNs, resource names or log excerpts in code, tests or docs. Use
   the AWS documentation accounts `111122223333` and `444455556666`.
 

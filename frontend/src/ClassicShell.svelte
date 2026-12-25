@@ -2,10 +2,16 @@
   import { System } from "@wailsio/runtime";
   import type { Snippet } from "svelte";
   import { Windows } from "../bindings/github.com/aluedtke7/cloudCommander";
+  import StageList from "./StageList.svelte";
+  import type { Key } from "./lib/i18n";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { stages } from "./lib/stages.svelte";
 
-  let { children }: { children: Snippet } = $props();
+  let { children, selected = $bindable() }: { children: Snippet; selected: string } = $props();
+  const summary = $derived(
+    stages.views.map((v) => `${v.stage.name}: ${t(`signin.${v.status.state}` as Key)}`).join(" · "),
+  );
 </script>
 
 <div class="shell">
@@ -14,16 +20,16 @@
     <div class="titlebar">cloudCommander</div>
   {/if}
   <div class="toolbar" role="toolbar" aria-label={t("shell.toolbar")}>
-    <button type="button" onclick={() => Windows.OpenSettings()}><Icon name="gear" />{t("shell.settings")}</button>
+    <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
+    <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
   </div>
   <div class="body">
     <nav aria-label={t("shell.navigation")}>
-      <h2>{t("shell.stages")}</h2>
-      <p>{t("shell.noStages")}</p>
+      <StageList bind:selected />
     </nav>
     <main>{@render children()}</main>
   </div>
-  <footer>{t("shell.status")}</footer>
+  <footer>{summary || t("shell.status")}</footer>
 </div>
 
 <style>
@@ -70,17 +76,10 @@
     width: 264px;
     flex: none;
     box-sizing: border-box;
-    padding: 8px 10px;
+    padding: 8px 6px;
+    overflow: auto;
     border-right: 1px solid var(--line);
     background: var(--bg);
-  }
-  h2 {
-    font-size: 12px;
-    font-weight: 600;
-  }
-  p {
-    padding: 4px 0;
-    color: var(--muted);
   }
   main {
     flex: 1;

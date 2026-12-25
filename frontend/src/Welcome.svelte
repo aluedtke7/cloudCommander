@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Windows } from "../bindings/github.com/aluedtke7/cloudCommander";
+  import Button from "./lib/Button.svelte";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
 </script>
@@ -7,6 +9,7 @@
   <span class="icon"><Icon name="box" size={26} /></span>
   <h1>{t("welcome.title")}</h1>
   <p>{t("welcome.text")}</p>
+  <Button primary onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</Button>
 </div>
 
 <style>

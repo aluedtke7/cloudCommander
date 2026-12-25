@@ -1,8 +1,8 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources, starting with Step Functions, ECS
-and their CloudWatch Logs. It is in early development: the app starts and remembers its settings, but does not connect
-to AWS yet.
+and their CloudWatch Logs. It is in early development: you can add stages and
+sign in to several AWS accounts at once, but not see any resources yet.
 
 Installed versions update themselves from the GitHub releases, after asking you.
 

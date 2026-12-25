@@ -71,6 +71,8 @@ func run() error {
 	if err := addUpdates(app, windows, configDir); err != nil {
 		return err
 	}
+	addStages(app, windows, configDir)
+	setAppearance(preferences.Get().Settings.Theme)
 	windows.applyMenu()
 	windows.openMain()
 	return app.Run()

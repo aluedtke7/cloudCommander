@@ -3,7 +3,8 @@
 Stand: 25.12.2026. Die Entwürfe sind freigegeben, Meilenstein 0 ist abgeschlossen. Das Grundgerüst
 (Meilenstein 1) steht und ist auf macOS geprüft, die GitHub Actions bauen und testen es für Windows und Linux. Release
 und Update (Meilenstein 2) sind gebaut, das Selbst-Update ist auf macOS mit einem lokalen Server geprüft. Offen sind der
-Signaturschlüssel, das erste echte Release und ein Test unter Windows und Linux.
+Signaturschlüssel, das erste echte Release und ein Test unter Windows und Linux. Stages und Anmeldung (Meilenstein 3)
+sind gebaut und mit einem nachgebauten AWS geprüft. Offen ist der Test mit echten Accounts.
 
 ## Entscheidungen
 
@@ -17,10 +18,13 @@ Signaturschlüssel, das erste echte Release und ein Test unter Windows und Linux
 | Signierung | Vorerst keine Apple- oder Windows-Zertifikate |
 | Sprache | Deutsch und Englisch, umschaltbar, Standard ist die Systemsprache |
 | AWS-Anmeldung | IAM Identity Center (SSO), Profile aus `~/.aws`, AssumeRole mit MFA, Access Keys im Schlüsselbund |
+| SSO | Anmeldung im Browser mit PKCE wie in der AWS CLI. Die App verlängert die Sitzung im Hintergrund, die Restzeit nennt AWS nicht |
+| Schlüsselbund | Nur cloudCommander darf den Eintrag lesen. Ohne Apple-Zertifikat fragt macOS nach jedem Update einmal nach. Deshalb liegen alle Zugangsdaten in einem einzigen Eintrag |
+| MFA | Ein Code gilt 12 Stunden, auch nach einem Neustart. Gespeichert wird die befristete Sitzung, nicht der Code |
 | Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
-| Stile | macOS im Stil von macOS 27: Seitenleiste mit Liquid Glass bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
+| Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
 | Gruppen in der Seitenleiste | Zuerst der Name der Stage, dahinter kleiner die Account-Nummer in Klammern |
 | Map States | Meistens „Distributed“, darauf ist die Anzeige ausgelegt |
 | Größe der State Machines | Bis etwa 30 Schritte: Der Ablauf fasst unauffällige Schritte zusammen, daneben steht eine filterbare Schrittliste |
@@ -124,9 +128,14 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 - Go 1.27 verlangt macOS 13 oder neuer.
 - Das gewählte App-Symbol gilt nur bei laufender App. Unter Linux kommt es fest aus der `.desktop`-Datei, die Auswahl
   ist dort ausgeblendet.
+- **Milchglas statt Liquid Glass:** Das Liquid Glass von Wails 3.2.0 macht das Fenster durchsichtig und lastet die GPU
+  dauerhaft mit etwa 40 % aus. Milchglas im deckenden Fenster braucht 0 %. Damit es zu sehen ist, baut die App mit dem Tag
+  `private_mac_apis`. Für den Mac App Store wäre das ein Hindernis, für GitHub Releases nicht.
 - **Unsignierte App:** macOS und Windows warnen beim ersten Start. Auf dem Mac muss die App in den
   Systemeinstellungen freigegeben werden. Ob Updates ohne erneute Warnung laufen, wird in Meilenstein 2 geprüft.
 - **Signatur der Updates:** Sie schützt die Dateien, nicht Versionsnummer und Release Notes im Manifest.
+- **MFA mit SSO-Profil:** Eine Rolle mit MFA braucht als Ausgangspunkt ein Profil mit Access Key. AWS nimmt den Code
+  sonst nicht an.
 - **ECS-Anzeige in der Liste:** AWS liefert sie nicht mit. Die App muss dafür den Verlauf je Execution abrufen. Sie
   lädt ihn nur für sichtbare Zeilen und merkt sich abgeschlossene Executions.
 - **Distributed Maps:** Die Unter-Executions stehen nicht im Verlauf der Execution. `ListMapRuns` und `DescribeMapRun`

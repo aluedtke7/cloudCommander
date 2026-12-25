@@ -2,10 +2,15 @@
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
-  let { primary = false, children, ...rest }: { primary?: boolean; children: Snippet } & HTMLButtonAttributes = $props();
+  let {
+    primary = false,
+    danger = false,
+    children,
+    ...rest
+  }: { primary?: boolean; danger?: boolean; children: Snippet } & HTMLButtonAttributes = $props();
 </script>
 
-<button type="button" class={{ primary }} {...rest}>{@render children()}</button>
+<button type="button" class={{ primary, danger }} {...rest}>{@render children()}</button>
 
 <style>
   button {
@@ -27,7 +32,10 @@
     background: var(--panel);
     color: var(--muted);
   }
-  .primary {
+  .danger {
+    color: var(--bad);
+  }
+  .primary:not(:disabled) {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-text);

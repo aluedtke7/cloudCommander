@@ -54,6 +54,8 @@ type Settings struct {
 	RestoreWindow bool `json:"restoreWindow"`
 	// CheckForUpdates looks for new versions on start and every few hours.
 	CheckForUpdates bool `json:"checkForUpdates"`
+	// RenewSignIns opens the browser on start if a sign-in has expired.
+	RenewSignIns bool `json:"renewSignIns"`
 }
 
 // View is what the frontend needs: the preferences plus what "system" means on
