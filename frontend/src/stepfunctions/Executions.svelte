@@ -1,21 +1,24 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import type { Execution } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
-  import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import { dateTime, nameOf, shortName } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { lasted, number } from "../lib/localized";
-  import { navigation } from "../lib/navigation.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { resourceOf } from "../lib/routes";
+  import { usePane } from "../lib/workspace.svelte";
   import ExecutionFilters from "./ExecutionFilters.svelte";
   import { executionList } from "./list.svelte";
   import Preview from "./Preview.svelte";
+  import StartDialog from "./StartDialog.svelte";
   import SummaryCells from "./SummaryCells.svelte";
 
+  const pane = usePane();
   let { stage, stateMachine }: { stage: Stage; stateMachine: string } = $props();
 
   // The parent creates a new view for every state machine.
@@ -23,16 +26,20 @@
   const list = executionList(stage.id, stateMachine);
   const executions = $derived(list.visible);
   const unchecked = $derived(list.unchecked);
+  /** Whether the user is asked for the input of a new execution. */
+  let starting = $state(false);
   let width = $state(0);
   /** The other columns with their padding, and room for a step. */
   const otherColumns = 690;
+  /** In half a window, related columns share one. */
+  const compact = $derived(width > 0 && width < 760);
   /** Fits the longest name in the fixed-width font, but leaves room for the rest. */
   const nameWidth = $derived.by(() => {
     const characters = executions.reduce((n, e) => Math.max(n, shortName(e.name).length), 16);
     return Math.min(characters * 7.4 + 14, Math.max(130, width - otherColumns));
   });
   /** How many steps fit into the last column, which gets the rest of the width. */
-  const chips = $derived(Math.min(3, Math.max(1, Math.floor((width - nameWidth - otherColumns + 80) / 110))));
+  const chips = $derived(Math.min(3, Math.max(1, Math.floor((compact ? width - 290 : width - nameWidth - otherColumns + 80) / 110))));
   const language = $derived(preferences.view.activeLanguage);
   /** Says how many executions the list has, with a plus while there may be more. */
   const count = $derived.by(() => {
@@ -44,7 +51,7 @@
   let scroll = $state<HTMLElement>();
   let observer: IntersectionObserver | undefined;
   onMount(() => {
-    list.start().then(() => {
+    list.start(pane).then(() => {
       if (scroll) scroll.scrollTop = list.scrollTop;
     });
   });
@@ -94,14 +101,17 @@
   }
 
   function open(e: Execution) {
-    navigation.go({ stageId: stage.id, view: "execution", execution: e.arn });
+    pane.navigation.go({ stageId: stage.id, view: "execution", execution: e.arn });
   }
 </script>
 
 <div class="view">
-  <ViewHeader {stage} title={nameOf(stateMachine)}>
+  <ViewHeader {stage} title={nameOf(stateMachine)} resource={resourceOf({ stageId: stage.id, view: "executions", stateMachine })}>
     <span class="muted" role="status">{count}</span>
     {#snippet actions()}
+      {#if stage.protection !== Protection.ProtectionReadOnly}
+        <Button primary onclick={() => (starting = true)}>{t("start.action")}</Button>
+      {/if}
       {#if list.updated}
         <span class="muted">{t("list.updated", { time: list.updated.toLocaleTimeString(language) })}</span>
       {/if}
@@ -117,30 +127,39 @@
   <div class="panel">
     {#if list.filter}<ExecutionFilters {list} />{/if}
     <div class="scroll" bind:this={scroll} bind:clientWidth={width} onscroll={() => (list.scrollTop = scroll!.scrollTop)}>
-      <table style:min-width="{nameWidth + otherColumns}px">
+      <table class={{ compact }} style:min-width="{compact ? 400 : nameWidth + otherColumns}px">
         <thead>
           <tr>
-            <th class="status">{t("executions.status")}</th>
-            <th style:width="{nameWidth}px">Execution</th>
-            <th class="time">{t("executions.started")}</th>
-            <th class="time">{t("executions.duration")}</th>
-            <th class="tasks">{t("filter.tasks")}</th>
-            <th class="subs" title={t("subs.note")}>{t("subs.column")}</th>
-            <th>{t("executions.steps")}</th>
+            {#if compact}
+              <th class="status">{t("executions.statusAndDuration")}</th>
+              <th class="start">Execution</th>
+              <th>{t("executions.startedTasks")}</th>
+            {:else}
+              <th class="status">{t("executions.status")}</th>
+              <th style:width="{nameWidth}px">Execution</th>
+              <th class="time">{t("executions.started")}</th>
+              <th class="time">{t("executions.duration")}</th>
+              <th class="tasks">{t("filter.tasks")}</th>
+              <th class="subs" title={t("subs.note")}>{t("subs.column")}</th>
+              <th>{t("executions.steps")}</th>
+            {/if}
           </tr>
         </thead>
         <tbody>
           {#each executions as e (e.arn)}
             <tr class={{ selected: e === selected }} onclick={(event) => select(e, event.detail)} ondblclick={() => open(e)} {@attach visible(e)}>
-              <td><StatusLabel status={e.status} /></td>
+              <td><StatusLabel status={e.status} />{#if compact}<small>{lasted(e)}</small>{/if}</td>
               <td class="name">
                 <button type="button" title={e.name} aria-pressed={e === selected}>
                   {shortName(e.name)}
                 </button>
+                {#if compact}<small>{dateTime(new Date(e.started), language)}</small>{/if}
               </td>
-              <td title={new Date(e.started).toLocaleString(language)}>{dateTime(new Date(e.started), language)}</td>
-              <td>{lasted(e)}</td>
-              <SummaryCells tasks={list.tasks(e)} {chips} />
+              {#if !compact}
+                <td title={new Date(e.started).toLocaleString(language)}>{dateTime(new Date(e.started), language)}</td>
+                <td>{lasted(e)}</td>
+              {/if}
+              <SummaryCells tasks={list.tasks(e)} {chips} {compact} />
             </tr>
           {/each}
         </tbody>
@@ -175,6 +194,8 @@
   {/if}
 </div>
 
+{#if starting}<StartDialog {stage} {stateMachine} onclose={() => (starting = false)} />{/if}
+
 <style>
   tbody tr.selected {
     background: var(--selected);
@@ -189,6 +210,20 @@
     font-family: var(--mono);
     font-size: 0.92em;
     text-overflow: ellipsis;
+  }
+  .compact td {
+    height: 44px;
+  }
+  .compact .status {
+    width: 126px;
+  }
+  .start {
+    width: 128px;
+  }
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
   }
   .time {
     width: 98px;

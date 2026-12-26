@@ -3,8 +3,10 @@ package logs
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -13,10 +15,13 @@ import (
 )
 
 // streams has several fake streams by name.
-type streams map[string]*fakeLogs
+type streams struct {
+	api
+	byName map[string]*fakeLogs
+}
 
 func (s streams) GetLogEvents(ctx context.Context, in *cloudwatchlogs.GetLogEventsInput, options ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.GetLogEventsOutput, error) {
-	f := s[*in.LogStreamName]
+	f := s.byName[*in.LogStreamName]
 	if f == nil {
 		return nil, &types.ResourceNotFoundException{}
 	}
@@ -36,7 +41,7 @@ func sources(names ...string) (result []Source) {
 func TestSave(t *testing.T) {
 	// The fake begins at the end unless it gets a token, so the first page of a
 	// whole stream must not be larger than its page of two.
-	aws := streams{"app": {lines: []string{"\x1b[31ma\x1b[0m\n", "b"}}, "sidecar": {lines: []string{"x"}}}
+	aws := streams{byName: map[string]*fakeLogs{"app": {lines: []string{"\x1b[31ma\x1b[0m\n", "b"}}, "sidecar": {lines: []string{"x"}}}}
 	s := &Service{client: func(string, string) (api, error) { return aws, nil }}
 	path := filepath.Join(t.TempDir(), "out.log")
 	read := func() string {
@@ -61,8 +66,8 @@ func TestSave(t *testing.T) {
 		t.Errorf("file = %q, want %q", got, want)
 	}
 
-	aws["app"].err = errors.New("AccessDenied")
-	if _, err := s.Save(t.Context(), "dev", sources("app"), path); !errors.Is(err, aws["app"].err) || !strings.Contains(read(), "[sidecar]") {
+	aws.byName["app"].err = errors.New("AccessDenied")
+	if _, err := s.Save(t.Context(), "dev", sources("app"), path); !errors.Is(err, aws.byName["app"].err) || !strings.Contains(read(), "[sidecar]") {
 		t.Errorf("err = %v, the old file must stay", err)
 	}
 	if err := os.Remove(path); err != nil {
@@ -75,5 +80,28 @@ func TestSave(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a failed save left a file: %v", err)
+	}
+}
+
+func TestSavedLogsArePrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no such rights")
+	}
+	path := filepath.Join(t.TempDir(), "old.log")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceFile(path, func(w io.Writer) error {
+		_, err := io.WriteString(w, "new")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("mode %o, others can read the log", got)
 	}
 }

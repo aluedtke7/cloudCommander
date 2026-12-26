@@ -4,8 +4,8 @@ Stand: 26.12.2026. Die Entwürfe sind freigegeben, Meilenstein 0 ist abgeschloss
 (Meilenstein 1) steht und ist auf macOS geprüft, die GitHub Actions bauen und testen es für Windows und Linux. Release
 und Update (Meilenstein 2) sind gebaut, das Selbst-Update ist auf macOS mit einem lokalen Server geprüft. Offen sind der
 Signaturschlüssel, das erste echte Release und ein Test unter Windows und Linux. Stages und Anmeldung (Meilenstein 3)
-sind gebaut und im Einsatz. Die Meilensteine 4 und 5 sind gebaut
-und mit einem nachgebauten AWS geprüft.
+sind gebaut und im Einsatz. Die Meilensteine 4 bis 7 sind gebaut
+und auf macOS mit einem nachgebauten AWS geprüft.
 
 ## Entscheidungen
 
@@ -26,9 +26,17 @@ und mit einem nachgebauten AWS geprüft.
 | Sub-Executions | Gezählt werden Executions anderer State Machines, die ein Schritt startet. Unter-Executions einer Distributed Map zählen nicht |
 | Gestartete State Machines | Ihre ECS-Tasks zählen beim Schritt mit, der sie gestartet hat |
 | MFA | Ein Code gilt 12 Stunden, auch nach einem Neustart. Gespeichert wird die befristete Sitzung, nicht der Code |
-| Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt |
+| Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt. Alle Fenster sind gleichwertig, das letzte beendet die App |
+| Neue Tabs | Ein Klick öffnet im aktuellen Tab, mit ⌘ oder Strg in einem neuen |
+| Verdeckte Tabs | Behalten ihren Zustand, fragen AWS aber nicht mehr ab. Wiederhergestellte Tabs laden erst, wenn man sie ansieht |
+| Geteilte Ansicht | Beide Hälften zeigen beliebige Ansichten und sind einzeln navigierbar. Seitenleiste und Menüs gelten für die zuletzt benutzte |
+| Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
+| Favoriten | State Machines, Cluster, Services und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services und Log-Gruppen aller Stages und Executions über ihre ID |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
+| Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
+| Eingabe beim Starten | Leeres JSON `{}`. „Neu starten“ in einer Execution übernimmt deren Eingabe, änderbar |
 | Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
 | Gruppen in der Seitenleiste | Zuerst der Name der Stage, dahinter kleiner die Account-Nummer in Klammern |
 | Map States | Meistens „Distributed“, darauf ist die Anzeige ausgelegt |
@@ -39,7 +47,7 @@ und mit einem nachgebauten AWS geprüft.
 | Live-Logs | Alle 3 Sekunden abfragen statt Live Tail, das AWS pro Minute abrechnet. Bleibt ein Log 2 Minuten still, nur alle 15 Sekunden. Höchstens 10 Streams gleichzeitig, weil AWS in manchen Regionen nur 10 Abfragen pro Sekunde erlaubt |
 | Fehler in Logs anspringen | macOS: ⌘G und ⇧⌘G, Apples Kürzel für die nächste und vorherige Fundstelle. Windows und Linux: F8 und Umschalt+F8. Beide stehen im Menü „Logs“ |
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
-| Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“ |
+| Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -72,6 +80,14 @@ und mit einem nachgebauten AWS geprüft.
 - **Gespeichert** werden Einstellungen, Filter und Fensterzustand als JSON im Konfigurationsordner des Systems.
   Zugangsdaten liegen nur im Schlüsselbund.
 
+### Sicherheit
+
+- **Fremde Seiten:** Wails 3.2.0 nimmt Aufrufe von Go-Funktionen von jeder Seite an, die in ein Fenster gerät. `foreign.go`
+  lehnt alle ab, die nicht von den eigenen Seiten kommen. Abgelegte Links öffnet die App nicht, und eine Content Security
+  Policy lässt nur Dateien der App zu.
+- **Account:** Auch erneuerte Zugangsdaten müssen zum Account der Stage gehören, bevor eine Anfrage sie benutzt.
+- **Access Keys** verschwinden mit ihrer Stage immer aus dem Schlüsselbund. Klappt das nicht, bleibt die Stage bestehen.
+
 ### Von der Execution zum Log
 
 1. `GetExecutionHistory` liefert die gestarteten ECS-Tasks mit Task-ARN und, bei `.sync`, auch das Ergebnis.
@@ -89,11 +105,19 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 ### Weitere Ansichten
 
 - **Suche:** Die App lädt die Namen der Ressourcen je Stage und durchsucht sie lokal, damit Treffer sofort erscheinen.
-  Neue Ressourcen tauchen deshalb erst nach der nächsten Aktualisierung auf.
+  Neue Ressourcen tauchen deshalb erst nach der nächsten Aktualisierung auf, spätestens nach 5 Minuten. Task-Definitionen
+  folgen, sobald sie eine eigene Ansicht haben.
+- **Log-Gruppen:** Jede Log-Gruppe lässt sich öffnen. Gezeigt wird der neueste Log-Stream, die übrigen stehen daneben.
 - **Ein- und Ausgaben:** Ein Schritt lässt sich zwischen zwei Executions vergleichen, auch zwischen DEV und PROD.
 - **Zeitachse:** Sie entsteht aus den Zeitstempeln im Verlauf der Execution. Kurze Schritte werden zusammengefasst.
   Unter-Executions eines Map Runs stehen im Bereich daneben, nicht als eigene Zeilen.
-- **Revisionen:** Im ECS-Service lassen sich zwei Revisionen der Task-Definition vergleichen. Container, Variablen und
+- **Aktionen:** Go prüft vor jedem Schreibzugriff die Schutzstufe der Stage, unabhängig von der Oberfläche. Neue
+  Executions bekommen ihren Namen von der App, damit eine wiederholte Anfrage nicht zwei startet. Beendete Executions und
+  Tasks tragen den Vermerk „Stopped with cloudCommander“.
+- **Neu deployen:** Es startet ein Deployment mit derselben
+  Revision oder einer anderen, die man in der Rückfrage wählt, zum Beispiel einer früheren.
+- **Revisionen:** Im ECS-Service lassen sich zwei Revisionen der Task-Definition vergleichen. Gibt es nur eine, wird sie
+  allein gezeigt. Container, Variablen und
   Secrets sind dabei nach Namen geordnet. Angaben, die sich in jeder Revision unterscheiden, sind ausgelassen.
 - **ECS-Service:** Frühere Deployments kommen aus `ListServiceDeployments`, CPU und Speicher aus CloudWatch-Metriken.
 
@@ -130,6 +154,9 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
   ein Manifest mit signierten Dateien bei. Der private Schlüssel ist das GitHub-Secret `UPDATE_SIGNING_KEY`, das du
   anlegst. Der öffentliche liegt in `build/updater.pub`. Geht der private verloren, können installierte Apps keine
   Updates mehr prüfen.
+- **Feste Werkzeuge:** Der Release-Workflow nutzt GitHub Actions nur über Commit-Hashes. `linuxdeploy` und die Runtime
+  des AppImage lädt `build/linux/appimage-tools.sh` in festen Versionen und prüft ihre Prüfsummen. Für neue Versionen
+  müssen beide von Hand geändert werden.
 - **Version:** kommt aus dem Tag. Im Repository steht überall 0.0.0, das gilt als Entwicklungsversion und sucht nicht
   nach Updates.
 - **Release Notes:** werden aus den Commits seit der letzten Version erzeugt. Das Manifest enthält nur die Notes der

@@ -20,6 +20,15 @@ export function readJson(text: string): Json {
   }
 }
 
+export function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isRounded(value: number, source: string): boolean {
   return /^-?\d+$/.test(source) && !Number.isSafeInteger(value);
 }

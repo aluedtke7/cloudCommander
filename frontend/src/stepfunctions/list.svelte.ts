@@ -7,6 +7,7 @@ import {
 } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
 import { ExecutionStatus } from "../../bindings/github.com/aws/aws-sdk-go-v2/service/sfn/types";
 import { errorText } from "../lib/format";
+import type { Pane } from "../lib/workspace.svelte";
 import { matches, matchesSummary, merge, needsSummary, period, reloadUntil } from "./filter";
 
 /** More rows load on request only. */
@@ -36,10 +37,14 @@ export class ExecutionList {
   #active = new Map<string, CancellablePromise<TaskSummary>>();
   #call?: CancellablePromise<unknown>;
   #generation = 0;
-  #timer = 0;
+  /** The pane of the view that shows the list. */
+  #pane?: Pick<Pane, "after">;
+  #cancelNext = () => {};
   #saving = 0;
   /** False while no view shows the list. */
   #shown = false;
+  /** Whether a view has the list. Another one needs its own, with its own selection. */
+  taken = false;
 
   constructor(
     readonly stageId: string,
@@ -77,7 +82,8 @@ export class ExecutionList {
   }
 
   /** Starts to load and keeps the list current until stop is called. */
-  async start() {
+  async start(pane: Pick<Pane, "after">) {
+    this.#pane = pane;
     this.#shown = true;
     this.filter ??= await Service.Filter(this.stageId, this.stateMachine);
     if (!this.#shown) return;
@@ -87,8 +93,9 @@ export class ExecutionList {
 
   stop() {
     this.#shown = false;
+    this.taken = false;
     this.#generation++;
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     this.#call?.cancel();
     this.#queue = [];
     for (const call of this.#active.values()) call.cancel();
@@ -140,7 +147,7 @@ export class ExecutionList {
     const generation = ++this.#generation;
     const refreshing = next === "" && this.executions.length > 0;
     const { since, until } = period(this.filter, Date.now());
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     this.#call?.cancel();
     this.#refreshing = refreshing;
     this.loading = true;
@@ -191,11 +198,11 @@ export class ExecutionList {
   }
 
   #plan() {
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     if (this.#settled) return;
     // A period in the past is behind all newer executions, reading it takes longer.
     const quick = this.#running && !this.filter.from;
-    this.#timer = window.setTimeout(() => (document.hidden ? this.#plan() : this.refresh()), quick ? 10_000 : 60_000);
+    this.#cancelNext = this.#pane!.after(quick ? 10_000 : 60_000, () => this.refresh());
   }
 
   tasks(e: Execution): TaskState | undefined {
@@ -249,12 +256,19 @@ function time(e: Execution): number {
 
 const recent = new Map<string, ExecutionList>();
 
-/** Returns the list of a state machine. Recent ones are kept for the way back. */
+/** Returns the list of a state machine for a view. Recent ones are kept for the way back. */
 export function executionList(stageId: string, stateMachine: string): ExecutionList {
   const id = `${stageId}|${stateMachine}`;
-  const list = recent.get(id) ?? new ExecutionList(stageId, stateMachine);
+  const known = recent.get(id);
+  const list = known && !known.taken ? known : new ExecutionList(stageId, stateMachine);
+  list.taken = true;
   recent.delete(id);
   recent.set(id, list);
   if (recent.size > 8) recent.delete(recent.keys().next().value!);
   return list;
+}
+
+/** Makes the next view of a state machine load its list anew. A refresh does not read older executions again. */
+export function forgetList(stageId: string, stateMachine: string) {
+  recent.delete(`${stageId}|${stateMachine}`);
 }

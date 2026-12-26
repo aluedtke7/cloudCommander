@@ -140,6 +140,8 @@ func replaceFile(path string, write func(io.Writer) error) (err error) {
 	if err != nil {
 		return err
 	}
+	// A file that was there keeps its rights otherwise. Some drives have none to change.
+	_ = file.Chmod(0o600)
 	_, err = io.Copy(file, tmp)
 	return errors.Join(err, file.Close())
 }

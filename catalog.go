@@ -1,0 +1,43 @@
+package main
+
+import (
+	"context"
+
+	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/ecs"
+	"github.com/aluedtke7/cloudCommander/internal/logs"
+	"github.com/aluedtke7/cloudCommander/internal/stepfunctions"
+)
+
+// resourceSources lets the catalog list what the AWS services know.
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service) map[catalog.Kind]catalog.Source {
+	return map[catalog.Kind]catalog.Source{
+		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
+			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
+		}),
+		catalog.Cluster: source(containers.Clusters, func(c ecs.ClusterInfo) catalog.Resource {
+			return catalog.Resource{Kind: catalog.Cluster, ID: c.ARN, Name: c.Name}
+		}),
+		catalog.ECSService: source(containers.ServiceNames, func(s ecs.ServiceName) catalog.Resource {
+			return catalog.Resource{Kind: catalog.ECSService, ID: s.ARN, Name: s.Name, Parent: s.Cluster}
+		}),
+		catalog.LogGroup: source(containerLogs.Groups, func(g logs.Group) catalog.Resource {
+			return catalog.Resource{Kind: catalog.LogGroup, ID: g.Name, Name: g.Name}
+		}),
+	}
+}
+
+// source turns the list of an AWS service into resources.
+func source[T any](list func(context.Context, string) ([]T, error), resource func(T) catalog.Resource) catalog.Source {
+	return func(ctx context.Context, stageID string) ([]catalog.Resource, error) {
+		items, err := list(ctx, stageID)
+		if err != nil {
+			return nil, err
+		}
+		resources := make([]catalog.Resource, 0, len(items))
+		for _, item := range items {
+			resources = append(resources, resource(item))
+		}
+		return resources, nil
+	}
+}

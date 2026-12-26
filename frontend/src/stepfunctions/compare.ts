@@ -1,4 +1,4 @@
-import { equal, hasParts, inline, isObject, type Json } from "./json";
+import { equal, hasParts, inline, isJson, isObject, readJson, type Json } from "./json";
 
 export type Change = "changed" | "added" | "removed";
 export type Side = { line: number; text: string };
@@ -14,6 +14,12 @@ export function compare(left: Json, right?: Json): Comparison {
   if (right === undefined) writer.only("left", left, root);
   else writer.both(left, right, root);
   return { rows: writer.rows, differences: writer.differences };
+}
+
+/** Writes JSON over several lines. Other text stays as it is. */
+export function pretty(text: string): string {
+  if (!isJson(text)) return text;
+  return compare(readJson(text)).rows.map((r) => r.left!.text).join("\n");
 }
 
 /** Compares two values of which either may be missing. */

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 
 	"github.com/aluedtke7/cloudCommander/internal/stage"
@@ -28,6 +29,7 @@ type Secrets interface {
 	Get(key string, value any) (bool, error)
 	Set(key string, value any) error
 	Keep(keys []string) error
+	Delete(key string) error
 	// Retry asks for access again if it was denied before.
 	Retry()
 }
@@ -101,9 +103,10 @@ type Service struct {
 // entry is what the service knows about one version of a stage.
 type entry struct {
 	stage    stage.Stage
-	checking sync.Mutex              // one check at a time
-	plan     *plan                   // only used while checking
-	status   Status                  // guarded by Service.mu
+	checking sync.Mutex // one check at a time
+	plan     *plan      // only used while checking
+	status   Status     // guarded by Service.mu
+	verified verification
 	provider aws.CredentialsProvider // guarded by Service.mu, set while signed in
 }
 
@@ -232,11 +235,13 @@ func (s *Service) check(ctx context.Context, st stage.Stage, fresh bool) {
 	if e.plan.mfa != nil {
 		status.Device = e.plan.mfa.serial
 	}
-	identity := before.Identity
-	_, err := e.plan.provider.Retrieve(ctx)
-	if err == nil && (before.State != StateSignedIn || fresh) {
-		// Later checks only renew the credentials.
-		identity, err = s.verify(ctx, st, e.plan)
+	if before.State != StateSignedIn || fresh {
+		e.verified.reset()
+	}
+	identity := ""
+	c, err := e.plan.provider.Retrieve(ctx)
+	if err == nil {
+		identity, err = s.verify(ctx, e, c)
 	}
 	if parent.Err() != nil {
 		return // the app quits
@@ -286,11 +291,29 @@ func (s *Service) Config(id string) (aws.Config, error) {
 	}
 	return aws.Config{Region: st.Region, HTTPClient: httpClient, Credentials: aws.CredentialsProviderFunc(func(ctx context.Context) (aws.Credentials, error) {
 		c, err := provider.Retrieve(ctx)
-		if errors.Is(err, errSignedOut) || errors.Is(err, errExpired) {
+		if err == nil {
+			_, err = s.verify(ctx, e, c)
+		}
+		if errors.Is(err, errSignedOut) || errors.Is(err, errExpired) || errors.Is(err, errWrongAccount) {
 			go s.check(context.WithoutCancel(ctx), st, false)
 		}
-		return c, err
+		if err != nil {
+			return aws.Credentials{}, err
+		}
+		return c, nil
 	})}, nil
+}
+
+// Allow reports whether a resource of a stage may be changed. Everything that
+// changes something in AWS must ask here first, whatever the page has checked.
+//
+//wails:ignore
+func (s *Service) Allow(id, resource, typed string) error {
+	st, err := s.Stages.Get(id)
+	if err != nil {
+		return err
+	}
+	return st.Allow(resource, typed)
 }
 
 func (p *plan) step() Step {
@@ -315,21 +338,48 @@ func (p *plan) expires() *time.Time {
 	return &c.Expires
 }
 
-// verify returns the identity behind the credentials. They must belong to the
-// account of the stage, which is what the user sees and confirms changes for.
-func (s *Service) verify(ctx context.Context, st stage.Stage, p *plan) (string, error) {
-	account, identity, err := s.identity(ctx, st.Region, p)
+var errWrongAccount = errors.New("wrong account")
+
+// verification remembers which credentials belong to the account of a stage.
+type verification struct {
+	mu       sync.Mutex
+	key      string // the access key ID
+	identity string
+}
+
+func (v *verification) reset() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.key = ""
+}
+
+// verify returns the identity behind credentials of a stage. They must belong
+// to its account, which is what the user sees and confirms changes for. Renewed
+// credentials are looked at again: a program that the profile names could return
+// others.
+func (s *Service) verify(ctx context.Context, e *entry, c aws.Credentials) (string, error) {
+	e.verified.mu.Lock()
+	defer e.verified.mu.Unlock()
+	if e.verified.key == c.AccessKeyID && c.AccessKeyID != "" {
+		return e.verified.identity, nil
+	}
+	account, identity, err := s.identity(ctx, e.stage.Region, credentials.StaticCredentialsProvider{Value: c})
 	if err != nil {
 		return "", err
 	}
-	if account != st.AccountID {
-		return "", fmt.Errorf("the credentials belong to account %s, not to %s", account, st.AccountID)
+	if account != e.stage.AccountID {
+		return "", accountError(account, e.stage.AccountID)
 	}
+	e.verified.key, e.verified.identity = c.AccessKeyID, identity
 	return identity, nil
 }
 
-func (s *Service) identity(ctx context.Context, region string, p *plan) (account, identity string, err error) {
-	out, err := s.clients.sts(region, p.provider).GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
+func accountError(got, want string) error {
+	return fmt.Errorf("%w: the credentials belong to account %s, not to %s", errWrongAccount, got, want)
+}
+
+func (s *Service) identity(ctx context.Context, region string, provider aws.CredentialsProvider) (account, identity string, err error) {
+	out, err := s.clients.sts(region, provider).GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
 	if err != nil {
 		return "", "", err
 	}
@@ -402,7 +452,7 @@ func (s *Service) Add(ctx context.Context, st stage.Stage, secret, code string) 
 	added, err := s.add(ctx, st, code)
 	if err != nil {
 		if st.Login.Method == stage.MethodKey {
-			s.prune(ctx)
+			err = errors.Join(err, s.Secrets.Delete(keySecret(st.ID)))
 		}
 		return stage.Stage{}, err
 	}
@@ -421,12 +471,12 @@ func (s *Service) add(ctx context.Context, st stage.Stage, code string) (stage.S
 			return stage.Stage{}, err
 		}
 	}
-	account, _, err := s.identity(ctx, st.Region, &p)
+	account, _, err := s.identity(ctx, st.Region, p.provider)
 	if err != nil {
 		return stage.Stage{}, err
 	}
 	if st.AccountID != "" && st.AccountID != account {
-		return stage.Stage{}, fmt.Errorf("the credentials belong to account %s, not to %s", account, st.AccountID)
+		return stage.Stage{}, accountError(account, st.AccountID)
 	}
 	st.AccountID = account
 	return s.Stages.Put(st)
@@ -456,6 +506,19 @@ func (s *Service) Save(ctx context.Context, st stage.Stage) error {
 
 // Remove deletes a stage and all secrets that no other stage needs.
 func (s *Service) Remove(ctx context.Context, id string) error {
+	st, err := s.Stages.Get(id)
+	if err != nil {
+		return err
+	}
+	if st.Login.Method == stage.MethodKey {
+		// prune gives up if it cannot tell what other stages need. The access key
+		// belongs to this one alone, so it must go in any case. It goes first: if
+		// that fails, the stage stays, and the user can try again.
+		s.Secrets.Retry()
+		if err := s.Secrets.Delete(keySecret(id)); err != nil {
+			return err
+		}
+	}
 	if err := s.Stages.Remove(id); err != nil {
 		return err
 	}

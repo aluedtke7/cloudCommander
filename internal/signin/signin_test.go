@@ -218,6 +218,15 @@ func (m *memory) Set(key string, value any) error {
 
 func (m *memory) Retry() {}
 
+func (m *memory) Delete(key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.err == nil {
+		delete(m.values, key)
+	}
+	return m.err
+}
+
 func (m *memory) Keep(keys []string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -832,5 +841,61 @@ func TestCorrectedDeviceIsShown(t *testing.T) {
 	f.checkAll(t.Context())
 	if got := f.List()[0].Status.Device; !strings.HasSuffix(got, ":mfa/new") {
 		t.Errorf("device = %q, want the new one", got)
+	}
+}
+
+func TestRemoveDeletesTheAccessKeyInAnyCase(t *testing.T) {
+	f := newFixture(t)
+	f.write(t, "credentials", "[p]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n")
+	profile := stage.Stage{Name: "P", Region: "eu-central-1", Login: stage.Login{Method: stage.MethodProfile, Profile: "p"}}
+	f.add(t, profile, "", "")
+	key := stage.Stage{Name: "K", Region: "eu-central-1", Login: stage.Login{Method: stage.MethodKey, AccessKeyID: "key-" + devAccount}}
+	added := f.add(t, key, "secret", "")
+	f.write(t, "credentials", "") // nobody can tell any more which secrets P needs
+	f.secrets.err = errors.New("denied")
+	if err := f.Remove(t.Context(), added.ID); err == nil || len(f.List()) != 2 {
+		t.Fatalf("the stage is gone although its key is not: %v", err)
+	}
+	f.secrets.err = nil
+	if err := f.Remove(t.Context(), added.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := f.secrets.values[keySecret(added.ID)]; ok || len(f.List()) != 1 {
+		t.Error("the access key is still in the keychain")
+	}
+}
+
+func TestRenewedCredentialsMustKeepTheAccount(t *testing.T) {
+	f := newFixture(t)
+	f.write(t, "credentials", "[p]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n")
+	st := f.add(t, stage.Stage{Name: "P", Region: "eu-central-1", Login: stage.Login{Method: stage.MethodProfile, Profile: "p"}}, "", "")
+	account := devAccount
+	// Stands for a program that the profile names.
+	f.entry(st).provider = aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+		return aws.Credentials{AccessKeyID: "key-" + account, SecretAccessKey: "s"}, nil
+	})
+	cfg, err := f.Config(st.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := cfg.Credentials.Retrieve(t.Context()); err != nil || c.AccessKeyID == "" {
+		t.Fatalf("Retrieve = %+v, %v", c, err)
+	}
+	account = prodAccount
+	if c, err := cfg.Credentials.Retrieve(t.Context()); !errors.Is(err, errWrongAccount) || c.HasKeys() {
+		t.Errorf("credentials of another account are handed out: %v", err)
+	}
+}
+
+func TestRemoveWithoutTheKeychain(t *testing.T) {
+	f := newFixture(t)
+	f.write(t, "credentials", "[p]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n")
+	st := f.add(t, stage.Stage{Name: "P", Region: "eu-central-1", Login: stage.Login{Method: stage.MethodProfile, Profile: "p"}}, "", "")
+	f.secrets.err = errors.New("denied")
+	if err := f.Remove(t.Context(), st.ID); err != nil || len(f.List()) != 0 {
+		t.Errorf("a stage without a secret of its own stays: %v", err)
+	}
+	if err := f.Remove(t.Context(), st.ID); !errors.Is(err, stage.ErrUnknown) {
+		t.Errorf("Remove of an unknown stage = %v", err)
 	}
 }

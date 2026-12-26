@@ -6,6 +6,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/aluedtke7/cloudCommander/internal/catalog"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/secret"
@@ -24,7 +25,11 @@ var keychainEntry = "cloudCommander"
 // logSavingEvent tells how many lines of a log are saved already.
 const logSavingEvent = "logs:saving"
 
+// favouritesChangedEvent tells every window about new favourites.
+const favouritesChangedEvent = "favourites:changed"
+
 func init() {
+	application.RegisterEvent[[]catalog.Favourite](favouritesChangedEvent)
 	application.RegisterEvent[int](logSavingEvent)
 	application.RegisterEvent[[]signin.View](stagesChangedEvent)
 }
@@ -36,6 +41,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without stages", "error", err)
 	}
+	var names *catalog.Service
 	service := signin.New(signin.Options{
 		Stages:      stages,
 		Secrets:     secret.NewVault(secret.Keychain{Service: keychainEntry}),
@@ -47,14 +53,19 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 			}
 			return messages["signin.page.failed"], messages["signin.page.retry"]
 		},
-		Changed: func(views []signin.View) { app.Event.Emit(stagesChangedEvent, views) },
-		Log:     app.Logger,
+		Changed: func(views []signin.View) {
+			if names != nil {
+				names.Forget()
+			}
+			app.Event.Emit(stagesChangedEvent, views)
+		},
+		Log: app.Logger,
 	})
-	stepFunctions, err := stepfunctions.New(service.Config, filepath.Join(configDir, "filters.json"))
+	stepFunctions, err := stepfunctions.New(service.Config, service.Allow, filepath.Join(configDir, "filters.json"))
 	if err != nil {
 		app.Logger.Error("start without filters", "error", err)
 	}
-	containers, err := ecs.New(service.Config, filepath.Join(configDir, "ecs-filters.json"))
+	containers, err := ecs.New(service.Config, service.Allow, filepath.Join(configDir, "ecs-filters.json"))
 	if err != nil {
 		app.Logger.Error("start without ECS filters", "error", err)
 	}
@@ -63,7 +74,13 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without chosen containers", "error", err)
 	}
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs), filepath.Join(configDir, "favourites.json"),
+		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
+	if err != nil {
+		app.Logger.Error("start without favourites", "error", err)
+	}
 	app.RegisterService(application.NewService(service))
+	app.RegisterService(application.NewService(names))
 	app.RegisterService(application.NewService(stepFunctions))
 	app.RegisterService(application.NewService(containers))
 	app.RegisterService(application.NewService(containerLogs))

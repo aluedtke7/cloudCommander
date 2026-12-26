@@ -4,11 +4,12 @@
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import { nameOf, shortName } from "../lib/format";
-  import { navigation } from "../lib/navigation.svelte";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
   import MapRunList from "./MapRunList.svelte";
 
+  const navigation = useNavigation();
   /** What came out of a step: its error, ECS tasks and executions. The children follow the error. */
   let {
     stage,

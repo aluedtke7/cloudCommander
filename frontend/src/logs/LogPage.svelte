@@ -3,11 +3,13 @@
   import Button from "../lib/Button.svelte";
   import { nameOf, path } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
-  import { navigation, type LogTarget } from "../lib/navigation.svelte";
+  import type { LogTarget } from "../lib/navigation.svelte";
   import { t } from "../lib/preferences.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
-  import LogView from "./LogView.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
+  import TaskLogs from "./TaskLogs.svelte";
 
+  const navigation = useNavigation();
   /** The logs of tasks in the whole window. */
   let { stage, target }: { stage: Stage; target: LogTarget } = $props();
 
@@ -33,7 +35,7 @@
   </ViewHeader>
   <p>CloudWatch Logs · {facts.join(" · ")}</p>
   <div class="panel">
-    <LogView {stage} tasks={target.tasks} ended={target.ended ? new Date(target.ended) : undefined} stateMachine={target.stateMachine} />
+    <TaskLogs {stage} tasks={target.tasks} ended={target.ended ? new Date(target.ended) : undefined} stateMachine={target.stateMachine} />
   </div>
 </div>
 

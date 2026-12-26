@@ -11,11 +11,12 @@
   import Button from "../lib/Button.svelte";
   import { errorText, shortName } from "../lib/format";
   import { lasted, number } from "../lib/localized";
-  import { navigation } from "../lib/navigation.svelte";
   import Pill from "../lib/Pill.svelte";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
 
+  const navigation = useNavigation();
   /** The executions a distributed Map has started, by status. */
   let { stage, mapRun }: { stage: Stage; mapRun: MapRun } = $props();
 

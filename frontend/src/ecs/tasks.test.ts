@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Filter, ServiceInfo, Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
-import { endOf, matches, revisionBefore, revisionsToOffer, serviceState, size, starter, taskPath } from "./tasks";
+import { endOf, matches, confirmationOf, deployedRevisions, revisionBefore, revisionsToOffer, serviceState, size, starter, taskPath } from "./tasks";
 
 const task = (change: object = {}) =>
   ({ arn: "arn:aws:ecs:eu-central-1:111122223333:task/main/0c1d2e3f", state: "running", definition: "job:7", service: "", startedBy: "nightly", stopped: null, ...change }) as unknown as Task;
@@ -65,4 +65,17 @@ test("compares the active revision with the one before it", () => {
   expect(before(["api:1", "old:7"], [])).toBe("old:7");
   expect(before(["api:1"], ["api:2", "api:1"])).toBe("api:2"); // better than nothing
   expect(before(["api:1"], ["api:1"])).toBeUndefined();
+});
+
+test("lists the revisions a service has used once, the current one first", () => {
+  const service = (current: string, ...used: string[]) =>
+    deployedRevisions({ info: { definition: current }, deployments: used.map((definition) => ({ definition })) } as Parameters<typeof deployedRevisions>[0]);
+  expect(service("api:9", "api:10", "api:9", "", "api:8")).toEqual(["api:9", "api:10", "api:8"]);
+  expect(deployedRevisions({ info: { definition: "api:9" }, deployments: null } as unknown as Parameters<typeof deployedRevisions>[0])).toEqual(["api:9"]);
+});
+
+test("asks for a name that can be typed", () => {
+  const arn = "arn:aws:ecs:eu-central-1:111122223333:task/main/0123456789abcdef";
+  expect(confirmationOf({ arn, service: "api" } as Task)).toBe("api");
+  expect(confirmationOf({ arn, service: "" } as Task)).toBe("01234567");
 });

@@ -1,41 +1,65 @@
 <script lang="ts">
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import Icon from "./lib/Icon.svelte";
-  import { navigation, serviceOf, type Route } from "./lib/navigation.svelte";
+  import { favourites } from "./lib/favourites.svelte";
+  import type { Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { iconOf, resourceOf, routeTo, serviceOf } from "./lib/routes";
   import { stages } from "./lib/stages.svelte";
   import StageStatus from "./lib/StageStatus.svelte";
   import StageTag from "./lib/StageTag.svelte";
+  import { workspace } from "./lib/workspace.svelte";
 
   let { current }: { current: Route | undefined } = $props();
+
+  const go = (route: Route) => workspace.tab.pane.navigation.go(route);
+  const services = [
+    { service: "stepfunctions", view: "stateMachines", label: "Step Functions" },
+    { service: "ecs", view: "clusters", label: "ECS" },
+    { service: "logs", view: "logGroups", label: "CloudWatch Logs" },
+  ] as const;
+  /** Stages may have been removed since. */
+  const known = $derived(
+    favourites.all.flatMap(({ stageId, resource }) => {
+      const stage = stages.views.find((v) => v.stage.id === stageId)?.stage;
+      return stage ? [{ stage, resource, route: routeTo(stageId, resource) }] : [];
+    }),
+  );
+  const resource = $derived(resourceOf(current));
+  const isCurrent = (route: Route) => route.stageId === current?.stageId && !!resource && resource.id === resourceOf(route)?.id;
+  /** Marks one place only: the favourite, or else the service. */
+  const atFavourite = $derived(known.some(({ route }) => isCurrent(route)));
 </script>
 
+{#if known.length}
+  <h2>{t("shell.favourites")}</h2>
+  {#each known as { stage, resource, route } (`${stage.id}|${resource.kind}|${resource.id}`)}
+    <button type="button" class="favourite" title={resource.name} aria-current={isCurrent(route) && "page"} onclick={() => go(route)}>
+      <Icon name={iconOf(route)} /><span>{resource.name}</span><StageTag {stage} brief />
+    </button>
+  {/each}
+{/if}
 <h2>{t("shell.stages")}</h2>
 {#each stages.views as { stage, status } (stage.id)}
   {const here = $derived(stage.id === current?.stageId)}
   <button
     type="button"
     aria-current={here && current?.view === "stage" && "page"}
-    onclick={() => navigation.go({ stageId: stage.id, view: "stage" })}
+    onclick={() => go({ stageId: stage.id, view: "stage" })}
   >
     <StageTag {stage} />
     {#if status.state !== State.StateSignedIn}<StageStatus {status} />{/if}
   </button>
   <div class="services">
-    <button
-      type="button"
-      aria-current={here && serviceOf(current?.view) === "stepfunctions" && "page"}
-      onclick={() => navigation.go({ stageId: stage.id, view: "stateMachines" })}
-    >
-      <Icon name="flow" />Step Functions
-    </button>
-    <button
-      type="button"
-      aria-current={here && serviceOf(current?.view) === "ecs" && "page"}
-      onclick={() => navigation.go({ stageId: stage.id, view: "clusters" })}
-    >
-      <Icon name="box" />ECS
-    </button>
+    {#each services as { service, view, label } (view)}
+      <button
+        type="button"
+        aria-current={here && !atFavourite && serviceOf(current?.view) === service && "page"}
+        onclick={() => go({ stageId: stage.id, view })}
+      >
+        <Icon name={iconOf({ stageId: stage.id, view })} />{label}
+      </button>
+    {/each}
   </div>
 {:else}
   <p>{t("shell.noStages")}</p>
@@ -64,6 +88,10 @@
     background: transparent;
     text-align: left;
   }
+  /* The list cuts what is outside of it. */
+  button:focus-visible {
+    outline-offset: -2px;
+  }
   /* Indented, so it is clear which stage a service belongs to. */
   .services {
     margin: 0 0 8px 16px;
@@ -72,6 +100,21 @@
     flex-direction: row;
     align-items: center;
     gap: 9px;
+  }
+  .favourite {
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+  }
+  .favourite span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .favourite + h2 {
+    padding-top: 12px;
   }
   button:hover,
   button[aria-current="page"] {

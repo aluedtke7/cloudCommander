@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Clipboard, System } from "@wailsio/runtime";
+  import { Clipboard, System, type CancellablePromise } from "@wailsio/runtime";
   import { onDestroy, tick, untrack } from "svelte";
-  import type { LogSource, TaskRef } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
+  import type { LogSource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import { Service as Logs } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/logs";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
@@ -13,32 +13,36 @@
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import { stages } from "../lib/stages.svelte";
-  import { findJson, type EntryJson } from "./entryJson";
+  import { usePane } from "../lib/workspace.svelte";
+  import { findJson } from "./entryJson";
   import JsonDialog from "./JsonDialog.svelte";
   import { findLevel, type Level, type LogLine } from "./lines";
+  import { LogLines, maxStreams } from "./logLines.svelte";
   import { logSaving } from "./logSaving.svelte";
-  import { useLogMenu, type LogCommand } from "./menu";
+  import { useLogMenu, type LogCommand } from "./menu.svelte";
   import SaveLog from "./SaveLog.svelte";
-  import { maxStreams, TaskLogs } from "./taskLogs.svelte";
 
-  /** Shows what the containers of ECS tasks write, and follows them while they run. */
+  /** Shows log streams, and follows them while something may still write to them. */
   let {
     stage,
-    tasks,
+    findSources,
+    name,
     ended,
     stateMachine,
   }: {
     stage: Stage;
-    tasks: TaskRef[];
-    /** When the last of the tasks ended, or undefined while one may still run. */
+    findSources: () => CancellablePromise<LogSource[] | null>;
+    /** How to name a file with these logs. */
+    name: string;
+    /** When the last source ended, or undefined while one may still write. */
     ended: Date | undefined;
     /** The ARN of the state machine that remembers which container the user has chosen. */
     stateMachine?: string;
   } = $props();
 
-  // The parent creates a new view for other tasks.
+  // The parent creates a new view for other sources.
   // svelte-ignore state_referenced_locally
-  const logs = new TaskLogs(stage.id, tasks, () => ended);
+  const logs = new LogLines(stage.id, findSources, () => ended, usePane());
   untrack(() => logs.start());
   onDestroy(() => {
     logs.stop();
@@ -110,7 +114,7 @@
   function label(source: LogSource): string {
     const id = nameOf(source.task).slice(0, 8);
     const manyContainers = new Set(logs.sources.map((s) => s.container)).size > 1;
-    if (tasks.length === 1) return source.container;
+    if (logs.sources.every((s) => s.task === source.task)) return source.container;
     return manyContainers ? `${id} ${source.container}` : id;
   }
 
@@ -170,36 +174,60 @@
     return direction > 0 ? first - 1 : last + 1;
   }
 
-  /** Jumps to the previous or next line that is a warning or an error. */
-  async function jump(direction: 1 | -1) {
-    let from = origin(direction);
-    let index = findLevel(found, wanted, from, direction);
-    // Further up there may be some that are not loaded yet.
+  /**
+   * Looks for a line in found, from a position in one direction. Further up there may be some
+   * that are not loaded yet. Returns -1 if there is none.
+   */
+  async function seek(from: number, direction: 1 | -1, find: (from: number) => number): Promise<number> {
+    let index = find(from);
     for (let page = 0; index < 0 && direction < 0 && logs.hasOlder(only) && page < maxOlderPages; page++) {
       const line = found[from];
       const putBack = holdPlace();
       await logs.loadOlder(only);
       await putBack();
       from = line ? found.indexOf(line) : found.length;
-      index = findLevel(found, wanted, from, direction);
+      index = find(from);
     }
-    if (index < 0) return;
+    return index;
+  }
+
+  /** Marks a line and scrolls to it. The dialog shows it too, if it is open. */
+  async function goTo(index: number, block: ScrollLogicalPosition) {
     current = found[index].id;
+    if (opened) opened = found[index];
     atEnd = false;
     limit = Math.max(limit, found.length - index + margin);
-    await tick();
     jumping = true;
-    scroll.querySelector(".current")?.scrollIntoView({ block: "center" });
+    await tick();
+    scroll.querySelector(".current")?.scrollIntoView({ block });
     // The scroll event comes a moment later.
     clearTimeout(landing);
     landing = window.setTimeout(() => (jumping = false), 200);
   }
 
+  /** Jumps to the previous or next line that is a warning or an error. */
+  async function jump(direction: 1 | -1) {
+    const index = await seek(origin(direction), direction, (from) => findLevel(found, wanted, from, direction));
+    if (index >= 0) goTo(index, "center");
+  }
+
+  /** Shows the previous or next line in the dialog. */
+  async function stepOpened(direction: 1 | -1) {
+    if (logs.loadingOlder) return; // a held key repeats faster than lines are loaded
+    const from = found.findIndex((l) => l.id === opened?.id);
+    // The line may have left at the top, and everything before it.
+    if (from < 0 && direction < 0) return;
+    const index = await seek(from, direction, (from) => (found[from + direction] ? from + direction : -1));
+    if (index >= 0 && opened) goTo(index, "nearest");
+  }
+
   const marked = $derived(found.find((l) => l.id === current));
   const markedJson = $derived(marked && findJson(marked.message));
-  $effect(() => menu.setJson(!!markedJson));
-  /** The entry whose JSON is shown. */
-  let opened = $state.raw<{ entry: EntryJson; time: string }>();
+  $effect(() => {
+    menu.setJson(!!markedJson);
+  });
+  /** The line that the dialog shows. */
+  let opened = $state.raw<LogLine>();
   const save = () => logSaving.save(stage.id, savable, fileName);
 
   function run(command: LogCommand) {
@@ -207,7 +235,7 @@
     else if (command === "previous") jump(-1);
     else if (command === "save") save();
     else if (command === "copy") copy();
-    else if (marked && markedJson) opened = { entry: markedJson, time: new Date(marked.time).toLocaleString(language) };
+    else if (markedJson) opened = marked;
   }
 
   /** What the user had selected before the click that opens the menu. WebKit then selects a word itself. */
@@ -239,13 +267,7 @@
       .filter((s, i) => !s.problem && (only === undefined || only === i))
       .map((s) => ({ label: label(s), stream: { region: s.region, group: s.group, name: s.stream } })),
   );
-  const fileName = $derived(
-    [
-      tasks[0].definition.replace(/.*\//, "").replace(":", "-"),
-      ...(tasks.length === 1 ? [nameOf(tasks[0].arn).slice(0, 8)] : []),
-      ...(only === undefined ? [] : [label(logs.sources[only]).replace(" ", "-")]),
-    ].join("_"),
-  );
+  const fileName = $derived(only === undefined ? name : `${name}_${label(logs.sources[only]).replace(" ", "-")}`);
 
   function toggle(level: Level) {
     wanted = wanted.includes(level) ? wanted.filter((l) => l !== level) : [...wanted, level];
@@ -350,7 +372,9 @@
   </div>
 </div>
 
-{#if opened}<JsonDialog {...opened} onclose={() => (opened = undefined)} />{/if}
+{#if opened}
+  <JsonDialog line={opened} time={new Date(opened.time).toLocaleString(language)} onstep={stepOpened} onclose={() => (opened = undefined)} />
+{/if}
 
 <style>
   .logs {

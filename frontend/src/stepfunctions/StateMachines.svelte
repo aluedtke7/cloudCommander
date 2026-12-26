@@ -6,11 +6,12 @@
   import Button from "../lib/Button.svelte";
   import { dateTime, errorText } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
-  import { navigation } from "../lib/navigation.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
 
+  const navigation = useNavigation();
   let { stage }: { stage: Stage } = $props();
 
   let machines = $state.raw<StateMachine[] | null>(null);

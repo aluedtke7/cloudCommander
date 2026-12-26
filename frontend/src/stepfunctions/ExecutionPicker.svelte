@@ -38,6 +38,7 @@
   /** The ARN of a state machine or a Map Run. */
   let parent = $state("");
   let earlier = $state.raw<Execution[]>([]);
+  const id = $props.id();
   const machines = new Loader<StateMachine[] | null>();
   const page = new Loader<ExecutionPage>();
   onDestroy(() => {
@@ -93,13 +94,13 @@
     <strong>{t("picker.title")}</strong>
     <span class="end"></span>
     <Button onclick={oncancel}>{t("button.cancel")}</Button>
-    <label for="pickerStage">{t("picker.stage")}</label>
-    <select id="pickerStage" class="control" bind:value={stageId} onchange={loadMachines}>
+    <label for="{id}-stage">{t("picker.stage")}</label>
+    <select id="{id}-stage" class="control" bind:value={stageId} onchange={loadMachines}>
       {#each available as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
     </select>
-    <label for="pickerMachine">{t("picker.stateMachine")}</label>
+    <label for="{id}-machine">{t("picker.stateMachine")}</label>
     <select
-      id="pickerMachine"
+      id="{id}-machine"
       class="control"
       disabled={!machines.value}
       value={parent}

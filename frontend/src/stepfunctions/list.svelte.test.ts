@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ExecutionList } from "./list.svelte";
+import { executionList, ExecutionList, forgetList } from "./list.svelte";
 
 const service = vi.hoisted(() => ({
   Filter: vi.fn(),
@@ -27,6 +27,13 @@ const page = (executions: object[], next = "") => cancellable({ executions, next
 const names = (list: ExecutionList) => list.visible.map((e) => `${e.name} ${e.status}`);
 let list: ExecutionList;
 
+const pane = {
+  after(milliseconds: number, run: () => void) {
+    const timer = setTimeout(run, milliseconds);
+    return () => clearTimeout(timer);
+  },
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("document", { hidden: false });
@@ -44,7 +51,7 @@ test("loads all pages and looks again while something runs", async () => {
   service.Executions.mockReturnValueOnce(page([execution("c", 1, "RUNNING")], "2")).mockReturnValueOnce(
     page([execution("b", 2, "FAILED"), execution("a", 3, "SUCCEEDED")]),
   );
-  const loading = list.start();
+  const loading = list.start(pane);
   await Promise.resolve();
   expect(list.incomplete).toBe(true);
   await loading;
@@ -64,7 +71,7 @@ test("loads all pages and looks again while something runs", async () => {
 test("drops executions that no longer have the chosen status", async () => {
   service.Filter.mockReturnValue(cancellable({ statuses: ["RUNNING"], hours: 24, tasks: "all", subs: "all", search: "" }));
   service.Executions.mockReturnValueOnce(page([execution("b", 1, "RUNNING"), execution("a", 2, "RUNNING")]));
-  await list.start();
+  await list.start(pane);
   service.Executions.mockReturnValueOnce(page([execution("b", 1, "RUNNING")]));
   const refreshing = list.refresh();
   expect([list.loading, list.incomplete]).toEqual([true, false]);
@@ -73,7 +80,7 @@ test("drops executions that no longer have the chosen status", async () => {
 });
 
 test("does nothing after it was stopped", async () => {
-  const started = list.start();
+  const started = list.start(pane);
   list.stop();
   await started;
   await vi.advanceTimersByTimeAsync(120_000);
@@ -82,7 +89,7 @@ test("does nothing after it was stopped", async () => {
 
 test("saves only the last filter", async () => {
   service.Executions.mockReturnValue(page([]));
-  await list.start();
+  await list.start(pane);
   for (const search of ["n", "ni", "nightly"]) list.setFilter({ search });
   await vi.advanceTimersByTimeAsync(1000);
   expect(service.SaveFilter).toHaveBeenCalledTimes(1);
@@ -99,7 +106,7 @@ test("the ECS filter waits until the tasks are known", async () => {
       ? cancellable({ steps: [], total: 0, approximate: false })
       : Object.assign(new Promise((resolve) => (answer = resolve)), { cancel: () => {} }),
   );
-  await list.start();
+  await list.start(pane);
   await vi.advanceTimersByTimeAsync(0);
   expect([names(list), list.unchecked]).toEqual([[], 1]);
   answer({ steps: [{ step: "s", counts: { running: 0 } }], total: 1, approximate: false });
@@ -120,13 +127,13 @@ test("still follows the filter in a second view", async () => {
     });
   list = undefined!;
   const close = view();
-  await list.start();
+  await list.start(pane);
   await vi.advanceTimersByTimeAsync(0);
   list.stop();
   close();
 
   view();
-  await list.start();
+  await list.start(pane);
   list.setFilter({ search: "a" });
   await vi.advanceTimersByTimeAsync(0);
   expect(rows).toEqual(["a SUCCEEDED"]);
@@ -136,12 +143,12 @@ test("leaves a period in the past alone once everything has ended", async () => 
   const [from, to] = [90, 30].map((minutes) => new Date(Date.now() - minutes * 60_000).toISOString());
   service.Filter.mockReturnValue(cancellable({ statuses: [], hours: 24, from, to, tasks: "all", subs: "all", search: "" }));
   service.Executions.mockReturnValueOnce(page([], "2")).mockReturnValueOnce(page([execution("a", 60, "SUCCEEDED")]));
-  await list.start();
+  await list.start(pane);
   expect(names(list)).toEqual(["a SUCCEEDED"]);
   expect(service.Executions.mock.calls[0].slice(3, 4)).toEqual([from]);
   await vi.advanceTimersByTimeAsync(600_000);
   list.stop();
-  await list.start();
+  await list.start(pane);
   expect(service.Executions).toHaveBeenCalledTimes(2);
 });
 
@@ -151,7 +158,7 @@ test("shows only executions with sub-executions", async () => {
   service.Tasks.mockImplementation((_: string, e: { name: string }) =>
     cancellable({ steps: [], executions: [], total: totals[e.name][0], executionTotal: totals[e.name][1] }),
   );
-  await list.start();
+  await list.start(pane);
   expect(service.Tasks).not.toHaveBeenCalled();
   const filtered = async (filter: object) => {
     await list.setFilter(filter);
@@ -163,4 +170,15 @@ test("shows only executions with sub-executions", async () => {
   expect(await filtered({ subs: "without", tasks: "all" })).toEqual(["tasks"]);
   expect(service.Tasks).toHaveBeenCalledTimes(3);
   expect(service.Executions).toHaveBeenCalledTimes(1);
+});
+
+test("keeps a list for the way back, unless it is out of date", () => {
+  const first = executionList("dev", "m");
+  expect(executionList("dev", "m")).not.toBe(first); // two views at the same time
+  const second = executionList("dev", "n");
+  second.stop();
+  expect(executionList("dev", "n")).toBe(second);
+  second.stop();
+  forgetList("dev", "n");
+  expect(executionList("dev", "n")).not.toBe(second);
 });

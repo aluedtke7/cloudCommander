@@ -6,13 +6,14 @@
   import { executionName, nameOf, taskName } from "../lib/format";
   import type { Key } from "../lib/i18n";
   import Icon from "../lib/Icon.svelte";
-  import { navigation } from "../lib/navigation.svelte";
   import PathLabel from "../lib/PathLabel.svelte";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
-  import LogView from "../logs/LogView.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
+  import TaskLogs from "../logs/TaskLogs.svelte";
   import { logTarget } from "./tasks";
 
+  const navigation = useNavigation();
   /** The logs of the ECS tasks a step has started, one task at a time. */
   let {
     stage,
@@ -47,7 +48,7 @@
     <Button onclick={onclose} aria-label={t("logs.close")} title={t("logs.close")}><Icon name="cross" /></Button>
   </div>
   {#key task.arn}
-    <LogView {stage} tasks={[{ arn: task.arn, definition: task.definition }]} ended={endOf([task])} stateMachine={detail.stateMachine} />
+    <TaskLogs {stage} tasks={[{ arn: task.arn, definition: task.definition }]} ended={endOf([task])} stateMachine={detail.stateMachine} />
   {/key}
 </div>
 

@@ -21,16 +21,21 @@
     document: "M4 1.8h5l3 3v9.4H4zM9 1.8v3h3",
     swap: "M2.6 5.2h10.2M10 2.4l2.8 2.8L10 8M13.4 10.8H3.2M6 8l-2.8 2.8L6 13.6",
     plus: "M8 3v10M3 8h10",
+    search: "M11.4 7a4.4 4.4 0 1 1-8.8 0 4.4 4.4 0 0 1 8.8 0zM10.2 10.2l3.6 3.6",
+    split: "M2.2 3.2h11.6v9.6H2.2zM8 3.2v9.6",
+    sidebar: "M2.2 3.2h11.6v9.6H2.2zM6.2 3.2v9.6",
+    lines: "M2.6 4h10.8M2.6 8h10.8M2.6 12h7",
+    star: "M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.2l-3.7 2.1.8-4.1L2 6.3l4.2-.5z",
     download: "M8 2.2v7.6M4.8 6.8L8 10l3.2-3.2M2.6 13.4h10.8",
   };
   export type IconName = keyof typeof paths;
 </script>
 
 <script lang="ts">
-  let { name, size = 15 }: { name: IconName; size?: number } = $props();
+  let { name, size = 15, filled = false }: { name: IconName; size?: number; filled?: boolean } = $props();
 </script>
 
-<svg aria-hidden="true" width={size} height={size} viewBox="0 0 16 16"><path d={paths[name]} /></svg>
+<svg class={{ filled }} aria-hidden="true" width={size} height={size} viewBox="0 0 16 16"><path d={paths[name]} /></svg>
 
 <style>
   svg {
@@ -40,5 +45,8 @@
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  .filled {
+    fill: currentColor;
   }
 </style>

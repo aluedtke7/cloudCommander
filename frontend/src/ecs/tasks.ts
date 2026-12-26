@@ -1,4 +1,4 @@
-import { TaskState, type Filter, type ServiceInfo, type Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
+import { TaskState, type Filter, type ServiceDetail, type ServiceInfo, type Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
 import type { Origin } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
 import { executionName, nameOf } from "../lib/format";
 
@@ -7,6 +7,11 @@ export function starter(task: Task, origin?: Origin): string {
   if (task.service) return task.service;
   if (origin) return executionName(origin.execution);
   return task.startedBy;
+}
+
+/** What the user types to stop a task. Go checks it, see Task.confirmation. */
+export function confirmationOf(task: Task): string {
+  return task.service || nameOf(task.arn).slice(0, 8);
 }
 
 /** Says where a task belongs, from the outside in: its execution and step, or its cluster and service. */
@@ -49,6 +54,11 @@ export function endOf(tasks: { stopped: string | null }[]): Date | undefined {
 
 const family = (revision: string) => revision.split(":")[0];
 const version = (revision: string) => Number(revision.split(":")[1]);
+
+/** The revisions a service uses or has used, the current one first. */
+export function deployedRevisions({ info, deployments }: Pick<ServiceDetail, "info" | "deployments">): string[] {
+  return [...new Set([info.definition, ...(deployments ?? []).map((d) => d.definition).filter(Boolean)])];
+}
 
 /** Puts the revisions a service has used and those AWS lists into one list, newest first. */
 export function revisionsToOffer(deployed: string[], listed: string[]): string[] {

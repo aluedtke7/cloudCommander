@@ -1,7 +1,8 @@
 import type { CancellablePromise } from "@wailsio/runtime";
-import { Service as Containers, type LogSource, type TaskRef } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
+import type { LogSource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
 import { Service as Logs, type Page, type Stream } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/logs";
 import { errorText } from "../lib/format";
+import type { Pane } from "../lib/workspace.svelte";
 import { clean, level, merge, type LogLine } from "./lines";
 
 /** AWS allows 10 requests per second for a whole account in some regions. */
@@ -18,8 +19,8 @@ const maxLines = 50_000;
 
 type Cursor = { index: number; stream: Stream; older: string; newer: string; oldest: number; complete: boolean };
 
-/** The log lines of one or more ECS tasks, which follow the tasks while they run. */
-export class TaskLogs {
+/** The lines of one or more log streams, which it follows while something may still write to them. */
+export class LogLines {
   sources = $state.raw<LogSource[]>([]);
   lines = $state.raw<LogLine[]>([]);
   error = $state("");
@@ -34,7 +35,7 @@ export class TaskLogs {
   #older = $state.raw<number[]>([]);
   #cursors: Cursor[] = [];
   #calls = new Set<CancellablePromise<unknown>>();
-  #timer = 0;
+  #cancelNext = () => {};
   #nextId = 0;
   #lastNews = Date.now();
   #stopped = false;
@@ -43,9 +44,10 @@ export class TaskLogs {
 
   constructor(
     readonly stageId: string,
-    readonly tasks: TaskRef[],
-    /** When the last task ended, or undefined while one may still write. */
+    readonly findSources: () => CancellablePromise<LogSource[] | null>,
+    /** When the last source ended, or undefined while one may still write. */
     readonly ended: () => Date | undefined,
+    readonly pane: Pick<Pane, "after">,
   ) {}
 
   /** Whether there are older lines that are not loaded, from one source or from any. */
@@ -71,7 +73,7 @@ export class TaskLogs {
 
   async start() {
     try {
-      this.sources = (await this.#call(Containers.LogSources(this.stageId, this.tasks))) ?? [];
+      this.sources = (await this.#call(this.findSources())) ?? [];
     } catch (e) {
       if (this.#stopped) return;
       this.error = errorText(e);
@@ -87,20 +89,20 @@ export class TaskLogs {
 
   stop() {
     this.#stopped = true;
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     for (const call of this.#calls) call.cancel();
   }
 
   retry() {
     this.error = "";
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     if (this.sources.length) this.#poll();
     else this.start();
   }
 
   setLive(live: boolean) {
     this.live = live;
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     if (live) this.#poll();
   }
 
@@ -146,18 +148,13 @@ export class TaskLogs {
     }
     this.loading = false;
     if (!this.#cursors.length || !this.following) return;
-    this.#timer = window.setTimeout(() => this.#pollIfVisible(), this.#pause(behind));
+    this.#cancelNext = this.pane.after(this.#pause(behind), () => this.#poll());
   }
 
   #pause(behind: boolean): number {
     if (this.error) return slow;
     if (behind) return catchUp;
     return Date.now() - this.#lastNews > quietAfter ? slow : quick;
-  }
-
-  #pollIfVisible() {
-    if (document.hidden) this.#timer = window.setTimeout(() => this.#pollIfVisible(), quick);
-    else this.#poll();
   }
 
   /** Reads new lines, and returns whether there are more. */

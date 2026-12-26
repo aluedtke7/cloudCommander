@@ -6,11 +6,12 @@
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
   import { number } from "../lib/localized";
-  import { navigation } from "../lib/navigation.svelte";
   import { t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
 
+  const navigation = useNavigation();
   let { stage }: { stage: Stage } = $props();
 
   let search = $state("");

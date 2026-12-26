@@ -29,6 +29,7 @@
     initial: string;
   } = $props();
 
+  const id = $props.id();
   type Part = "input" | "output" | "error";
   /** Lets Go choose the run, preferably one that failed. */
   const anyRun = -1;
@@ -124,8 +125,8 @@
 
 <div class="panel">
   <div class="bar">
-    <label for="dataStep"><strong>{t("timeline.step")}</strong></label>
-    <select id="dataStep" class="control" value={step || wholeExecution} onchange={(e) => chooseStep(e.currentTarget.value)}>
+    <label for="{id}-step"><strong>{t("timeline.step")}</strong></label>
+    <select id="{id}-step" class="control" value={step || wholeExecution} onchange={(e) => chooseStep(e.currentTarget.value)}>
       <option value={wholeExecution}>{t("data.execution")}</option>
       {#each states as { state, depth } (state.name)}
         <option value={state.name}>{"\u00a0\u00a0".repeat(depth)}{state.name}</option>

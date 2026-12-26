@@ -13,9 +13,9 @@ export type LogTarget = {
   stateMachine?: string;
 };
 
-/** What the main window shows. */
+/** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" }
+  | { view: "stage" | "stateMachines" | "clusters" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /** With data, it shows what went into that step and what came out; "" stands for the whole execution. */
   | { view: "execution"; execution: string; data?: string }
@@ -24,26 +24,12 @@ export type Route = { stageId: string } & (
   /** Compares the revisions a service has used, latest first. */
   | { view: "revisions"; cluster: string; service: string; deployed: string[] }
   | { view: "logs"; target: LogTarget }
+  /** Without a stream, it shows the latest one. */
+  | { view: "logGroup"; group: string; stream?: string }
 );
 
-/** The AWS service a view belongs to. Logs are reached from both. */
-export function serviceOf(view: Route["view"] | undefined): "stepfunctions" | "ecs" | undefined {
-  switch (view) {
-    case "stateMachines":
-    case "executions":
-    case "execution":
-      return "stepfunctions";
-    case "clusters":
-    case "cluster":
-    case "service":
-    case "revisions":
-      return "ecs";
-  }
-  return undefined;
-}
-
 /** The places the user has been to, like in a browser. */
-class Navigation {
+export class Navigation {
   #routes = $state.raw<Route[]>([]);
   #index = $state(-1);
 
@@ -51,8 +37,22 @@ class Navigation {
   readonly canGoBack = $derived(this.#index > 0);
   readonly canGoForward = $derived(this.#index < this.#routes.length - 1);
 
+  constructor(
+    route: Route | undefined,
+    /** Shows a route in a tab of its own. */
+    readonly openTab: (route: Route) => void,
+  ) {
+    if (route) this.#show(route);
+  }
+
+  /** Shows a route here, or in a new tab if the user holds ⌘ or Ctrl during the click. */
   go(route: Route) {
-    if (JSON.stringify(route) === JSON.stringify(this.current)) return;
+    if (asksForTab(window.event)) this.openTab(route);
+    else this.#show(route);
+  }
+
+  #show(route: Route) {
+    if (JSON.stringify(route) === JSON.stringify(this.#routes[this.#index])) return;
     this.#routes = [...this.#routes.slice(0, this.#index + 1), route].slice(-50);
     this.#index = this.#routes.length - 1;
   }
@@ -66,4 +66,7 @@ class Navigation {
   }
 }
 
-export const navigation = new Navigation();
+/** On macOS, Ctrl with a click opens the context menu instead. */
+function asksForTab(event: Event | undefined): boolean {
+  return !!event && "metaKey" in event && event.type.includes("click") && (!!event.metaKey || !!(event as MouseEvent).ctrlKey);
+}

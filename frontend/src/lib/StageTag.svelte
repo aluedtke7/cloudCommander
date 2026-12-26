@@ -2,12 +2,13 @@
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import { accountId } from "./format";
 
-  let { stage }: { stage: Stage } = $props();
+  /** Brief leaves out the account. */
+  let { stage, brief = false }: { stage: Stage; brief?: boolean } = $props();
 </script>
 
 <span class="tag">
   <strong class="stage-{stage.color}">{stage.name}</strong>
-  <small>({accountId(stage.accountId)})</small>
+  {#if !brief}<small>({accountId(stage.accountId)})</small>{/if}
 </span>
 
 <style>

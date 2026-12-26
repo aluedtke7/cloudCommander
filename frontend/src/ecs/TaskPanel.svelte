@@ -1,27 +1,40 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import type { Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
+  import { Service as Containers, type Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import { Service, type OriginSearch } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
-  import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
-  import { taskName } from "../lib/format";
+  import ConfirmDialog from "../lib/ConfirmDialog.svelte";
+  import { nameOf, taskName } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
-  import { navigation } from "../lib/navigation.svelte";
   import PathLabel from "../lib/PathLabel.svelte";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
-  import LogView from "../logs/LogView.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
+  import TaskLogs from "../logs/TaskLogs.svelte";
   import type { Origins } from "./origins.svelte";
-  import { endOf, taskPath } from "./tasks";
+  import { confirmationOf, endOf, starter, taskPath } from "./tasks";
 
+  const navigation = useNavigation();
   /** The logs of a task, and what is known about its start and end. */
   let {
     stage,
+    cluster,
     task,
     origins,
+    onstop,
     onclose,
-  }: { stage: Stage; task: Task; origins?: Origins; onclose: () => void } = $props();
+  }: {
+    stage: Stage;
+    /** ARN */
+    cluster: string;
+    task: Task;
+    origins?: Origins;
+    /** The task is about to end. */
+    onstop: () => void;
+    onclose: () => void;
+  } = $props();
 
   const search = new Loader<OriginSearch>();
   onDestroy(() => search.cancel());
@@ -44,6 +57,15 @@
   async function findOrigin() {
     await search.load(Service.FindOrigin(stage.id, task.arn, task.created));
     if (search.value?.origin.execution) origins?.remember(task, search.value.origin);
+  }
+
+  /** Whether the user is asked about stopping the task. */
+  let stopping = $state(false);
+  const stoppable = $derived(task.state === "running" || task.state === "starting");
+
+  async function stop(typed: string) {
+    await Containers.StopTask(stage.id, cluster, task.arn, typed);
+    onstop();
   }
 
   function openPage() {
@@ -74,12 +96,33 @@
       {#if search.error}<span class="bad" role="alert">{search.error}</span>{/if}
     {/if}
     <span class="end"></span>
+    {#if stoppable && stage.protection !== Protection.ProtectionReadOnly}
+      <Button danger onclick={() => (stopping = true)}>{t("stopTask.action")}</Button>
+    {/if}
     <Button onclick={openPage} aria-label={t("logs.open")} title={t("logs.open")}><Icon name="window" /></Button>
     <Button onclick={onclose} aria-label={t("logs.close")} title={t("logs.close")}><Icon name="cross" /></Button>
   </div>
   {#if task.state === "failed" && reason}<p class="reason">{reason}</p>{/if}
-  <LogView {stage} tasks={refs} ended={endOf([task])} />
+  <TaskLogs {stage} tasks={refs} ended={endOf([task])} />
 </div>
+
+{#if stopping}
+  <ConfirmDialog
+    {stage}
+    title={t("stopTask.title", { name: taskName(task.arn) })}
+    resource={confirmationOf(task)}
+    facts={[
+      { label: "Cluster", value: nameOf(cluster) },
+      { label: t("tasks.definition"), value: task.definition },
+      { label: t("tasks.startedBy"), value: starter(task, origin) || "–" },
+    ]}
+    note={t(task.service ? "stopTask.service" : "stopTask.note")}
+    action={t("stopTask.action")}
+    danger
+    run={stop}
+    onclose={() => (stopping = false)}
+  />
+{/if}
 
 <style>
   code {

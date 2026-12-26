@@ -56,6 +56,27 @@ func (f *fakeLogs) GetLogEvents(_ context.Context, in *cloudwatchlogs.GetLogEven
 	return out, nil
 }
 
+func (f *fakeLogs) DescribeLogGroups(_ context.Context, in *cloudwatchlogs.DescribeLogGroupsInput, _ ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.DescribeLogGroupsOutput, error) {
+	if in.NextToken == nil {
+		return &cloudwatchlogs.DescribeLogGroupsOutput{NextToken: aws.String("2"), LogGroups: []types.LogGroup{
+			{LogGroupName: aws.String("/ecs/b"), StoredBytes: aws.Int64(7), RetentionInDays: aws.Int32(30)},
+		}}, f.err
+	}
+	return &cloudwatchlogs.DescribeLogGroupsOutput{LogGroups: []types.LogGroup{{LogGroupName: aws.String("/ecs/A")}}}, f.err
+}
+
+func (f *fakeLogs) DescribeLogStreams(_ context.Context, in *cloudwatchlogs.DescribeLogStreamsInput, _ ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.DescribeLogStreamsOutput, error) {
+	if in.OrderBy != types.OrderByLastEventTime || !aws.ToBool(in.Descending) {
+		return nil, errors.New("the latest one must come first")
+	}
+	if in.NextToken == nil {
+		return &cloudwatchlogs.DescribeLogStreamsOutput{NextToken: aws.String("2"), LogStreams: []types.LogStream{
+			{LogStreamName: aws.String("ecs/app/2"), LastEventTimestamp: aws.Int64(2000)},
+		}}, f.err
+	}
+	return &cloudwatchlogs.DescribeLogStreamsOutput{LogStreams: []types.LogStream{{LogStreamName: aws.String("empty")}}}, f.err
+}
+
 func newFixture(lines ...string) (*Service, *fakeLogs) {
 	f := &fakeLogs{lines: lines}
 	return &Service{pageSize: 2, client: func(stageID, region string) (api, error) {

@@ -1,23 +1,42 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import type { Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
+  import CompareWith from "./CompareWith.svelte";
+  import Star from "./Star.svelte";
   import StageTag from "./StageTag.svelte";
+  import { usePane } from "./workspace.svelte";
 
   let {
     stage,
     title,
+    resource,
     children,
     actions,
-  }: { stage: Stage; title: string; children?: Snippet; actions?: Snippet } = $props();
+  }: {
+    stage: Stage;
+    title: string;
+    /** What the view is about, if it can be a favourite and exist in other stages. */
+    resource?: Resource;
+    children?: Snippet;
+    actions?: Snippet;
+  } = $props();
+
+  const { tab } = usePane();
 </script>
 
 <header>
   <div>
-    <h1 {title}>{title}</h1>
-    <StageTag {stage} />
+    <h1>{title}</h1>
+    {#if resource}<Star {stage} {resource} />{/if}
+    <!-- Half a tab has a header with the stage. -->
+    {#if !tab.split}<StageTag {stage} />{/if}
     {@render children?.()}
   </div>
-  <div class="actions">{@render actions?.()}</div>
+  <div class="actions">
+    {#if resource}<CompareWith {stage} {resource} />{/if}
+    {@render actions?.()}
+  </div>
 </header>
 
 <style>
@@ -25,25 +44,23 @@
   div {
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
   }
   header {
     flex: none;
-    flex-wrap: wrap;
     justify-content: space-between;
   }
-  /* The title may be cut, but never the stage. */
+  /* What does not fit moves to the next line, nothing is cut. */
   div > :global(*) {
+    max-width: 100%;
     flex: none;
   }
   div > h1 {
-    min-width: 60px;
-    flex: 0 1 auto;
-    overflow: hidden;
     font-size: var(--title-size);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
   .actions {
     flex: none;

@@ -2,7 +2,9 @@
 package stepfunctions
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +24,9 @@ type api interface {
 	DescribeExecution(context.Context, *sfn.DescribeExecutionInput, ...func(*sfn.Options)) (*sfn.DescribeExecutionOutput, error)
 	DescribeStateMachineForExecution(context.Context, *sfn.DescribeStateMachineForExecutionInput, ...func(*sfn.Options)) (*sfn.DescribeStateMachineForExecutionOutput, error)
 	GetExecutionHistory(context.Context, *sfn.GetExecutionHistoryInput, ...func(*sfn.Options)) (*sfn.GetExecutionHistoryOutput, error)
+	StartExecution(context.Context, *sfn.StartExecutionInput, ...func(*sfn.Options)) (*sfn.StartExecutionOutput, error)
+	StopExecution(context.Context, *sfn.StopExecutionInput, ...func(*sfn.Options)) (*sfn.StopExecutionOutput, error)
+	RedriveExecution(context.Context, *sfn.RedriveExecutionInput, ...func(*sfn.Options)) (*sfn.RedriveExecutionOutput, error)
 	DescribeMapRun(context.Context, *sfn.DescribeMapRunInput, ...func(*sfn.Options)) (*sfn.DescribeMapRunOutput, error)
 }
 
@@ -41,6 +46,7 @@ const (
 // stage it works with.
 type Service struct {
 	client  func(stageID string) (api, error)
+	allow   Allow
 	filters *jsonfile.Store[Filter]
 
 	mu        sync.Mutex
@@ -56,23 +62,28 @@ type cachedFlow struct {
 	read time.Time
 }
 
-// New returns a service that gets its credentials from config. It remembers the
+// Allow reports whether a resource of a stage may be changed. typed is what the
+// user has typed to confirm it.
+type Allow func(stageID, resource, typed string) error
+
+// New returns a service that gets its credentials from config. It asks allow
+// before it changes anything. It remembers the
 // filters in the file at filterPath and returns an error if it cannot read them,
 // together with a usable service.
-func New(config func(stageID string) (aws.Config, error), filterPath string) (*Service, error) {
+func New(config func(stageID string) (aws.Config, error), allow Allow, filterPath string) (*Service, error) {
 	return newService(func(stageID string) (api, error) {
 		cfg, err := config(stageID)
 		if err != nil {
 			return nil, err
 		}
 		return sfn.NewFromConfig(cfg), nil
-	}, filterPath)
+	}, allow, filterPath)
 }
 
-func newService(client func(string) (api, error), filterPath string) (*Service, error) {
+func newService(client func(string) (api, error), allow Allow, filterPath string) (*Service, error) {
 	filters, err := jsonfile.OpenStore[Filter](filterPath)
 	return &Service{
-		client: client, filters: filters, summaries: map[string]TaskSummary{}, flows: map[string]cachedFlow{},
+		client: client, allow: allow, filters: filters, summaries: map[string]TaskSummary{}, flows: map[string]cachedFlow{},
 		slots: map[string]chan struct{}{}, origins: map[string]Origin{},
 	}, err
 }
@@ -111,6 +122,38 @@ func (s *Service) StateMachines(ctx context.Context, stageID string) ([]StateMac
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 	return machines, nil
+}
+
+// FindExecution looks for the execution with the given name in all state
+// machines. It returns its ARN, or nothing if there is none. An error means that
+// it may be in a state machine that is not readable.
+func (s *Service) FindExecution(ctx context.Context, stageID, name string) (string, error) {
+	client, err := s.client(stageID)
+	if err != nil {
+		return "", err
+	}
+	machines, err := s.StateMachines(ctx, stageID)
+	if err != nil {
+		return "", err
+	}
+	var problem error
+	for _, machine := range machines {
+		arn := strings.Replace(machine.ARN, ":stateMachine:", ":execution:", 1) + ":" + name
+		_, err := client.DescribeExecution(ctx, &sfn.DescribeExecutionInput{ExecutionArn: &arn})
+		var missing *types.ExecutionDoesNotExist
+		if errors.As(err, &missing) {
+			continue
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		if err != nil { // the others may still be readable
+			problem = cmp.Or(problem, err)
+			continue
+		}
+		return arn, nil
+	}
+	return "", problem
 }
 
 // Execution is a run of a state machine.

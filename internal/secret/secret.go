@@ -89,6 +89,11 @@ func (v *Vault) Set(key string, value any) error {
 	return v.change(func(values map[string]json.RawMessage) { values[key] = data })
 }
 
+// Delete removes the secret stored under key, if there is one.
+func (v *Vault) Delete(key string) error {
+	return v.change(func(values map[string]json.RawMessage) { delete(values, key) })
+}
+
 // Keep deletes all secrets whose key is not in keys.
 func (v *Vault) Keep(keys []string) error {
 	return v.change(func(values map[string]json.RawMessage) {

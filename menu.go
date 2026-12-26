@@ -7,25 +7,155 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// newMenu builds the application menu. macOS shows it at the top of the screen,
-// Windows and Linux in the main window.
-func newMenu(text messages, openSettings func(), logs *logMenu) *application.Menu {
+// commandEvent tells the page of a main window what the user has chosen in a
+// menu.
+const commandEvent = "window:command"
+
+// Commands of the menus. The pages know those that Go does not carry out, see
+// workspace.svelte.ts and logs/menu.svelte.ts.
+const (
+	openSettings = "settings"
+	newWindow    = "newWindow"
+	closeWindow  = "closeWindow"
+
+	newTab      = "newTab"
+	closeTab    = "closeTab"
+	previousTab = "previousTab"
+	nextTab     = "nextTab"
+	detachTab   = "detachTab"
+	search      = "search"
+	goBack      = "back"
+	goForward   = "forward"
+	split       = "split"
+	sidebar     = "sidebar"
+
+	// These are about the tab whose context menu is open.
+	closeThisTab   = "closeThisTab"
+	closeOtherTabs = "closeOtherTabs"
+	detachThisTab  = "detachThisTab"
+
+	logNext     = "next" // error or warning
+	logPrevious = "previous"
+	logShowJSON = "json"
+	logCopy     = "copy"
+	logSave     = "save"
+)
+
+func init() {
+	application.RegisterEvent[string](commandEvent)
+}
+
+// ViewState is what a main window shows, as far as the menu depends on it.
+type ViewState struct {
+	Tabs          int  `json:"tabs"`
+	Split         bool `json:"split"`
+	SidebarHidden bool `json:"sidebarHidden"`
+	Back          bool `json:"back"`
+	Forward       bool `json:"forward"`
+	Logs          bool `json:"logs"`
+	// JSON is true if the marked entry of the logs has some.
+	JSON bool `json:"json"`
+}
+
+func (s ViewState) allows(command string) bool {
+	switch command {
+	case previousTab, nextTab, detachTab:
+		return s.Tabs > 1
+	case goBack:
+		return s.Back
+	case goForward:
+		return s.Forward
+	case logNext, logPrevious, logSave:
+		return s.Logs
+	case logShowJSON:
+		return s.Logs && s.JSON
+	}
+	return true
+}
+
+// label returns the key of the text for a command whose name depends on the
+// state.
+func (s ViewState) label(command string) string {
+	switch {
+	case command == split && s.Split:
+		return "menu.unsplit"
+	case command == split:
+		return "menu.split"
+	case command == sidebar && s.SidebarHidden:
+		return "menu.showSidebar"
+	case command == sidebar:
+		return "menu.hideSidebar"
+	}
+	return ""
+}
+
+// commandMenu has the commands for a window. They are disabled while they do
+// not apply.
+type commandMenu struct {
+	send func(command string)
+
+	showing sync.Mutex // keeps the changes of the items in their order
+	mu      sync.Mutex // guards the rest
+	text    messages
+	state   ViewState
+	items   map[string]*application.MenuItem
+}
+
+func (c *commandMenu) add(menu *application.Menu, key, command, accelerator string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if changing := c.state.label(command); changing != "" {
+		key = changing
+	}
+	item := addCommand(menu, c.text[key], command, c.send).SetEnabled(c.state.allows(command))
+	if accelerator != "" {
+		item.SetAccelerator(accelerator)
+	}
+	c.items[command] = item
+}
+
+func addCommand(menu *application.Menu, label, command string, send func(string)) *application.MenuItem {
+	return menu.Add(label).OnClick(func(*application.Context) { send(command) })
+}
+
+// show adapts the menu to what the window shows.
+func (c *commandMenu) show(state ViewState) {
+	c.showing.Lock()
+	defer c.showing.Unlock()
+	c.mu.Lock()
+	old, items, text := c.state, c.items, c.text
+	c.state = state
+	c.mu.Unlock()
+	// This may wait for the main thread, which may wait for the lock.
+	for command, item := range items {
+		if state.allows(command) != old.allows(command) {
+			item.SetEnabled(state.allows(command))
+		}
+		if label := state.label(command); label != old.label(command) {
+			item.SetLabel(text[label])
+		}
+	}
+}
+
+// newMenu builds the application menu, whose commands go into commands. macOS
+// shows it at the top of the screen, Windows and Linux in every main window.
+func newMenu(text messages, commands *commandMenu) *application.Menu {
+	commands.mu.Lock()
+	commands.text, commands.items = text, map[string]*application.MenuItem{}
+	commands.mu.Unlock()
+
+	mac := runtime.GOOS == "darwin"
 	menu := application.NewMenu()
 	add := func(parent *application.Menu, role application.Role, key string) {
 		parent.AddRole(role)
 		parent.FindByRole(role).SetLabel(text[key])
 	}
-	addSettings := func(parent *application.Menu) {
-		parent.Add(text["menu.settings"]).
-			SetAccelerator("CmdOrCtrl+,").
-			OnClick(func(*application.Context) { openSettings() })
-	}
 
-	if runtime.GOOS == "darwin" {
+	if mac {
 		app := menu.AddSubmenu("cloudCommander")
 		add(app, application.About, "menu.about")
 		app.AddSeparator()
-		addSettings(app)
+		commands.add(app, "menu.settings", openSettings, "CmdOrCtrl+,")
 		app.AddSeparator()
 		add(app, application.ServicesMenu, "menu.services")
 		app.AddSeparator()
@@ -37,10 +167,14 @@ func newMenu(text messages, openSettings func(), logs *logMenu) *application.Men
 	}
 
 	file := menu.AddSubmenu(text["menu.file"])
-	if runtime.GOOS == "darwin" {
-		add(file, application.CloseWindow, "menu.closeWindow")
-	} else {
-		addSettings(file)
+	commands.add(file, "menu.newWindow", newWindow, "CmdOrCtrl+N")
+	commands.add(file, "menu.newTab", newTab, "CmdOrCtrl+T")
+	file.AddSeparator()
+	commands.add(file, "menu.closeTab", closeTab, "CmdOrCtrl+W")
+	commands.add(file, "menu.closeWindow", closeWindow, "CmdOrCtrl+Shift+W")
+	if !mac {
+		file.AddSeparator()
+		commands.add(file, "menu.settings", openSettings, "CmdOrCtrl+,")
 		file.AddSeparator()
 		add(file, application.Quit, "menu.quit")
 	}
@@ -53,110 +187,70 @@ func newMenu(text messages, openSettings func(), logs *logMenu) *application.Men
 	add(edit, application.Copy, "menu.copy")
 	add(edit, application.Paste, "menu.paste")
 	add(edit, application.SelectAll, "menu.selectAll")
+	edit.AddSeparator()
+	commands.add(edit, "menu.search", search, "CmdOrCtrl+K")
 
 	view := menu.AddSubmenu(text["menu.view"])
+	// The usual shortcuts of macOS need keys that German keyboards lack.
+	back, forward, toggleSidebar := "", "", "Ctrl+Cmd+S"
+	if !mac {
+		back, forward, toggleSidebar = "Alt+Left", "Alt+Right", "Ctrl+B"
+	}
+	commands.add(view, "shell.back", goBack, back)
+	commands.add(view, "shell.forward", goForward, forward)
+	view.AddSeparator()
+	commands.add(view, "menu.split", split, "CmdOrCtrl+D")
+	commands.add(view, "menu.hideSidebar", sidebar, toggleSidebar)
+	view.AddSeparator()
 	add(view, application.ResetZoom, "menu.actualSize")
 	add(view, application.ZoomIn, "menu.zoomIn")
 	add(view, application.ZoomOut, "menu.zoomOut")
 	view.AddSeparator()
 	add(view, application.ToggleFullscreen, "menu.fullscreen")
 
-	logs.addTo(menu, text)
+	// macOS and most other apps use ⌘G for the next and previous match. Other
+	// systems have no such standard, but editors use F8 for problems.
+	next, previous := "CmdOrCtrl+G", "CmdOrCtrl+Shift+G"
+	if !mac {
+		next, previous = "F8", "Shift+F8"
+	}
+	logs := menu.AddSubmenu(text["menu.logs"])
+	commands.add(logs, "menu.nextProblem", logNext, next)
+	commands.add(logs, "menu.previousProblem", logPrevious, previous)
+	logs.AddSeparator()
+	commands.add(logs, "menu.showJSON", logShowJSON, "")
+	logs.AddSeparator()
+	commands.add(logs, "menu.saveLog", logSave, "CmdOrCtrl+S")
 
 	window := menu.AddSubmenu(text["menu.window"])
 	add(window, application.Minimise, "menu.minimise")
 	add(window, application.Zoom, "menu.zoom")
+	window.AddSeparator()
+	commands.add(window, "menu.previousTab", previousTab, "Ctrl+Shift+Tab")
+	commands.add(window, "menu.nextTab", nextTab, "Ctrl+Tab")
+	commands.add(window, "menu.detachTab", detachTab, "")
 	return menu
 }
 
-// logCommandEvent tells the main window what to do with the logs it shows.
-const logCommandEvent = "logs:command"
-
-// The commands are also known to logs/menu.ts.
-const (
-	logNext     = "next" // error or warning
-	logPrevious = "previous"
-	logShowJSON = "json"
-	logCopy     = "copy"
-	logSave     = "save"
-)
-
-func init() {
-	application.RegisterEvent[string](logCommandEvent)
-}
-
-// LogState is what the main window shows of logs.
-type LogState struct {
-	Shown bool `json:"shown"`
-	// JSON is true if the marked entry has some.
-	JSON bool `json:"json"`
-}
-
-// logMenu has the commands for logs. They are disabled while they do not apply.
-type logMenu struct {
-	send func(command string)
-
-	mu    sync.Mutex
-	state LogState
-	items map[string]*application.MenuItem
-}
-
-func (l *logMenu) addTo(menu *application.Menu, text messages) {
-	// macOS and most other apps use this for the next and previous match. Other
-	// systems have no such standard, but editors use F8 for problems.
-	next, previous := "CmdOrCtrl+G", "CmdOrCtrl+Shift+G"
-	if runtime.GOOS != "darwin" {
-		next, previous = "F8", "Shift+F8"
-	}
-	logs := menu.AddSubmenu(text["menu.logs"])
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.items = map[string]*application.MenuItem{}
-	add := func(key, command, accelerator string) {
-		item := l.add(logs, text[key], command).SetEnabled(l.state.allows(command))
-		if accelerator != "" {
-			item.SetAccelerator(accelerator)
+// addContextMenus registers the menus for tabs and for entries of a log.
+// Apple's guidelines want items that do not apply to be hidden, so there are
+// two of each. TabBar.svelte and LogView.svelte name them.
+func addContextMenus(text messages, send func(command string)) {
+	type item struct{ key, command string }
+	for name, items := range map[string][]item{
+		"tab":            {{"menu.detachTab", detachThisTab}, {}, {"menu.closeTab", closeThisTab}, {"menu.closeOtherTabs", closeOtherTabs}},
+		"only-tab":       {{"menu.closeTab", closeThisTab}},
+		"log-entry":      {{"menu.copy", logCopy}},
+		"log-entry-json": {{"menu.showJSON", logShowJSON}, {}, {"menu.copy", logCopy}},
+	} {
+		menu := application.NewContextMenu(name)
+		for _, i := range items {
+			if i.command == "" {
+				menu.AddSeparator()
+				continue
+			}
+			addCommand(menu.Menu, text[i.key], i.command, send)
 		}
-		l.items[command] = item
-	}
-	add("menu.nextProblem", logNext, next)
-	add("menu.previousProblem", logPrevious, previous)
-	logs.AddSeparator()
-	add("menu.showJSON", logShowJSON, "")
-	logs.AddSeparator()
-	add("menu.saveLog", logSave, "CmdOrCtrl+S")
-}
-
-func (l *logMenu) add(menu *application.Menu, label, command string) *application.MenuItem {
-	return menu.Add(label).OnClick(func(*application.Context) { l.send(command) })
-}
-
-// addContextMenus registers the menus for an entry of a log. Apple's guidelines
-// want items that do not apply to be hidden, so there is one for entries with
-// JSON and one for others. LogView.svelte names them.
-func (l *logMenu) addContextMenus(text messages) {
-	plain := application.NewContextMenu("log-entry")
-	l.add(plain.Menu, text["menu.copy"], logCopy)
-	plain.Update()
-
-	withJSON := application.NewContextMenu("log-entry-json")
-	l.add(withJSON.Menu, text["menu.showJSON"], logShowJSON)
-	withJSON.AddSeparator()
-	l.add(withJSON.Menu, text["menu.copy"], logCopy)
-	withJSON.Update()
-}
-
-func (s LogState) allows(command string) bool {
-	return s.Shown && (command != logShowJSON || s.JSON)
-}
-
-func (l *logMenu) setState(state LogState) {
-	l.mu.Lock()
-	l.state = state
-	items := l.items
-	l.mu.Unlock()
-	// This may wait for the main thread, which may wait for the lock.
-	for command, item := range items {
-		item.SetEnabled(state.allows(command))
+		menu.Update()
 	}
 }

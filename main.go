@@ -44,11 +44,11 @@ func run() error {
 	if err != nil {
 		log.Printf("settings start with defaults: %v", err)
 	}
-	tracker, err := windowstate.Open(filepath.Join(configDir, "window.json"), func(err error) {
-		log.Printf("save window position: %v", err)
+	session, err := windowstate.Open(filepath.Join(configDir, "windows.json"), func(err error) {
+		log.Printf("save open windows: %v", err)
 	})
 	if err != nil {
-		log.Printf("window starts at its default position: %v", err)
+		log.Printf("start with a new window: %v", err)
 	}
 
 	var icon []byte // none means the one built into the app, which is glass
@@ -63,11 +63,11 @@ func run() error {
 			application.NewService(preferences),
 			application.NewService(windows),
 		},
-		Assets:     application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Assets:     application.AssetOptions{Handler: application.AssetFileServerFS(assets), Middleware: onlyOwnPages},
 		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
-		OnShutdown: tracker.Flush,
+		OnShutdown: session.Flush,
 	})
-	windows.app, windows.settings, windows.tracker = app, preferences, tracker
+	windows.app, windows.settings, windows.session = app, preferences, session
 	if err := addUpdates(app, windows, configDir); err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func run() error {
 	setAppearance(preferences.Get().Settings.Theme)
 	windows.icon = preferences.Get().Settings.Icon
 	setBundleIcon(windows.icon, true)
-	windows.applyMenu()
-	windows.openMain()
+	windows.openLast()
+	windows.applyMenus()
 	return app.Run()
 }

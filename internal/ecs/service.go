@@ -29,6 +29,8 @@ type ecsAPI interface {
 	DescribeTaskDefinition(context.Context, *ecs.DescribeTaskDefinitionInput, ...func(*ecs.Options)) (*ecs.DescribeTaskDefinitionOutput, error)
 	ListTaskDefinitions(context.Context, *ecs.ListTaskDefinitionsInput, ...func(*ecs.Options)) (*ecs.ListTaskDefinitionsOutput, error)
 	ListServiceDeployments(context.Context, *ecs.ListServiceDeploymentsInput, ...func(*ecs.Options)) (*ecs.ListServiceDeploymentsOutput, error)
+	UpdateService(context.Context, *ecs.UpdateServiceInput, ...func(*ecs.Options)) (*ecs.UpdateServiceOutput, error)
+	StopTask(context.Context, *ecs.StopTaskInput, ...func(*ecs.Options)) (*ecs.StopTaskOutput, error)
 	DescribeServiceRevisions(context.Context, *ecs.DescribeServiceRevisionsInput, ...func(*ecs.Options)) (*ecs.DescribeServiceRevisionsOutput, error)
 }
 
@@ -67,16 +69,22 @@ const (
 // works with.
 type Service struct {
 	client  func(stageID string) (clients, error)
+	allow   Allow
 	filters *jsonfile.Store[Filter]
 
 	mu          sync.Mutex
 	definitions map[string]*types.TaskDefinition // a revision never changes
 }
 
-// New returns a service that gets its credentials from config. It remembers the
+// Allow reports whether a resource of a stage may be changed. typed is what the
+// user has typed to confirm it.
+type Allow func(stageID, resource, typed string) error
+
+// New returns a service that gets its credentials from config. It asks allow
+// before it changes anything. It remembers the
 // filters in the file at filterPath and returns an error if it cannot read them,
 // together with a usable service.
-func New(config func(stageID string) (aws.Config, error), filterPath string) (*Service, error) {
+func New(config func(stageID string) (aws.Config, error), allow Allow, filterPath string) (*Service, error) {
 	return newService(func(stageID string) (clients, error) {
 		cfg, err := config(stageID)
 		if err != nil {
@@ -86,12 +94,12 @@ func New(config func(stageID string) (aws.Config, error), filterPath string) (*S
 			ecs: ecs.NewFromConfig(cfg), metrics: cloudwatch.NewFromConfig(cfg),
 			balancer: elasticloadbalancingv2.NewFromConfig(cfg), scaling: applicationautoscaling.NewFromConfig(cfg),
 		}, nil
-	}, filterPath)
+	}, allow, filterPath)
 }
 
-func newService(client func(string) (clients, error), filterPath string) (*Service, error) {
+func newService(client func(string) (clients, error), allow Allow, filterPath string) (*Service, error) {
 	filters, err := jsonfile.OpenStore[Filter](filterPath)
-	return &Service{client: client, filters: filters, definitions: map[string]*types.TaskDefinition{}}, err
+	return &Service{client: client, allow: allow, filters: filters, definitions: map[string]*types.TaskDefinition{}}, err
 }
 
 // ClusterInfo is a cluster with its numbers.
@@ -258,6 +266,40 @@ func services(ctx context.Context, client ecsAPI, cluster string) ([]ServiceInfo
 	}
 	slices.SortFunc(found, func(a, b ServiceInfo) int { return compareNames(a.Name, b.Name) })
 	return found, nil
+}
+
+// ServiceName is a service without its numbers.
+type ServiceName struct {
+	ARN     string `json:"arn"`
+	Name    string `json:"name"`
+	Cluster string `json:"cluster"` // ARN
+}
+
+// ServiceNames lists the services of all clusters. It needs far fewer calls
+// than describing them.
+func (s *Service) ServiceNames(ctx context.Context, stageID string) ([]ServiceName, error) {
+	c, err := s.client(stageID)
+	if err != nil {
+		return nil, err
+	}
+	clusters, err := s.Clusters(ctx, stageID)
+	if err != nil {
+		return nil, err
+	}
+	names := []ServiceName{}
+	for _, cluster := range clusters {
+		pages := ecs.NewListServicesPaginator(c.ecs, &ecs.ListServicesInput{Cluster: &cluster.ARN, MaxResults: aws.Int32(100)})
+		for pages.HasMorePages() {
+			page, err := pages.NextPage(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, arn := range page.ServiceArns {
+				names = append(names, ServiceName{ARN: arn, Name: afterSlash(arn), Cluster: cluster.ARN})
+			}
+		}
+	}
+	return names, nil
 }
 
 // together runs the jobs at the same time, but not more than AWS likes. The

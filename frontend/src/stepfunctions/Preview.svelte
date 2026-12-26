@@ -8,15 +8,16 @@
   import type { Key } from "../lib/i18n";
   import Icon from "../lib/Icon.svelte";
   import { number } from "../lib/localized";
-  import { navigation } from "../lib/navigation.svelte";
   import { t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
   import { allStates } from "./flow";
   import StepResults from "./StepResults.svelte";
   import SummaryBadges from "./SummaryBadges.svelte";
   import { logTarget, notable, taskStates, total } from "./tasks";
 
+  const navigation = useNavigation();
   /** The steps of an execution that matter most, below the list. */
   let {
     stage,

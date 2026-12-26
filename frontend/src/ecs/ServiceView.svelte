@@ -1,24 +1,28 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { Service, type ServiceHealth, type Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
-  import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import { dateTime, nameOf } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
   import { lasted } from "../lib/localized";
-  import { navigation } from "../lib/navigation.svelte";
   import { Polled } from "../lib/polled.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { resourceOf } from "../lib/routes";
+  import { useNavigation } from "../lib/workspace.svelte";
+  import RedeployDialog from "./RedeployDialog.svelte";
+  import ScaleDialog from "./ScaleDialog.svelte";
   import ServiceTiles from "./ServiceTiles.svelte";
   import { ChosenTask } from "./chosenTask.svelte";
   import TaskPanel from "./TaskPanel.svelte";
-  import { changing, serviceState, size } from "./tasks";
+  import { changing, deployedRevisions, serviceState, size } from "./tasks";
   import TaskTable from "./TaskTable.svelte";
 
+  const navigation = useNavigation();
   let { stage, cluster, service: arn }: { stage: Stage; cluster: string; service: string } = $props();
 
   const service = new Polled(
@@ -33,6 +37,10 @@
   });
 
   let search = $state("");
+  /** Whether the user is asked about a new deployment. */
+  let deploying = $state(false);
+  /** Whether the user is asked for another number of tasks. */
+  let scaling = $state(false);
   const selection = new ChosenTask();
 
   const language = $derived(preferences.view.activeLanguage);
@@ -51,10 +59,8 @@
     untrack(() => health.load(request, true));
   });
 
-  function compareRevisions() {
-    const { info, deployments } = detail!;
-    const deployed = [...new Set([info.definition, ...(deployments ?? []).map((d) => d.definition).filter(Boolean)])];
-    navigation.go({ stageId: stage.id, view: "revisions", cluster, service: arn, deployed });
+  function showRevisions() {
+    navigation.go({ stageId: stage.id, view: "revisions", cluster, service: arn, deployed: deployedRevisions(detail!) });
   }
 
   function openLogs(running: Task[]) {
@@ -64,7 +70,7 @@
 </script>
 
 <div class="view">
-  <ViewHeader {stage} title={nameOf(arn)}>
+  <ViewHeader {stage} title={nameOf(arn)} resource={resourceOf({ stageId: stage.id, view: "service", cluster, service: arn })}>
     {#if detail}<StatusLabel status={serviceState(detail.info)} />{/if}
     {#snippet actions()}
       {const running = $derived(tasks.filter((task) => task.state === "running"))}
@@ -80,7 +86,14 @@
     <ServiceTiles info={detail.info} health={health.value} balanced={!!detail.config.targetGroups?.length} />
     <div class="pair">
       <div class="panel deployments">
-        <div class="bar"><strong>Deployments</strong></div>
+        <div class="bar">
+          <strong>Deployments</strong>
+          <span class="end"></span>
+          {#if stage.protection !== Protection.ProtectionReadOnly}
+            <Button onclick={() => (scaling = true)}>{t("scale.action")}</Button>
+            <Button onclick={() => (deploying = true)}>{t("redeploy.action")}</Button>
+          {/if}
+        </div>
         <div class="scroll">
           <table>
             <thead>
@@ -113,7 +126,7 @@
         <div class="bar">
           <strong>{t("service.config")}</strong>
           <span class="end"></span>
-          <Button onclick={compareRevisions}>{t("revision.compare")}</Button>
+          <Button onclick={showRevisions}>{t("revision.show")}</Button>
         </div>
         <dl class="scroll">
           <dt>{t("tasks.definition")}</dt>
@@ -159,13 +172,28 @@
     </div>
     {#if chosen}
       {#key chosen.arn}
-        <div class="logs"><TaskPanel {stage} task={chosen} onclose={() => (selection.arn = "")} /></div>
+        <div class="logs"><TaskPanel {stage} {cluster} task={chosen} onstop={() => service.refresh()} onclose={() => (selection.arn = "")} /></div>
       {/key}
     {/if}
   {:else if !service.error}
     <p role="status">{t("list.loading")}</p>
   {/if}
 </div>
+
+{#if deploying && detail}
+  <RedeployDialog {stage} {cluster} {detail} ondeploy={() => service.refresh()} onclose={() => (deploying = false)} />
+{/if}
+
+{#if scaling && detail}
+  <ScaleDialog
+    {stage}
+    {cluster}
+    info={detail.info}
+    health={health.value}
+    onscale={() => service.refresh()}
+    onclose={() => (scaling = false)}
+  />
+{/if}
 
 <style>
   .pair {

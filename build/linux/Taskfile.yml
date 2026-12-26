@@ -112,7 +112,11 @@ tasks:
     deps:
       - task: build
       - task: generate:dotdesktop
+    env:
+      # Without it, linuxdeploy would download the latest runtime.
+      LDAI_RUNTIME_FILE: '{{.ROOT_DIR}}/build/linux/appimage/build/runtime'
     cmds:
+      - '"{{.ROOT_DIR}}/build/linux/appimage-tools.sh" "{{.ROOT_DIR}}/build/linux/appimage/build"'
       - cp "{{.APP_BINARY}}" "{{.APP_NAME}}"
       - cp ../../appicon.png "{{.APP_NAME}}.png"
       - wails3 generate appimage -binary "{{.APP_NAME}}" -icon {{.ICON}} -desktopfile {{.DESKTOP_FILE}} -outputdir {{.OUTPUT_DIR}} -builddir {{.ROOT_DIR}}/build/linux/appimage/build

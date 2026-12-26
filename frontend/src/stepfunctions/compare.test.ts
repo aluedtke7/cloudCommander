@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { compare, condense, sideBySide, type Row } from "./compare";
+import { compare, condense, sideBySide, type Row, pretty as prettyJson } from "./compare";
 import { readJson } from "./json";
 
 const lines = (rows: Row[], side: "left" | "right") => rows.flatMap((r) => (r[side] ? [r[side].text] : []));
@@ -86,4 +86,13 @@ test("finds fields named like members of every object", () => {
   ]);
   expect(run({ toString: 1 }, { valueOf: 1 }).differences).toHaveLength(2);
   expect(run([{ toString: 1 }], [{ valueOf: 1 }]).differences).toHaveLength(2);
+});
+
+test("writes JSON over several lines without changing it", () => {
+  const text = '{"id":12345678901234567890,"list":[1,{"a":null}],"empty":{}}';
+  expect(prettyJson(text)).toContain("12345678901234567890");
+  expect(JSON.parse(prettyJson(text))).toEqual(JSON.parse(text));
+  expect(prettyJson(text).split("\n").length).toBeGreaterThan(5);
+  expect(prettyJson("{no")).toBe("{no");
+  expect(prettyJson('"text"')).toBe('"text"');
 });

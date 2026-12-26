@@ -1,6 +1,7 @@
 package stage
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -99,5 +100,27 @@ func TestNewIDs(t *testing.T) {
 	a, b := NewID(), NewID()
 	if a == b || len(a) != 12 || strings.ToLower(a) != a {
 		t.Errorf("NewID = %q, %q", a, b)
+	}
+}
+
+func TestAllow(t *testing.T) {
+	for _, tt := range []struct {
+		protection Protection
+		typed      string
+		want       error
+	}{
+		{ProtectionReadOnly, "order-api", ErrReadOnly},
+		{ProtectionConfirm, "", nil},
+		{ProtectionType, "order-api", nil},
+		{ProtectionType, "order-ap", ErrNotConfirmed},
+		{ProtectionType, "", ErrNotConfirmed},
+		{"", "", ErrNotConfirmed}, // never seen, but must not open the door
+	} {
+		if err := (Stage{Protection: tt.protection}).Allow("order-api", tt.typed); !errors.Is(err, tt.want) {
+			t.Errorf("%q with %q: %v, want %v", tt.protection, tt.typed, err, tt.want)
+		}
+	}
+	if err := (Stage{Protection: ProtectionType}).Allow("", ""); err == nil {
+		t.Error("a resource without a name is allowed")
 	}
 }

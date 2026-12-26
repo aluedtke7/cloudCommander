@@ -6,18 +6,19 @@
   import { dateTime, nameOf } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
-  import { navigation } from "../lib/navigation.svelte";
   import Pill from "../lib/Pill.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
   import { compare } from "../stepfunctions/compare";
   import DifferenceList from "../stepfunctions/DifferenceList.svelte";
   import { readJson } from "../stepfunctions/json";
   import JsonRows from "../stepfunctions/JsonRows.svelte";
   import { revisionBefore, revisionsToOffer } from "./tasks";
 
-  /** Compares two revisions of the task definition of a service. */
+  const navigation = useNavigation();
+  /** Compares two revisions of the task definition of a service, or shows the only one. */
   let {
     stage,
     cluster,
@@ -31,6 +32,7 @@
     deployed: string[];
   } = $props();
 
+  const uid = $props.id();
   const listed = new Loader<string[] | null>();
   const left = new Loader<Revision>();
   const right = new Loader<Revision>();
@@ -45,7 +47,14 @@
   let onlyDifferences = $state(true);
   let search = $state("");
   let view = $state<JsonRows>();
-  const comparison = $derived(left.value && right.value && compare(readJson(left.value.content), readJson(right.value.content)));
+
+  /** There may be more until AWS has listed them. */
+  const single = $derived(!older && !listed.loading);
+  const comparison = $derived.by(() => {
+    if (!right.value || (!single && !left.value)) return undefined;
+    const content = readJson(right.value.content);
+    return compare(single ? content : readJson(left.value!.content), content);
+  });
 
   const loadListed = () => listed.load(Service.Revisions(stage.id, deployed[0].split(":")[0]));
   untrack(loadListed);
@@ -60,8 +69,8 @@
 
 {#snippet side(id: "left" | "right", name: string | undefined, loader: Loader<Revision>)}
   <div class="side">
-    <label for={id}>{t(id === "left" ? "revision.from" : "revision.to")}</label>
-    <select {id} class="control" value={name} onchange={(e) => (chosen = { ...chosen, [id]: e.currentTarget.value })}>
+    <label for="{uid}-{id}">{t(single ? "revision.shown" : id === "left" ? "revision.from" : "revision.to")}</label>
+    <select id="{uid}-{id}" class="control" value={name} onchange={(e) => (chosen = { ...chosen, [id]: e.currentTarget.value })}>
       {#each offered as revision (revision)}
         <option value={revision}>{revision}{revision === deployed[0] ? ` (${t("status.current")})` : ""}</option>
       {/each}
@@ -79,7 +88,7 @@
 
 <div class="view">
   <ViewHeader {stage} title={nameOf(service)}>
-    <span class="muted">{t("revision.title")}</span>
+    <span class="muted">{t(single ? "tasks.definition" : "revision.title")}</span>
     {#snippet actions()}
       <Button onclick={() => navigation.go({ stageId: stage.id, view: "service", cluster, service })}>{t("revision.back")}</Button>
     {/snippet}
@@ -88,11 +97,15 @@
   {#if right.error}<Problem error={right.error} retry={() => load(right, newer)} />{/if}
   <div class="panel">
     <div class="bar">
-      <Button disabled={!older} onclick={() => (chosen = { left: newer, right: older })} aria-label={t("revision.swap")} title={t("revision.swap")}>
-        <Icon name="swap" />
-      </Button>
-      <Pill pressed={onlyDifferences} onclick={() => (onlyDifferences = !onlyDifferences)}>{t("data.onlyDifferences")}</Pill>
-      {#if listed.error}<span class="muted" title={listed.error}>{t("revision.unlisted")}</span>{/if}
+      {#if single}
+        <span class="muted">{t(listed.error ? "revision.unlisted" : "revision.single")}</span>
+      {:else}
+        <Button disabled={!older} onclick={() => (chosen = { left: newer, right: older })} aria-label={t("revision.swap")} title={t("revision.swap")}>
+          <Icon name="swap" />
+        </Button>
+        <Pill pressed={onlyDifferences} onclick={() => (onlyDifferences = !onlyDifferences)}>{t("data.onlyDifferences")}</Pill>
+      {/if}
+      {#if listed.error && !single}<span class="muted" title={listed.error}>{t("revision.unlisted")}</span>{/if}
       <input
         class="control search"
         type="search"
@@ -102,24 +115,24 @@
         onkeydown={(e) => e.key === "Enter" && view?.next()}
       />
     </div>
-    {#if older}
+    {#if older || single}
       <div class="content">
         <div class="data">
-          <div class="sides">
-            {@render side("left", older, left)}
+          <div class={["sides", { single }]}>
+            {#if older}{@render side("left", older, left)}{/if}
             {@render side("right", newer, right)}
           </div>
           <div class="scroll">
             {#if comparison}
               {#key `${older}|${newer}`}
-                <JsonRows bind:this={view} rows={comparison.rows} sides={["left", "right"]} {search} {onlyDifferences} />
+                <JsonRows bind:this={view} rows={comparison.rows} sides={single ? ["right"] : ["left", "right"]} {search} onlyDifferences={onlyDifferences && !single} />
               {/key}
             {:else if !left.error && !right.error}
               <p role="status">{t("list.loading")}</p>
             {/if}
           </div>
         </div>
-        {#if comparison}
+        {#if comparison && !single}
           <DifferenceList
             differences={comparison.differences}
             whole={t("tasks.definition")}
@@ -128,7 +141,7 @@
         {/if}
       </div>
     {:else}
-      <p class="muted">{t(listed.loading ? "list.loading" : "revision.single")}</p>
+      <p class="muted" role="status">{t("list.loading")}</p>
     {/if}
   </div>
 </div>
@@ -150,6 +163,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     border-bottom: 1px solid var(--line);
+  }
+  .sides.single {
+    grid-template-columns: minmax(0, 1fr);
   }
   .side {
     min-width: 0;

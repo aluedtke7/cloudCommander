@@ -1,0 +1,110 @@
+import { Kind, type Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
+import { executionName, nameOf, path } from "./format";
+import type { IconName } from "./Icon.svelte";
+import type { Route } from "./navigation.svelte";
+
+/** The AWS service a view belongs to. The logs of tasks are reached from others. */
+export function serviceOf(view: Route["view"] | undefined): "stepfunctions" | "ecs" | "logs" | undefined {
+  switch (view) {
+    case "stateMachines":
+    case "executions":
+    case "execution":
+      return "stepfunctions";
+    case "clusters":
+    case "cluster":
+    case "service":
+    case "revisions":
+      return "ecs";
+    case "logGroups":
+    case "logGroup":
+      return "logs";
+  }
+  return undefined;
+}
+
+/** Names what a view shows, or returns nothing for the overview of a stage. */
+export function titleOf(route: Route): string {
+  switch (route.view) {
+    case "stage":
+      return "";
+    case "stateMachines":
+      return "Step Functions";
+    case "clusters":
+      return "ECS";
+    case "logGroups":
+      return "CloudWatch Logs";
+    case "executions":
+      return nameOf(route.stateMachine);
+    case "execution":
+      return executionName(route.execution);
+    case "cluster":
+      return nameOf(route.cluster);
+    case "service":
+    case "revisions":
+      return nameOf(route.service);
+    case "logs":
+      return path(route.target.path);
+    case "logGroup":
+      return route.group;
+  }
+}
+
+export function iconOf(route: Route): IconName {
+  if (route.view === "logs") return "lines";
+  const icons = { stepfunctions: "flow", ecs: "box", logs: "lines" } as const;
+  const service = serviceOf(route.view);
+  return service ? icons[service] : "key";
+}
+
+/** Returns the view of a resource. */
+export function routeTo(stageId: string, { kind, id, parent }: Resource): Route {
+  switch (kind) {
+    case Kind.Cluster:
+      return { stageId, view: "cluster", cluster: id };
+    case Kind.ECSService:
+      return { stageId, view: "service", cluster: parent, service: id };
+    case Kind.LogGroup:
+      return { stageId, view: "logGroup", group: id };
+    default:
+      return { stageId, view: "executions", stateMachine: id };
+  }
+}
+
+/** Returns the resource whose view it is, if it is one. */
+export function resourceOf(route: Route | undefined): Resource | undefined {
+  switch (route?.view) {
+    case "executions":
+      return { kind: Kind.StateMachine, id: route.stateMachine, name: nameOf(route.stateMachine), parent: "" };
+    case "cluster":
+      return { kind: Kind.Cluster, id: route.cluster, name: nameOf(route.cluster), parent: "" };
+    case "service":
+      return { kind: Kind.ECSService, id: route.service, name: nameOf(route.service), parent: route.cluster };
+    case "logGroup":
+      return { kind: Kind.LogGroup, id: route.group, name: route.group, parent: "" };
+  }
+  return undefined;
+}
+
+/** What a route needs besides its stage, to tell whether a saved one is usable. */
+const fields: Record<Route["view"], string[]> = {
+  stage: [],
+  stateMachines: [],
+  clusters: [],
+  logGroups: [],
+  executions: ["stateMachine"],
+  execution: ["execution"],
+  cluster: ["cluster"],
+  service: ["cluster", "service"],
+  revisions: ["cluster", "service", "deployed"],
+  logs: ["target"],
+  logGroup: ["group"],
+};
+
+/** Another version of the app may have saved something else. */
+export function isRoute(value: unknown): value is Route {
+  const route = value as Route & Record<string, unknown>;
+  if (typeof route?.stageId !== "string" || !Object.hasOwn(fields, route.view)) return false;
+  if (route.view === "logs" && !(Array.isArray(route.target?.tasks) && Array.isArray(route.target.path))) return false;
+  if (route.view === "revisions" && !Array.isArray(route.deployed)) return false;
+  return fields[route.view].every((name) => !!route[name]);
+}

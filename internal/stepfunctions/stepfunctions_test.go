@@ -93,6 +93,10 @@ func taskJSON(id, containers string) string {
 }
 
 type fakeSFN struct {
+	started     []*sfn.StartExecutionInput
+	stopped     []string
+	redriven    []string
+	unreadable  string // an execution that ends with an error
 	mu          sync.Mutex
 	definitions map[string]string // by state machine
 	histories   map[string]*log   // by execution
@@ -153,11 +157,29 @@ func (f *fakeSFN) ListExecutions(_ context.Context, in *sfn.ListExecutionsInput,
 }
 
 func (f *fakeSFN) DescribeExecution(_ context.Context, in *sfn.DescribeExecutionInput, _ ...func(*sfn.Options)) (*sfn.DescribeExecutionOutput, error) {
+	if *in.ExecutionArn == f.unreadable {
+		return nil, errors.New("denied")
+	}
 	out, ok := f.executions[*in.ExecutionArn]
 	if !ok {
 		return nil, &types.ExecutionDoesNotExist{}
 	}
 	return out, f.err
+}
+
+func (f *fakeSFN) StartExecution(_ context.Context, in *sfn.StartExecutionInput, _ ...func(*sfn.Options)) (*sfn.StartExecutionOutput, error) {
+	f.started = append(f.started, in)
+	return &sfn.StartExecutionOutput{ExecutionArn: aws.String("started")}, f.called("StartExecution")
+}
+
+func (f *fakeSFN) StopExecution(_ context.Context, in *sfn.StopExecutionInput, _ ...func(*sfn.Options)) (*sfn.StopExecutionOutput, error) {
+	f.stopped = append(f.stopped, *in.ExecutionArn)
+	return &sfn.StopExecutionOutput{}, f.called("StopExecution")
+}
+
+func (f *fakeSFN) RedriveExecution(_ context.Context, in *sfn.RedriveExecutionInput, _ ...func(*sfn.Options)) (*sfn.RedriveExecutionOutput, error) {
+	f.redriven = append(f.redriven, *in.ExecutionArn)
+	return &sfn.RedriveExecutionOutput{}, f.called("RedriveExecution")
 }
 
 func (f *fakeSFN) GetExecutionHistory(_ context.Context, in *sfn.GetExecutionHistoryInput, _ ...func(*sfn.Options)) (*sfn.GetExecutionHistoryOutput, error) {
@@ -203,6 +225,11 @@ func (f *fixture) open(t *testing.T, path string) *Service {
 			return nil, errors.New("not signed in")
 		}
 		return f.aws, nil
+	}, func(stageID, resource, typed string) error {
+		if stageID != "dev" || resource != typed {
+			return errors.New("not allowed")
+		}
+		return nil
 	}, path)
 	if err != nil {
 		t.Fatal(err)
@@ -673,5 +700,27 @@ func TestFilterSurvivesRestart(t *testing.T) {
 	}
 	if got := f.open(t, path).Filter("dev", machineARN); len(got.Statuses) != 1 || got.Hours != 24 || got.Tasks != PresenceAny || got.Subs != PresenceAny || got.From != nil || got.To != nil {
 		t.Errorf("odd values = %+v", got)
+	}
+}
+
+func TestFindExecution(t *testing.T) {
+	f := newFixture(t)
+	f.aws.executions = map[string]*sfn.DescribeExecutionOutput{"z:42": {}}
+	for name, want := range map[string]string{"42": "z:42", "43": ""} {
+		if got, err := f.FindExecution(t.Context(), "dev", name); err != nil || got != want {
+			t.Errorf("FindExecution(%s) = %q, %v, want %q", name, got, err, want)
+		}
+	}
+	f.aws.unreadable = "a:42"
+	if got, err := f.FindExecution(t.Context(), "dev", "42"); err != nil || got != "z:42" {
+		t.Errorf("with an unreadable state machine: %q, %v", got, err)
+	}
+	f.aws.unreadable = "a:43"
+	if _, err := f.FindExecution(t.Context(), "dev", "43"); err == nil {
+		t.Error("the execution may be in the unreadable state machine")
+	}
+	f.aws.err = errors.New("throttled")
+	if _, err := f.FindExecution(t.Context(), "dev", "42"); err == nil {
+		t.Error("an error must not look like a missing execution")
 	}
 }

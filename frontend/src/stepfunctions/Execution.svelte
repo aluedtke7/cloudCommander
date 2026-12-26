@@ -7,15 +7,18 @@
   import { dateTime, errorText, nameOf } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { lasted } from "../lib/localized";
-  import { navigation } from "../lib/navigation.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Pill from "../lib/Pill.svelte";
   import Problem from "../lib/Problem.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { usePane } from "../lib/workspace.svelte";
   import EventList from "./EventList.svelte";
+  import ExecutionActions from "./ExecutionActions.svelte";
   import { allStates, countStates, layout } from "./flow";
   import FlowView from "./FlowView.svelte";
+  import { forgetList } from "./list.svelte";
+  import { Settling } from "./settling";
   import StepData from "./StepData.svelte";
   import StepList from "./StepList.svelte";
   import StepLogs from "./StepLogs.svelte";
@@ -24,6 +27,8 @@
   import { mostRelevant, notable } from "./tasks";
   import Timeline from "./Timeline.svelte";
 
+  const pane = usePane();
+  const { navigation } = pane;
   let {
     stage,
     execution: arn,
@@ -50,7 +55,10 @@
   let logsOpen = $state(true);
   let whole = $state(false);
   let call: CancellablePromise<Detail> | undefined;
-  let timer = 0;
+  let cancelNext = () => {};
+  const settling = new Settling();
+  /** Whether the user has changed the execution in this view. */
+  let changed = false;
 
   const language = $derived(preferences.view.activeLanguage);
   const steps = $derived(new Map((detail?.steps ?? []).map((s) => [s.name, s])));
@@ -66,10 +74,9 @@
   $effect(() => {
     if (shownTask) logTask = shownTask.arn;
   });
-  const running = $derived(detail?.execution.status === "RUNNING");
 
   async function load() {
-    clearTimeout(timer);
+    cancelNext();
     call?.cancel();
     loading = true;
     error = "";
@@ -83,10 +90,24 @@
       selected ||= (found.first ?? states[0])?.state.name ?? "";
     } catch (e) {
       if (call !== request) return;
+      const pause = settling.pauseAfter(errorText(e));
+      if (pause) {
+        cancelNext = pane.after(pause, load);
+        return;
+      }
       error = errorText(e);
     }
     loading = false;
-    if (running) timer = window.setTimeout(load, 10_000);
+    const pause = detail && settling.pause(detail.execution.status, changed);
+    if (pause) cancelNext = pane.after(pause, load);
+  }
+
+  /** Reads the execution again after the user has changed it. */
+  function follow() {
+    changed = true;
+    settling.begin();
+    forgetList(stage.id, detail!.stateMachine);
+    load();
   }
   untrack(load);
 
@@ -95,7 +116,7 @@
     navigation.go({ stageId: stage.id, view: "execution", execution: arn, ...(step !== undefined && { data: step }) });
   }
   onDestroy(() => {
-    clearTimeout(timer);
+    cancelNext();
     const request = call;
     call = undefined;
     request?.cancel();
@@ -115,6 +136,7 @@
     {/if}
     {#snippet actions()}
       {#if detail}
+        <ExecutionActions {stage} {detail} onchange={follow} />
         <Button onclick={() => showData(data === undefined ? "" : undefined)}>
           {t(data === undefined ? "data.title" : "data.back")}
         </Button>

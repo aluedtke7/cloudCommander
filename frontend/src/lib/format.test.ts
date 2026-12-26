@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName } from "./format";
+import { bytes, roleOf, accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName } from "./format";
 import { regionOptions } from "./regions";
 
 test("groups account IDs", () => {
@@ -53,4 +53,16 @@ test("names executions and tasks", () => {
   expect(path(["orders / 7f3c1e02", "Export", taskName("arn:aws:ecs:eu-central-1:111122223333:task/main/0c1d2e3f4a5b")])).toBe(
     "orders / 7f3c1e02 › Export › Task 0c1d2e3f",
   );
+});
+
+test("writes sizes", () => {
+  expect([0, 1023, 1536, 5 * 1024 ** 3, 2 ** 52].map((n) => bytes(n, "de"))).toEqual(["0 B", "1.023 B", "1,5 KB", "5 GB", "4.096 TB"]);
+});
+
+test("names who is signed in", () => {
+  const session = "arn:aws:sts::111122223333:assumed-role/";
+  expect(roleOf(`${session}AWSReservedSSO_OperationsAccess_0123456789abcdef/anna`)).toBe("OperationsAccess");
+  expect(roleOf(`${session}deploy_team/anna`)).toBe("deploy_team");
+  expect(roleOf("arn:aws:iam::111122223333:user/anna")).toBe("anna");
+  expect(roleOf("arn:aws:iam::111122223333:root")).toBe("arn:aws:iam::111122223333:root");
 });

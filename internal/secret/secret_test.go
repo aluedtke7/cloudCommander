@@ -52,6 +52,15 @@ func TestSecretsSurviveRestart(t *testing.T) {
 	if a, b := get(t, v, "a"), get(t, v, "b"); a != "" || b != "secret b" {
 		t.Errorf("after Keep: a = %q, b = %q", a, b)
 	}
+	if err := errors.Join(v.Delete("b"), v.Delete("unknown")); err != nil {
+		t.Fatal(err)
+	}
+	if b := get(t, NewVault(m), "b"); b != "" {
+		t.Errorf("after Delete: b = %q", b)
+	}
+	if err := v.Set("b", "secret b"); err != nil {
+		t.Fatal(err)
+	}
 	saves := m.saves
 	if err := v.Set("b", "secret b"); err != nil || m.saves != saves {
 		t.Errorf("unchanged value: err = %v, saved %d times", err, m.saves-saves)

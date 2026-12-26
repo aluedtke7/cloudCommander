@@ -41,4 +41,9 @@
     color: var(--accent-text);
     font-weight: 600;
   }
+  .primary.danger:not(:disabled) {
+    border-color: var(--bad);
+    background: var(--bad);
+    color: var(--bg);
+  }
 </style>

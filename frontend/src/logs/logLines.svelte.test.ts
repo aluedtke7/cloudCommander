@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { TaskLogs } from "./taskLogs.svelte";
+import { LogLines } from "./logLines.svelte";
 
 const aws = vi.hoisted(() => ({ LogSources: vi.fn(), Latest: vi.fn(), NewerThan: vi.fn(), OlderThan: vi.fn() }));
-vi.mock("../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs", () => ({ Service: aws }));
 vi.mock("../../bindings/github.com/aluedtke7/cloudCommander/internal/logs", () => ({ Service: aws }));
 
 const answer = <T>(value: T) => Object.assign(Promise.resolve(value), { cancel: vi.fn() });
@@ -16,7 +15,13 @@ const page = (times: number[], change: object = {}) => ({
   missing: false,
   ...change,
 });
-const shown = (logs: TaskLogs) => logs.lines.map((l) => l.message);
+const pane = {
+  after(milliseconds: number, run: () => void) {
+    const timer = setTimeout(run, milliseconds);
+    return () => clearTimeout(timer);
+  },
+};
+const shown = (logs: LogLines) => logs.lines.map((l) => l.message);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -33,7 +38,7 @@ afterEach(() => {
 
 test("follows a running task", async () => {
   aws.Latest.mockImplementation(() => answer(page([1, 2])));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   expect([shown(logs), logs.loading, logs.hasOlder()]).toEqual([["1", "2"], false, true]);
   aws.NewerThan.mockImplementationOnce(() => answer(page([3], { newer: "n2" })));
@@ -49,7 +54,7 @@ test("follows a running task", async () => {
 
 test("asks less often while nothing happens", async () => {
   aws.Latest.mockImplementation(() => answer(page([1])));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   await vi.advanceTimersByTimeAsync(130_000);
   const calls = aws.NewerThan.mock.calls.length;
@@ -61,7 +66,7 @@ test("asks less often while nothing happens", async () => {
 test("stops a minute after the task has ended", async () => {
   aws.Latest.mockImplementation(() => answer(page([1])));
   const ended = new Date();
-  const logs = new TaskLogs("dev", [], () => ended);
+  const logs = new LogLines("dev", aws.LogSources, () => ended, pane);
   await logs.start();
   expect(logs.following).toBe(true);
   await vi.advanceTimersByTimeAsync(70_000);
@@ -73,7 +78,7 @@ test("stops a minute after the task has ended", async () => {
 test("waits for a stream that does not exist yet", async () => {
   aws.Latest.mockImplementationOnce(() => answer(page([], { missing: true, older: "", newer: "" })));
   aws.Latest.mockImplementation(() => answer(page([5])));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   expect(shown(logs)).toEqual([]);
   await vi.advanceTimersByTimeAsync(3_000);
@@ -84,7 +89,7 @@ test("waits for a stream that does not exist yet", async () => {
 test("loads older lines where they reach back the least", async () => {
   aws.LogSources.mockImplementation(() => answer([source("a"), source("silent", "none"), source("b")]));
   aws.Latest.mockImplementation((_stage, stream) => answer(page(stream.name === "a" ? [10, 40] : [30, 50], { older: stream.name })));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   expect(shown(logs)).toEqual(["10", "30", "40", "50"]);
   expect(logs.lines.map((l) => l.source)).toEqual([0, 2, 0, 2]);
@@ -100,7 +105,7 @@ test("loads older lines where they reach back the least", async () => {
 test("goes on after an error", async () => {
   aws.Latest.mockImplementationOnce(() => failure("throttled"));
   aws.Latest.mockImplementation(() => answer(page([1])));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   expect(logs.error).toBe("throttled");
   await vi.advanceTimersByTimeAsync(15_000);
@@ -111,7 +116,7 @@ test("goes on after an error", async () => {
 test("reads a limited number of streams", async () => {
   aws.LogSources.mockImplementation(() => answer(Array.from({ length: 14 }, (_, i) => source(String(i), i === 1 ? "none" : ""))));
   aws.Latest.mockImplementation(() => answer(page([1])));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   expect(aws.Latest).toHaveBeenCalledTimes(10);
   expect(logs.followed).toEqual([0, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -120,7 +125,7 @@ test("reads a limited number of streams", async () => {
 
 test("resuming at once shows no line twice", async () => {
   aws.Latest.mockImplementation(() => answer(page([1])));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   const slowAnswer = () => Object.assign(new Promise((resolve) => setTimeout(() => resolve(page([2], { newer: "n2", complete: true })), 500)), { cancel: vi.fn() });
   aws.NewerThan.mockImplementationOnce(slowAnswer).mockImplementationOnce(slowAnswer);
@@ -137,7 +142,7 @@ test("resuming at once shows no line twice", async () => {
 
 test("catches up with a busy stream", async () => {
   aws.Latest.mockImplementation(() => answer(page([1])));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   aws.NewerThan.mockImplementationOnce(() => answer(page([2]))).mockImplementationOnce(() => answer(page([3])));
   await vi.advanceTimersByTimeAsync(4_100);
@@ -148,7 +153,7 @@ test("catches up with a busy stream", async () => {
 test("knows for each source whether its beginning is loaded", async () => {
   aws.LogSources.mockImplementation(() => answer([source("app"), source("sidecar")]));
   aws.Latest.mockImplementation((_stage, stream) => answer(page([10, 20], { complete: stream.name === "sidecar" })));
-  const logs = new TaskLogs("dev", [], () => undefined);
+  const logs = new LogLines("dev", aws.LogSources, () => undefined, pane);
   await logs.start();
   expect([logs.hasOlder(), logs.hasOlder(0), logs.hasOlder(1)]).toEqual([true, true, false]);
   await logs.loadOlder(1);

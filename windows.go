@@ -1,8 +1,12 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
+	"maps"
 	"net/url"
 	"runtime"
+	"slices"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -37,72 +41,154 @@ func windowColour() application.RGBA {
 	return application.RGBA{}
 }
 
-// Windows opens and updates the app's windows.
+// Windows opens and updates the app's windows. The main ones show stages, the
+// others are dialogs.
 type Windows struct {
 	app      *application.App
 	settings *settings.Service
-	tracker  *windowstate.Tracker
+	session  *windowstate.Session
 	updates  *update.Service
 	icon     settings.Icon // the one the app on disk has
-	main     *application.WebviewWindow
-	logs     logMenu
+
+	mu   sync.Mutex
+	main map[string]*mainWindow // by name, which is the ID in the session
+	used string                 // the main window the user has turned to last
+	// started is true once the windows of the last session are open.
+	started bool
+	// menu is the one of macOS, which all windows share.
+	menu commandMenu
 }
 
-// openMain creates the main window, at its last position if the user wants that.
-func (w *Windows) openMain() {
-	options := application.WebviewWindowOptions{
-		Name:               "main",
-		Title:              "cloudCommander",
-		URL:                "/",
-		Width:              1280,
-		Height:             820,
-		MinWidth:           800,
-		MinHeight:          500,
-		UseApplicationMenu: true,
-		BackgroundColour:   windowColour(),
-		Mac:                macWindow,
+// mainWindow is a window with stages.
+type mainWindow struct {
+	*application.WebviewWindow
+	state ViewState
+	menu  commandMenu // unused on macOS
+}
+
+// openLast opens the windows of the last session, if the user wants that.
+func (w *Windows) openLast() {
+	var last []windowstate.Window
+	if w.settings.Get().Settings.RestoreWindow {
+		last = w.session.Windows()
 	}
-	last := w.tracker.State()
-	restore := w.settings.Get().Settings.RestoreWindow && last.Bounds.Width > 0
+	w.session.Clear()
+	if len(last) == 0 {
+		last = []windowstate.Window{{}}
+	}
+	for i, next := range last {
+		window := w.openMain(next)
+		if i == len(last)-1 {
+			// The windows appear in any order, but this one was used last.
+			window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+				w.mu.Lock()
+				defer w.mu.Unlock()
+				if !w.started {
+					w.started = true
+					go window.Focus()
+				}
+			})
+		}
+	}
+}
+
+// openMain creates a main window. It gets the default size if last has none.
+func (w *Windows) openMain(last windowstate.Window) *mainWindow {
+	last = w.session.Add(last)
+	options := application.WebviewWindowOptions{
+		Name:             last.ID,
+		Title:            "cloudCommander",
+		URL:              "/#" + last.ID,
+		Width:            1280,
+		Height:           820,
+		MinWidth:         800,
+		MinHeight:        500,
+		BackgroundColour: windowColour(),
+		Mac:              macWindow,
+	}
+	if runtime.GOOS == "darwin" {
+		// macOS takes these keys for itself before the menu sees them.
+		options.KeyBindings = map[string]func(application.Window){
+			"ctrl+tab":       func(application.Window) { w.send(nextTab) },
+			"ctrl+shift+tab": func(application.Window) { w.send(previousTab) },
+		}
+	}
+	restore := last.Bounds.Width > 0
 	if restore {
-		// Avoids a visible jump, restoreMain sets the exact values.
+		// Avoids a visible jump, restore sets the exact values.
 		options.InitialPosition = application.WindowXY
 		options.X, options.Y = last.Bounds.X, last.Bounds.Y
 		options.Width, options.Height = last.Bounds.Width, last.Bounds.Height
 	}
-	w.main = w.app.Window.NewWithOptions(options)
-	// Nothing could reopen the main window while another one keeps the app alive.
-	w.main.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { w.app.Quit() })
+	window := &mainWindow{WebviewWindow: w.app.Window.NewWithOptions(options)}
+	w.mu.Lock()
+	if w.main == nil {
+		w.main = map[string]*mainWindow{}
+	}
+	w.main[last.ID] = window
+	w.used = last.ID
+	w.mu.Unlock()
 
+	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { w.closed(last.ID) })
+	window.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) { w.turnedTo(window) })
 	var once sync.Once
-	w.main.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		once.Do(func() {
 			if restore {
-				w.restoreMain(last)
+				w.restore(window, last)
 			} else {
 				// Maximising keeps the normal bounds, so there must be some.
-				w.track()
+				w.track(window)
 			}
 			// Track only now, or the start itself would count as a change.
 			for _, event := range []events.WindowEventType{
 				events.Common.WindowDidMove, events.Common.WindowDidResize,
 			} {
-				w.main.OnWindowEvent(event, func(*application.WindowEvent) { w.track() })
+				window.OnWindowEvent(event, func(*application.WindowEvent) { w.track(window) })
 			}
 		})
 	})
+	return window
 }
 
-// restoreMain brings the running main window to the state it was closed in.
-// The window options are not enough: Wails 3.2.0 creates macOS windows one
-// point too small and drops the maximised state when it positions the window.
-func (w *Windows) restoreMain(last windowstate.State) {
-	if bounds := last.Bounds.Fit(w.screens()); windowstate.Rect(w.main.Bounds()) != bounds {
-		w.main.SetSize(bounds.Width, bounds.Height)
-		w.main.SetPosition(bounds.X, bounds.Y)
+// closed forgets a window. The last one ends the app, and opens again with it.
+func (w *Windows) closed(id string) {
+	w.mu.Lock()
+	delete(w.main, id)
+	last := len(w.main) == 0
+	w.mu.Unlock()
+	if last {
+		// Nothing could open a main window while a dialog keeps the app alive.
+		w.app.Quit()
+		return
+	}
+	w.session.Remove(id)
+}
+
+// turnedTo makes the commands of the menu apply to window.
+func (w *Windows) turnedTo(window *mainWindow) {
+	// Wails may deliver the news of two windows in the wrong order.
+	if !window.IsFocused() {
+		return
+	}
+	w.mu.Lock()
+	w.used = window.Name()
+	state := window.state
+	w.mu.Unlock()
+	w.session.Used(window.Name())
+	w.menuOf(window).show(state)
+}
+
+// restore brings a running window to the state it was closed in. The window
+// options are not enough: Wails 3.2.0 creates macOS windows one point too small
+// and drops the maximised state when it positions the window.
+func (w *Windows) restore(window *mainWindow, last windowstate.Window) {
+	if bounds := last.Bounds.Fit(w.screens()); windowstate.Rect(window.Bounds()) != bounds {
+		window.SetSize(bounds.Width, bounds.Height)
+		window.SetPosition(bounds.X, bounds.Y)
 	}
 	if last.Maximised {
-		w.main.Maximise()
+		window.Maximise()
 	}
 }
 
@@ -114,13 +200,62 @@ func (w *Windows) screens() []windowstate.Rect {
 	return rects
 }
 
-func (w *Windows) track() {
-	if w.main.IsMinimised() || w.main.IsFullscreen() {
+func (w *Windows) track(window *mainWindow) {
+	if window.IsMinimised() || window.IsFullscreen() {
 		return
 	}
 	// The bounds are empty once the window is closed.
-	if bounds := windowstate.Rect(w.main.Bounds()); bounds.Width > 0 {
-		w.tracker.Update(bounds, w.main.IsMaximised())
+	if bounds := windowstate.Rect(window.Bounds()); bounds.Width > 0 {
+		w.session.Place(window.Name(), bounds, window.IsMaximised())
+	}
+}
+
+// Tabs returns what the main window with the given ID has shown last, as its
+// page has saved it. It is empty for a new window.
+func (w *Windows) Tabs(id string) string { return string(w.session.Window(id).Tabs) }
+
+// SaveTabs keeps what a main window shows, which is JSON.
+func (w *Windows) SaveTabs(id, tabs string) error {
+	if !json.Valid([]byte(tabs)) {
+		return errors.New("the tabs are no JSON")
+	}
+	w.session.SetTabs(id, json.RawMessage(tabs))
+	return nil
+}
+
+// OpenWindow opens another main window with the given tabs, or a new one if
+// they are empty. It appears a little below the one used last.
+func (w *Windows) OpenWindow(tabs string) error {
+	if tabs != "" && !json.Valid([]byte(tabs)) {
+		return errors.New("the tabs are no JSON")
+	}
+	const offset = 28
+	w.mu.Lock()
+	next := windowstate.Window{Bounds: w.session.Window(w.used).Bounds, Tabs: json.RawMessage(tabs)}
+	w.mu.Unlock()
+	next.Bounds.X += offset
+	next.Bounds.Y += offset
+	window := w.openMain(next)
+	if runtime.GOOS != "darwin" {
+		w.addMenu(window)
+	}
+	return nil
+}
+
+// Shows is told by the page of a main window what it shows, so that the menu
+// offers the commands that apply.
+func (w *Windows) Shows(id string, state ViewState) {
+	w.mu.Lock()
+	window := w.main[id]
+	if window == nil { // closed already
+		w.mu.Unlock()
+		return
+	}
+	window.state = state
+	used := w.used == id
+	w.mu.Unlock()
+	if used || runtime.GOOS != "darwin" {
+		w.menuOf(window).show(state)
 	}
 }
 
@@ -171,10 +306,6 @@ func (w *Windows) OpenAddStage() {
 // CloseAddStage closes the window that adds a stage.
 func (w *Windows) CloseAddStage() { w.closeDialog(addStageWindowName) }
 
-// ShowsLogs is told by the main window what it shows of logs, so that the menu
-// offers the commands that apply.
-func (w *Windows) ShowsLogs(state LogState) { w.logs.setState(state) }
-
 // openUpdate shows the update window, or brings it to the front.
 func (w *Windows) openUpdate() {
 	opened := w.openDialog(application.WebviewWindowOptions{
@@ -222,10 +353,7 @@ func (w *Windows) settingsChanged(view settings.View) {
 		setBundleIcon(w.icon, false)
 	}
 	setAppearance(view.Settings.Theme)
-	menu := w.applyMenu()
-	if runtime.GOOS != "darwin" {
-		w.main.SetMenu(menu)
-	}
+	w.applyMenus()
 	// The settings window sets its title itself.
 	for name, title := range map[string]string{
 		addStageWindowName: "addStage.title",
@@ -237,12 +365,62 @@ func (w *Windows) settingsChanged(view settings.View) {
 	}
 }
 
-func (w *Windows) applyMenu() *application.Menu {
-	w.logs.send = func(command string) { w.app.Event.Emit(logCommandEvent, command) }
-	w.logs.addContextMenus(w.text())
-	menu := newMenu(w.text(), func() { w.OpenSettings("") }, &w.logs)
-	w.app.Menu.Set(menu)
-	return menu
+// menuOf returns the menu with the commands for a window.
+func (w *Windows) menuOf(window *mainWindow) *commandMenu {
+	if runtime.GOOS == "darwin" {
+		return &w.menu
+	}
+	return &window.menu
+}
+
+// applyMenus creates all menus in the current language.
+func (w *Windows) applyMenus() {
+	addContextMenus(w.text(), w.send)
+	if runtime.GOOS == "darwin" {
+		w.menu.send = w.send
+		w.app.Menu.Set(newMenu(w.text(), &w.menu))
+		return
+	}
+	w.mu.Lock()
+	windows := slices.Collect(maps.Values(w.main))
+	w.mu.Unlock()
+	for _, window := range windows {
+		w.addMenu(window)
+	}
+}
+
+// addMenu gives a window a menu of its own, as its commands may differ from
+// those of other windows.
+func (w *Windows) addMenu(window *mainWindow) {
+	window.menu.send = w.send
+	window.SetMenu(newMenu(w.text(), &window.menu))
+}
+
+// send carries out a command of a menu, or passes it on to the main window that
+// is in front.
+func (w *Windows) send(command string) {
+	current := w.app.Window.Current()
+	w.mu.Lock()
+	window := w.main[w.used]
+	if current != nil {
+		window = w.main[current.Name()] // nil for a dialog
+	}
+	w.mu.Unlock()
+	switch {
+	case command == newWindow:
+		if err := w.OpenWindow(""); err != nil {
+			w.app.Logger.Error("open a window", "error", err)
+		}
+	case command == openSettings:
+		w.OpenSettings("")
+	case command == closeWindow || command == closeTab && window == nil:
+		if current != nil {
+			current.Close()
+		}
+	case window != nil:
+		// Events that the app emits would reach all windows.
+		window.DispatchWailsEvent(&application.CustomEvent{Name: commandEvent, Data: command})
+	}
 }
 
 func (w *Windows) text() messages {

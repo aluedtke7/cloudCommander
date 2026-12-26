@@ -5,11 +5,14 @@
   import StageList from "./StageList.svelte";
   import type { Key } from "./lib/i18n";
   import Icon from "./lib/Icon.svelte";
-  import { navigation, type Route } from "./lib/navigation.svelte";
+  import type { Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
   import { stages } from "./lib/stages.svelte";
+  import { workspace } from "./lib/workspace.svelte";
+  import TabBar from "./TabBar.svelte";
 
   let { children, route }: { children: Snippet; route: Route | undefined } = $props();
+  const navigation = $derived(workspace.tab.pane.navigation);
   const summary = $derived(
     stages.views.map((v) => `${v.stage.name}: ${t(`signin.${v.status.state}` as Key)}`).join(" · "),
   );
@@ -27,14 +30,28 @@
     <button type="button" disabled={!navigation.canGoForward} onclick={() => navigation.forward()}>
       <Icon name="right" />{t("shell.forward")}
     </button>
+    <button type="button" onclick={() => workspace.run("split")}>
+      <Icon name="split" />{t(workspace.tab.split ? "menu.unsplit" : "menu.split")}
+    </button>
+    <button type="button" disabled={workspace.tabs.length < 2} onclick={() => workspace.run("detachTab")}>
+      <Icon name="window" />{t("menu.detachTab")}
+    </button>
     <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
     <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
+    <button type="button" class="find" onclick={() => workspace.run("search")}>
+      <Icon name="search" />{t("shell.search")} ({System.IsMac() ? "⌘K" : t("shell.search.key")})
+    </button>
   </div>
   <div class="body">
-    <nav aria-label={t("shell.navigation")}>
-      <StageList current={route} />
-    </nav>
-    <main>{@render children()}</main>
+    {#if workspace.sidebar}
+      <nav aria-label={t("shell.navigation")}>
+        <StageList current={route} />
+      </nav>
+    {/if}
+    <div class="main">
+      <TabBar />
+      <main>{@render children()}</main>
+    </div>
   </div>
   <footer>{summary || t("shell.status")}</footer>
 </div>
@@ -69,6 +86,16 @@
     gap: 7px;
     border: 1px solid transparent;
     background: transparent;
+    white-space: nowrap;
+  }
+  .toolbar .find {
+    min-width: 150px;
+    margin-left: auto;
+    overflow: hidden;
+    border-color: var(--line);
+    background: var(--field);
+    color: var(--muted);
+    white-space: nowrap;
   }
   .toolbar button:disabled {
     color: var(--hint);
@@ -91,11 +118,17 @@
     border-right: 1px solid var(--line);
     background: var(--bg);
   }
-  main {
+  .main {
     flex: 1;
     min-width: 0;
     display: flex;
-    overflow: auto;
+    flex-direction: column;
+  }
+  main {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
   footer {
     flex: none;

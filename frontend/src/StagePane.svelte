@@ -3,12 +3,13 @@
   import { State, Step, type View } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import Button from "./lib/Button.svelte";
   import { accountId } from "./lib/format";
-  import { navigation } from "./lib/navigation.svelte";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
   import SignIn from "./lib/SignIn.svelte";
   import StageStatus from "./lib/StageStatus.svelte";
+  import { useNavigation } from "./lib/workspace.svelte";
 
+  const navigation = useNavigation();
   let { view }: { view: View } = $props();
 
   const stage = $derived(view.stage);
@@ -30,6 +31,7 @@
         <Icon name="flow" />Step Functions
       </Button>
       <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "clusters" })}><Icon name="box" />ECS</Button>
+      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "logGroups" })}><Icon name="lines" />CloudWatch Logs</Button>
     {:else}
       <span class="icon"><Icon name={status.state === State.StateFailed ? "cross" : "key"} size={22} /></span>
       <h1>

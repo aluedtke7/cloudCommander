@@ -69,9 +69,11 @@ type Detail struct {
 	StateMachine string    `json:"stateMachine"` // ARN
 	// MapRun is the ARN of the Map Run that started the execution, if any.
 	MapRun string `json:"mapRun"`
-	Error  string `json:"error"`
-	Cause  string `json:"cause"`
-	Flow   Flow   `json:"flow"`
+	// Redrivable is true if the execution can go on from where it failed.
+	Redrivable bool   `json:"redrivable"`
+	Error      string `json:"error"`
+	Cause      string `json:"cause"`
+	Flow       Flow   `json:"flow"`
 	// Steps has an entry for every state of the flow, including nested ones.
 	Steps   []Step      `json:"steps"`
 	Summary TaskSummary `json:"summary"`
@@ -103,7 +105,8 @@ func (s *Service) Execution(ctx context.Context, stageID, arn string) (Detail, e
 	}
 	detail := Detail{
 		Execution: described(out), StateMachine: stateMachineOf(arn), MapRun: aws.ToString(out.MapRunArn),
-		Error: aws.ToString(out.Error), Cause: aws.ToString(out.Cause), Flow: flow,
+		Redrivable: out.RedriveStatus == types.ExecutionRedriveStatusRedrivable,
+		Error:      aws.ToString(out.Error), Cause: aws.ToString(out.Cause), Flow: flow,
 	}
 	if detail.Summary, err = s.summarise(ctx, client, stageID, visits, func() (Flow, error) { return flow, nil }, 1); err != nil {
 		return Detail{}, err

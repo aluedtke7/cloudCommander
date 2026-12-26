@@ -7,19 +7,21 @@
   import type { Key } from "../lib/i18n";
   import Icon from "../lib/Icon.svelte";
   import { number } from "../lib/localized";
-  import { navigation } from "../lib/navigation.svelte";
   import Pill from "../lib/Pill.svelte";
   import { Polled } from "../lib/polled.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { resourceOf } from "../lib/routes";
+  import { useNavigation } from "../lib/workspace.svelte";
   import { Origins } from "./origins.svelte";
   import { ChosenTask } from "./chosenTask.svelte";
   import TaskPanel from "./TaskPanel.svelte";
   import { changing, matches, serviceState } from "./tasks";
   import TaskTable from "./TaskTable.svelte";
 
+  const navigation = useNavigation();
   let { stage, cluster: arn }: { stage: Stage; cluster: string } = $props();
 
   // The parent creates a new view for every cluster.
@@ -73,7 +75,7 @@
 </script>
 
 <div class="view">
-  <ViewHeader {stage} title={nameOf(arn)}>
+  <ViewHeader {stage} title={nameOf(arn)} resource={resourceOf({ stageId: stage.id, view: "cluster", cluster: arn })}>
     <span class="muted">ECS-Cluster</span>
     {#snippet actions()}
       {#if cluster.updated}<span class="muted">{t("list.updated", { time: cluster.updated.toLocaleTimeString(language) })}</span>{/if}
@@ -144,7 +146,7 @@
     </div>
     {#if chosen}
       {#key chosen.arn}
-        <div class="logs"><TaskPanel {stage} task={chosen} {origins} onclose={() => (selection.arn = "")} /></div>
+        <div class="logs"><TaskPanel {stage} cluster={arn} task={chosen} {origins} onstop={() => cluster.refresh()} onclose={() => (selection.arn = "")} /></div>
       {/key}
     {/if}
   {:else if !cluster.error}
@@ -161,6 +163,10 @@
   /* The logs need the room. */
   .services.small {
     max-height: 20%;
+  }
+  /* Half a window is too narrow for all columns. */
+  .services table {
+    min-width: 640px;
   }
   .state {
     width: 220px;

@@ -1,11 +1,13 @@
 import type { CancellablePromise } from "@wailsio/runtime";
 import { Loader } from "./loader.svelte";
+import { usePane } from "./workspace.svelte";
 
-/** Something that is read again and again while a view shows it. */
+/** Something that is read again and again while a view shows it. The view creates it. */
 export class Polled<T> {
   updated = $state<Date>();
   #loader = new Loader<T>();
-  #timer = 0;
+  #pane = usePane();
+  #cancelNext = () => {};
 
   constructor(
     readonly request: () => CancellablePromise<T>,
@@ -26,7 +28,7 @@ export class Polled<T> {
   }
 
   async refresh() {
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     const request = this.request();
     await this.#loader.load(request, true);
     if (!this.#loader.isCurrent(request)) return;
@@ -35,11 +37,11 @@ export class Polled<T> {
   }
 
   stop() {
-    clearTimeout(this.#timer);
+    this.#cancelNext();
     this.#loader.cancel();
   }
 
   #plan() {
-    this.#timer = window.setTimeout(() => (document.hidden ? this.#plan() : this.refresh()), this.pause(this.value));
+    this.#cancelNext = this.#pane.after(this.pause(this.value), () => this.refresh());
   }
 }

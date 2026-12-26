@@ -32,6 +32,8 @@ var start = time.Date(2026, 12, 24, 2, 0, 0, 0, time.UTC)
 
 // fakeAWS has a single cluster. It returns two entries per page.
 type fakeAWS struct {
+	ended       []string // tasks the app has stopped
+	updated     []*ecs.UpdateServiceInput
 	clusters    []string
 	services    []types.Service
 	running     []types.Task
@@ -168,6 +170,23 @@ func (f *fakeAWS) DescribeScalableTargets(_ context.Context, in *applicationauto
 	return &applicationautoscaling.DescribeScalableTargetsOutput{ScalableTargets: f.scaling}, f.called("DescribeScalableTargets")
 }
 
+func (f *fakeAWS) allow(stageID, resource, typed string) error {
+	if stageID != "dev" || resource != typed {
+		return errors.New("not allowed")
+	}
+	return nil
+}
+
+func (f *fakeAWS) StopTask(_ context.Context, in *ecs.StopTaskInput, _ ...func(*ecs.Options)) (*ecs.StopTaskOutput, error) {
+	f.ended = append(f.ended, *in.Task)
+	return &ecs.StopTaskOutput{}, f.called("StopTask")
+}
+
+func (f *fakeAWS) UpdateService(_ context.Context, in *ecs.UpdateServiceInput, _ ...func(*ecs.Options)) (*ecs.UpdateServiceOutput, error) {
+	f.updated = append(f.updated, in)
+	return &ecs.UpdateServiceOutput{}, f.called("UpdateService")
+}
+
 func newFixture(t *testing.T) (*Service, *fakeAWS) {
 	t.Helper()
 	f := &fakeAWS{clusters: []string{clusterARN}, calls: map[string]int{}, denied: map[string]error{}, definitions: map[string]*types.TaskDefinition{}}
@@ -176,7 +195,7 @@ func newFixture(t *testing.T) (*Service, *fakeAWS) {
 			return clients{}, errors.New("not signed in")
 		}
 		return clients{f, f, f, f}, nil
-	}, filepath.Join(t.TempDir(), "filters.json"))
+	}, f.allow, filepath.Join(t.TempDir(), "filters.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,5 +449,22 @@ func TestFilter(t *testing.T) {
 	}
 	if got := s.Filter("prod", "a"); got.Search != "" {
 		t.Error("another stage got the filter")
+	}
+}
+
+func TestServiceNames(t *testing.T) {
+	s, f := newFixture(t)
+	f.services = []types.Service{{ServiceArn: aws.String(arnPrefix + "service/main/api")}, {ServiceArn: aws.String(arnPrefix + "service/main/worker")}}
+	names, err := s.ServiceNames(t.Context(), "dev")
+	want := []ServiceName{{arnPrefix + "service/main/api", "api", clusterARN}, {arnPrefix + "service/main/worker", "worker", clusterARN}}
+	if err != nil || !slices.Equal(names, want) {
+		t.Errorf("ServiceNames = %+v, %v", names, err)
+	}
+	if f.calls["DescribeServices"] != 0 {
+		t.Error("the names alone need no DescribeServices")
+	}
+	f.denied["ListServices"] = errors.New("denied")
+	if _, err := s.ServiceNames(t.Context(), "dev"); err == nil {
+		t.Error("an error must not look like a cluster without services")
 	}
 }

@@ -2,7 +2,7 @@
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources, starting with Step Functions, ECS
 and their CloudWatch Logs. It is in early development: you can sign in to
-several AWS accounts at once and look at Step Functions and the ECS tasks they start.
+several AWS accounts at once, look at Step Functions and the ECS tasks they start, and compare two stages side by side.
 
 Installed versions update themselves from the GitHub releases, after asking you.
 
@@ -10,17 +10,25 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
 
 ## Permissions
 
-The app needs these IAM permissions to read. It does not change anything in AWS yet.
+The app needs these IAM permissions to read:
 
 | Service | Actions |
 |---|---|
 | Step Functions | `states:ListStateMachines`, `states:DescribeStateMachine`, `states:ListExecutions`, `states:DescribeExecution`, `states:DescribeStateMachineForExecution`, `states:GetExecutionHistory`, `states:DescribeMapRun` |
 | ECS | `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitions`, `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` |
-| CloudWatch Logs | `logs:GetLogEvents` |
+| CloudWatch Logs | `logs:GetLogEvents`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams` |
 | Numbers of a service | `cloudwatch:GetMetricData`, `application-autoscaling:DescribeScalableTargets`, `elasticloadbalancing:DescribeTargetHealth` |
 
-Without the last row, and without `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` and
+Without `logs:DescribeLogGroups` and `logs:DescribeLogStreams`, only the list of log groups is missing. Without the last row, and without `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` and
 `ecs:ListTaskDefinitions`, only these parts are missing in the view of a service.
+
+Actions that change something always ask first, and a stage can be set to read-only. They need these permissions:
+
+| Service | Actions |
+|---|---|
+| Step Functions, start, stop and redrive an execution | `states:StartExecution`, `states:StopExecution`, `states:RedriveExecution` |
+| ECS, stop a task | `ecs:StopTask` |
+| ECS, scale and redeploy a service | `ecs:UpdateService`. AWS may also ask for `iam:PassRole` for the roles of the task definition |
 
 If the data of a state machine is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
 

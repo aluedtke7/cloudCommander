@@ -63,6 +63,19 @@ export function path(parts: string[]): string {
   return parts.join(" › ");
 }
 
+/** Writes a size with a unit that keeps the number short. */
+export function bytes(size: number, language: string): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const unit = Math.min(units.length - 1, size > 0 ? Math.floor(Math.log2(size) / 10) : 0);
+  return `${(size / 1024 ** unit).toLocaleString(language, { maximumFractionDigits: 1 })} ${units[unit]}`;
+}
+
+/** Names the role or user behind the ARN of a session, without what AWS adds for SSO. */
+export function roleOf(identity: string): string {
+  const [, name = identity] = identity.split("/");
+  return name.replace(/^AWSReservedSSO_(.+)_[0-9a-f]+$/, "$1");
+}
+
 /** Returns the last part of an ARN. */
 export function nameOf(arn: string): string {
   return arn.slice(Math.max(arn.lastIndexOf(":"), arn.lastIndexOf("/")) + 1);

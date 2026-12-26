@@ -104,6 +104,27 @@ func (s Stage) normalised() Stage {
 	return s
 }
 
+// ErrReadOnly is returned for a change in a stage that allows none.
+var ErrReadOnly = errors.New("the stage is read-only")
+
+// ErrNotConfirmed is returned if the user has not typed the name of the resource.
+var ErrNotConfirmed = errors.New("the name of the resource does not match")
+
+// Allow reports whether a change of resource may happen. typed is what the user
+// has typed to confirm it, which counts only if the stage asks for it.
+func (s Stage) Allow(resource, typed string) error {
+	switch s.Protection {
+	case ProtectionConfirm:
+		return nil
+	case ProtectionReadOnly:
+		return ErrReadOnly
+	}
+	if resource == "" || typed != resource {
+		return ErrNotConfirmed
+	}
+	return nil
+}
+
 // Validate reports the first thing that is missing or malformed.
 func (s Stage) Validate() error {
 	switch {

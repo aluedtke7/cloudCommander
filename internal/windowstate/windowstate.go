@@ -1,7 +1,10 @@
-// Package windowstate remembers where a window was.
+// Package windowstate remembers which windows were open, where, and with which tabs.
 package windowstate
 
 import (
+	"encoding/json"
+	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -19,11 +22,14 @@ type Rect struct {
 	Height int `json:"height"`
 }
 
-// State is the size and position of a window. Bounds are those of the window
-// when it is not maximised.
-type State struct {
-	Bounds    Rect `json:"bounds"`
-	Maximised bool `json:"maximised"`
+// Window is what is needed to open a window again. Bounds are those of the
+// window when it is not maximised.
+type Window struct {
+	ID        string `json:"id"`
+	Bounds    Rect   `json:"bounds"`
+	Maximised bool   `json:"maximised"`
+	// Tabs belong to the page in the window, nothing else reads them.
+	Tabs json.RawMessage `json:"tabs,omitempty"`
 }
 
 // Fit returns r if the window can be used there on the given screens. Otherwise,
@@ -64,61 +70,133 @@ func (r Rect) reachableOn(s Rect) bool {
 	return overlap >= grip && r.Y >= s.Y && r.Y <= s.Y+s.Height-grip
 }
 
-// Tracker keeps the latest state of a window and writes it to a file.
-type Tracker struct {
+// Session keeps the open windows and writes them to a file.
+type Session struct {
 	path    string
 	onError func(error)
 
-	mu    sync.Mutex
-	state State
-	timer *time.Timer
+	mu      sync.Mutex
+	windows []Window // the one used last comes last
+	timer   *time.Timer
 }
 
-// Open reads the last state from path. The returned tracker is usable even if
-// err is not nil.
-func Open(path string, onError func(error)) (*Tracker, error) {
-	t := &Tracker{path: path, onError: onError}
-	err := jsonfile.Read(path, &t.state)
+// Open reads the last session from path. The returned one is usable even if err
+// is not nil.
+func Open(path string, onError func(error)) (*Session, error) {
+	s := &Session{path: path, onError: onError}
+	err := jsonfile.Read(path, &s.windows)
 	if err != nil {
-		t.state = State{}
+		s.windows = nil
 	}
-	return t, err
+	return s, err
 }
 
-// State returns the latest state. Its bounds are empty if none was stored yet.
-func (t *Tracker) State() State {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.state
+// Windows returns the open windows. The one used last comes last.
+func (s *Session) Windows() []Window {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.windows)
 }
 
-// Update records the window's current state and saves it shortly afterwards.
-func (t *Tracker) Update(bounds Rect, maximised bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	next := State{Bounds: bounds, Maximised: maximised}
-	if maximised {
-		next.Bounds = t.state.Bounds
+// Window returns the window with the given ID, or an empty one.
+func (s *Session) Window(id string) Window {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 {
+		return s.windows[i]
 	}
-	if next == t.state {
-		return
+	return Window{}
+}
+
+// Clear forgets all windows.
+func (s *Session) Clear() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.windows = nil
+	s.saveSoon()
+}
+
+// Add records a new window and returns it with an ID that no other one has.
+func (s *Session) Add(window Window) Window {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for n := 1; window.ID == "" || s.index(window.ID) >= 0; n++ {
+		window.ID = "main-" + strconv.Itoa(n)
 	}
-	t.state = next
-	if t.timer == nil {
-		t.timer = time.AfterFunc(saveDelay, t.Flush)
+	s.windows = append(s.windows, window)
+	s.saveSoon()
+	return window
+}
+
+// Remove forgets a window that the user has closed.
+func (s *Session) Remove(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.windows = slices.DeleteFunc(s.windows, func(w Window) bool { return w.ID == id })
+	s.saveSoon()
+}
+
+// Place records where a window is. The bounds of a maximised one do not count.
+func (s *Session) Place(id string, bounds Rect, maximised bool) {
+	s.change(id, func(w *Window) bool {
+		if maximised {
+			bounds = w.Bounds
+		}
+		changed := w.Bounds != bounds || w.Maximised != maximised
+		w.Bounds, w.Maximised = bounds, maximised
+		return changed
+	})
+}
+
+// SetTabs records what a window shows.
+func (s *Session) SetTabs(id string, tabs json.RawMessage) {
+	s.change(id, func(w *Window) bool {
+		w.Tabs = tabs
+		return true
+	})
+}
+
+// Used records that the user has turned to a window.
+func (s *Session) Used(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 && i < len(s.windows)-1 {
+		window := s.windows[i]
+		s.windows = append(slices.Delete(s.windows, i, i+1), window)
+		s.saveSoon()
+	}
+}
+
+// change applies edit to a window, which reports whether it changed anything.
+// Late news of a window that is closed already do not count.
+func (s *Session) change(id string, edit func(*Window) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 && edit(&s.windows[i]) {
+		s.saveSoon()
+	}
+}
+
+func (s *Session) index(id string) int {
+	return slices.IndexFunc(s.windows, func(w Window) bool { return w.ID == id })
+}
+
+func (s *Session) saveSoon() {
+	if s.timer == nil {
+		s.timer = time.AfterFunc(saveDelay, s.Flush)
 	}
 }
 
 // Flush writes a change that is still waiting.
-func (t *Tracker) Flush() {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.timer == nil {
+func (s *Session) Flush() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.timer == nil {
 		return
 	}
-	t.timer.Stop()
-	t.timer = nil
-	if err := jsonfile.Write(t.path, t.state); err != nil {
-		t.onError(err)
+	s.timer.Stop()
+	s.timer = nil
+	if err := jsonfile.Write(s.path, s.windows); err != nil {
+		s.onError(err)
 	}
 }
