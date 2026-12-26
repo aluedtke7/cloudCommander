@@ -4,11 +4,13 @@
   import { Kind, Service as Catalog, type Resource } from "../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import { Service as StepFunctions } from "../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
-  import { errorText, executionName, nameOf } from "./lib/format";
+  import { errorText, executionName } from "./lib/format";
   import Icon, { type IconName } from "./lib/Icon.svelte";
+  import { kindOfResource } from "./lib/kinds";
   import { number } from "./lib/localized";
   import type { Route } from "./lib/navigation.svelte";
   import Pill from "./lib/Pill.svelte";
+  import { offerPlaces } from "./lib/placeMenu";
   import { t } from "./lib/preferences.svelte";
   import { iconOf, routeTo } from "./lib/routes";
   import { findResources, highlight, readExecutionId, type Found, type Hit } from "./lib/search";
@@ -106,14 +108,9 @@
     };
   }
 
-  function noteOf({ kind, parent }: Resource): string {
-    if (kind === Kind.ECSService) return t("kind.service", { cluster: nameOf(parent) });
-    return t(kind === Kind.Cluster ? "kind.cluster" : kind === Kind.LogGroup ? "kind.logGroup" : "kind.stateMachine");
-  }
-
   function toRow({ key, name, places }: Hit, heading?: string): Row {
     const routes = places.map(({ stageId, resource }) => routeTo(stageId, resource));
-    return { key, heading, icon: iconOf(routes[0]), name, note: noteOf(places[0].resource), places: routes };
+    return { key, heading, icon: iconOf(routes[0]), name, note: kindOfResource(places[0].resource), places: routes };
   }
 
   const rows = $derived.by((): Row[] => {
@@ -151,7 +148,7 @@
   function open(row: Row, route = preferred(row), inWindow = false) {
     const routes = row.beside ? row.places : [route];
     dialog.close();
-    if (inWindow) openWindow([{ routes, active: 0, ratio: 0.5 }]);
+    if (inWindow) openWindow(routes);
     else if (row.beside) workspace.open(routes);
     else workspace.tab.pane.navigation.go(route);
   }
@@ -218,7 +215,7 @@
       <ul bind:this={list} id="search-results" role="listbox" aria-label={t("search.title")}>
         {#each rows as row, i (row.key)}
           <!-- The input handles the keys. -->
-          <li id="search-{i}" role="option" aria-selected={i === index} onclick={() => open(row)} onpointermove={(e) => (e.movementX || e.movementY) && (selected = row.key)}>
+          <li id="search-{i}" role="option" aria-selected={i === index} onclick={() => open(row)} oncontextmenu={(e) => row.beside || offerPlaces(e, preferred(row))} onpointermove={(e) => (e.movementX || e.movementY) && (selected = row.key)}>
             {#if row.heading}<h2>{row.heading}</h2>{/if}
             <div class={["row", { selected: i === index }]}>
               <Icon name={row.icon} />

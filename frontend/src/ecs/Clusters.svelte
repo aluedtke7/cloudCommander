@@ -6,6 +6,8 @@
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
   import { number } from "../lib/localized";
+  import type { Route } from "../lib/navigation.svelte";
+  import { offerPlaces } from "../lib/placeMenu";
   import { t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
@@ -21,9 +23,8 @@
   untrack(load);
   onDestroy(() => clusters.cancel());
 
-  function open(c: ClusterInfo) {
-    navigation.go({ stageId: stage.id, view: "cluster", cluster: c.arn });
-  }
+  const routeOf = (c: ClusterInfo): Route => ({ stageId: stage.id, view: "cluster", cluster: c.arn });
+  const open = (c: ClusterInfo) => navigation.go(routeOf(c));
 </script>
 
 <div class="view">
@@ -50,7 +51,7 @@
         </thead>
         <tbody>
           {#each visible as c (c.arn)}
-            <tr onclick={() => open(c)}>
+            <tr onclick={() => open(c)} oncontextmenu={(e) => offerPlaces(e, routeOf(c))}>
               <td>
                 <button type="button" onclick={(e) => (e.stopPropagation(), open(c))}><Icon name="box" />{c.name}</button>
               </td>

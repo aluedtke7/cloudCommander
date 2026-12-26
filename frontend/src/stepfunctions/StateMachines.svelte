@@ -6,6 +6,8 @@
   import Button from "../lib/Button.svelte";
   import { dateTime, errorText } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
+  import type { Route } from "../lib/navigation.svelte";
+  import { offerPlaces } from "../lib/placeMenu";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
@@ -36,9 +38,8 @@
   }
   load();
 
-  function open(m: StateMachine) {
-    navigation.go({ stageId: stage.id, view: "executions", stateMachine: m.arn });
-  }
+  const routeOf = (m: StateMachine): Route => ({ stageId: stage.id, view: "executions", stateMachine: m.arn });
+  const open = (m: StateMachine) => navigation.go(routeOf(m));
 </script>
 
 <div class="view">
@@ -64,7 +65,7 @@
         <thead><tr><th>{t("machines.name")}</th><th>{t("machines.created")}</th></tr></thead>
         <tbody>
           {#each visible as m (m.arn)}
-            <tr onclick={() => open(m)}>
+            <tr onclick={() => open(m)} oncontextmenu={(e) => offerPlaces(e, routeOf(m))}>
               <td>
                 <button type="button" onclick={(e) => (e.stopPropagation(), open(m))}>
                   <Icon name="flow" />{m.name}

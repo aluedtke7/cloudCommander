@@ -1,22 +1,11 @@
 <script lang="ts">
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
-  import { iconOf, titleOf } from "./lib/routes";
-  import { shownRoute, stages } from "./lib/stages.svelte";
   import StageTag from "./lib/StageTag.svelte";
+  import { drag } from "./lib/drag.svelte";
+  import { convert } from "./lib/layout";
+  import { describeTab, routeOf } from "./lib/tabs";
   import { workspace, type Tab } from "./lib/workspace.svelte";
-
-  /** What a tab shows, with the stages of both halves. */
-  function describe(tab: Tab) {
-    const routes = tab.panes.flatMap((p) => shownRoute(p.navigation.current) ?? []);
-    const main = shownRoute(tab.pane.navigation.current);
-    const ids = new Set(routes.map((r) => r.stageId));
-    return {
-      title: (main && titleOf(main)) || t("shell.overview"),
-      icon: main ? iconOf(main) : "key",
-      stages: stages.views.map((v) => v.stage).filter((s) => ids.has(s.id)),
-    } as const;
-  }
 
   /** Go has registered the menus by these names. */
   function chooseMenu(e: MouseEvent & { currentTarget: HTMLElement }, tab: Tab) {
@@ -32,14 +21,16 @@
 <div class="bar">
   <div class="tabs" role="group" aria-label={t("shell.tabs")}>
     {#each workspace.tabs as tab (tab.id)}
-      {const { title, icon, stages } = $derived(describe(tab))}
+      {const description = $derived(describeTab(tab))}
+      {const { title, icon, stages, details } = $derived(description)}
       {const current = $derived(tab === workspace.tab)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class={["tab", { current }]}
-        {title}
+        title={details}
         oncontextmenu={(e) => chooseMenu(e, tab)}
         onauxclick={(e) => e.button === 1 && workspace.close(tab)}
+        onpointerdown={(e) => drag.press(() => ({ views: convert(tab.layout, routeOf), tab, description }), e)}
         {@attach (element) => {
           if (current) show(element);
         }}

@@ -99,10 +99,12 @@
   <input
     class="control search"
     type="search"
+    autocorrect="off"
+    spellcheck="false"
     aria-label={t("filter.search")}
     placeholder={t("filter.search")}
     value={list.filter.search}
-    oninput={(e) => list.setFilter({ search: e.currentTarget.value })}
+    oninput={(e) => list.search(e.currentTarget.value)}
   />
 </div>
 {#if draft}

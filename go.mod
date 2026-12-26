@@ -20,6 +20,7 @@ require (
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/mod v0.44.0
 	golang.org/x/sys v0.48.0
+	golang.org/x/time v0.16.0
 )
 
 require (

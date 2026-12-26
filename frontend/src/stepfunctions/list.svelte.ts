@@ -8,10 +8,13 @@ import {
 import { ExecutionStatus } from "../../bindings/github.com/aws/aws-sdk-go-v2/service/sfn/types";
 import { errorText } from "../lib/format";
 import type { Pane } from "../lib/workspace.svelte";
-import { matches, matchesSummary, merge, needsSummary, period, reloadUntil } from "./filter";
+import { matches, matchesSummary, merge, needsInput, needsSummary, period, reloadUntil } from "./filter";
+import { Inputs } from "./inputs.svelte";
 
 /** More rows load on request only. */
 const batch = 1000;
+/** How long the user must not type before the search starts. */
+export const typingPause = 750;
 /** Go reads four histories at a time, more requests would only wait there. */
 const parallelTasks = 6;
 
@@ -32,6 +35,7 @@ export class ExecutionList {
   #next = $state("");
   #refreshing = $state(false);
   #limit = batch;
+  #inputs: Inputs;
   #tasks = $state.raw(new Map<string, TaskState>());
   #queue: Execution[] = [];
   #active = new Map<string, CancellablePromise<TaskSummary>>();
@@ -41,6 +45,7 @@ export class ExecutionList {
   #pane?: Pick<Pane, "after">;
   #cancelNext = () => {};
   #saving = 0;
+  #typing = 0;
   /** False while no view shows the list. */
   #shown = false;
   /** Whether a view has the list. Another one needs its own, with its own selection. */
@@ -49,7 +54,11 @@ export class ExecutionList {
   constructor(
     readonly stageId: string,
     readonly stateMachine: string,
-  ) {}
+  ) {
+    this.#inputs = new Inputs(stageId, (e) => {
+      if (needsSummary(this.filter) && this.#matches(e)) this.check(e);
+    });
+  }
 
   // These are no $derived fields: Svelte stops updating those once the view that
   // has created the list is closed, but the list is used again on the way back.
@@ -64,7 +73,32 @@ export class ExecutionList {
 
   /** Rows that match everything that is known without reading their histories. */
   get candidates(): Execution[] {
-    return this.executions.filter((e) => matches(e, this.filter));
+    return this.executions.filter((e) => this.#matches(e));
+  }
+
+  #matches(e: Execution): boolean {
+    return matches(e, this.filter, this.#inputs.text(e));
+  }
+
+  /** Rows that match only if the search finds something in their input. */
+  get #undecided(): Execution[] {
+    return this.filter?.search.trim() ? this.executions.filter((e) => needsInput(e, this.filter)) : [];
+  }
+
+  /** The number of rows whose inputs the search still needs. */
+  get unsearched(): number {
+    return this.#undecided.filter((e) => !this.#inputs.settled(e)).length;
+  }
+
+  /** The number of rows whose inputs could not be read. */
+  get unreadable(): number {
+    return this.#undecided.filter((e) => this.#inputs.failed(e)).length;
+  }
+
+  /** Reads the inputs again that could not be read. */
+  retryInputs() {
+    this.#inputs.forgetFailed();
+    this.#checkAll();
   }
 
   get visible(): Execution[] {
@@ -87,27 +121,36 @@ export class ExecutionList {
     this.#shown = true;
     this.filter ??= await Service.Filter(this.stageId, this.stateMachine);
     if (!this.#shown) return;
-    if (!this.executions.length) await this.reload();
-    else if (!this.#settled) await this.refresh();
+    if (!this.executions.length) return this.reload();
+    this.#checkAll(); // goes on where stop has ended it
+    if (!this.#settled) await this.refresh();
   }
 
   stop() {
     this.#shown = false;
     this.taken = false;
     this.#generation++;
+    clearTimeout(this.#typing);
     this.#cancelNext();
     this.#call?.cancel();
     this.#queue = [];
     for (const call of this.#active.values()) call.cancel();
     this.#active.clear();
+    this.#inputs.stop();
     this.loading = false;
+  }
+
+  /** Searches for a text once the user has stopped typing. */
+  search(text: string) {
+    clearTimeout(this.#typing);
+    this.#typing = window.setTimeout(() => this.setFilter({ search: text }), typingPause);
   }
 
   async setFilter(change: Partial<Filter>) {
     const old = this.filter;
     this.filter = { ...old, ...change };
     // Rows that still matter come first.
-    const matching = (e: Execution) => Number(matches(e, this.filter));
+    const matching = (e: Execution) => Number(this.#matches(e));
     this.#queue.sort((a, b) => matching(b) - matching(a));
     // The search only narrows down what is there.
     const server = (["hours", "from", "to"] as const).some((key) => this.filter[key] !== old[key]) ||
@@ -221,8 +264,9 @@ export class ExecutionList {
     this.#work();
   }
 
-  /** Some filters need to know what every row has started. */
+  /** Some filters need to know what every row has started, or its input. */
   #checkAll() {
+    this.#inputs.want(this.#undecided);
     if (needsSummary(this.filter)) for (const e of this.candidates) this.check(e);
   }
 

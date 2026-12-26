@@ -76,7 +76,7 @@
     <span>{t("timeline.step")}</span>
     <span class="time">
       {#each ticks(length) as tick (tick.at)}
-        <small class={{ first: !tick.at, last: share(tick.at) > 95 }} style:left="{share(tick.at)}%">{tick.label}</small>
+        <small class={{ first: !tick.at }} style:left="{share(tick.at)}%">{tick.label}</small>
       {/each}
     </span>
     <span>{t("executions.duration")}</span>
@@ -186,7 +186,15 @@
   }
   .row > .time {
     position: relative;
+    margin-right: 14px; /* shows that the bars end here, not at the next column */
     padding: 0;
+  }
+  .row > .time + span {
+    border-left: 1px solid var(--hint); /* stands out from the marks of the time */
+  }
+  /* The last label may reach into the gap before the next column. */
+  .axis > .time {
+    overflow: visible;
   }
   .time small {
     position: absolute;
@@ -194,9 +202,6 @@
   }
   .time .first {
     transform: none;
-  }
-  .time .last {
-    transform: translateX(-100%);
   }
   .tick {
     position: absolute;

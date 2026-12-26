@@ -28,7 +28,7 @@ type Filter struct {
 	// Tasks is about ECS tasks, Subs about executions of other state machines.
 	Tasks Presence `json:"tasks"`
 	Subs  Presence `json:"subs"`
-	// Search is a part of the name.
+	// Search has words that occur in the name or the input.
 	Search string `json:"search"`
 }
 

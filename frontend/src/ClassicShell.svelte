@@ -30,8 +30,11 @@
     <button type="button" disabled={!navigation.canGoForward} onclick={() => navigation.forward()}>
       <Icon name="right" />{t("shell.forward")}
     </button>
-    <button type="button" onclick={() => workspace.run("split")}>
-      <Icon name="split" />{t(workspace.tab.split ? "menu.unsplit" : "menu.split")}
+    <button type="button" disabled={workspace.tab.full} onclick={() => workspace.run("splitRight")}>
+      <Icon name="split" />{t("menu.splitRight")}
+    </button>
+    <button type="button" disabled={workspace.tab.full} onclick={() => workspace.run("splitDown")}>
+      <Icon name="splitDown" />{t("menu.splitDown")}
     </button>
     <button type="button" disabled={workspace.tabs.length < 2} onclick={() => workspace.run("detachTab")}>
       <Icon name="window" />{t("menu.detachTab")}
@@ -76,6 +79,7 @@
     flex: none;
     padding: 4px 6px;
     display: flex;
+    flex-wrap: wrap;
     border-bottom: 1px solid var(--line);
   }
   .toolbar button {

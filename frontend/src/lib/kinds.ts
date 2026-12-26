@@ -1,0 +1,19 @@
+import { Kind, type Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
+import { nameOf } from "./format";
+import type { Route } from "./navigation.svelte";
+import { t } from "./preferences.svelte";
+import { resourceOf } from "./routes";
+
+/** Says what a resource is. */
+export function kindOfResource({ kind, parent }: Resource): string {
+  if (kind === Kind.ECSService) return t("kind.service", { cluster: nameOf(parent) });
+  return t(kind === Kind.Cluster ? "kind.cluster" : kind === Kind.LogGroup ? "kind.logGroup" : "kind.stateMachine");
+}
+
+/** Says what a view is about, or nothing if it is a list or an overview. */
+export function kindOf(route: Route): string {
+  if (route.view === "execution") return t("kind.execution");
+  if (route.view === "logs") return "Logs";
+  const resource = resourceOf(route);
+  return resource ? kindOfResource(resource) : "";
+}

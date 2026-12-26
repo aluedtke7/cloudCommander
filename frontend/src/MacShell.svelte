@@ -12,7 +12,8 @@
   let { children, route }: { children: Snippet; route: Route | undefined } = $props();
   const navigation = $derived(workspace.tab.pane.navigation);
   const tools = $derived([
-    { command: "split", icon: "split", label: t(workspace.tab.split ? "menu.unsplit" : "menu.split") },
+    { command: "splitRight", icon: "split", label: t("menu.splitRight"), disabled: workspace.tab.full },
+    { command: "splitDown", icon: "splitDown", label: t("menu.splitDown"), disabled: workspace.tab.full },
     { command: "detachTab", icon: "window", label: t("menu.detachTab"), disabled: workspace.tabs.length < 2 },
     { command: "search", icon: "search", label: `${t("search.title")} (⌘K)` },
   ] as const);

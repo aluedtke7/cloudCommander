@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
 	"github.com/aws/aws-sdk-go-v2/service/sfn/types"
+	"golang.org/x/time/rate"
 )
 
 const (
@@ -17,6 +19,10 @@ const (
 	keptHistories = 2
 	// growingLifetime is how long the history of a running execution is reused.
 	growingLifetime = 10 * time.Second
+	// AWS allows an account 400 requests for histories at once and 20 per second
+	// after that. These leave a share for ECS tasks and other tools.
+	inputBurst      = 200
+	inputsPerSecond = 15
 )
 
 // cachedHistory saves reading a history again for every step the user looks at.
@@ -206,6 +212,33 @@ func (s *Service) StepData(ctx context.Context, stageID, arn, step string, run i
 	}
 	v := visits[run]
 	return Data{Input: v.input, Output: v.output, Error: v.error, Cause: v.cause, Run: run, Runs: len(visits)}, nil
+}
+
+// ExecutionInput returns what an execution was started with. It reads the first
+// event of the history only, because AWS allows more of these requests than of
+// DescribeExecution. A search asks for many inputs, so they are paced.
+func (s *Service) ExecutionInput(ctx context.Context, stageID, arn string) (string, error) {
+	client, err := s.client(stageID)
+	if err != nil {
+		return "", err
+	}
+	if err := s.paceOf(stageID).Wait(ctx); err != nil {
+		return "", err
+	}
+	out, err := client.GetExecutionHistory(ctx, &sfn.GetExecutionHistoryInput{ExecutionArn: &arn, MaxResults: 1, IncludeExecutionData: aws.Bool(true)})
+	if err != nil {
+		return "", err
+	}
+	return executionData(out.Events).Input, nil
+}
+
+func (s *Service) paceOf(stageID string) *rate.Limiter {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.paces[stageID] == nil {
+		s.paces[stageID] = rate.NewLimiter(inputsPerSecond, inputBurst)
+	}
+	return s.paces[stageID]
 }
 
 func executionData(events []types.HistoryEvent) Data {

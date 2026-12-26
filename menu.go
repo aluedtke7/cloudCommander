@@ -1,7 +1,9 @@
 package main
 
 import (
+	"maps"
 	"runtime"
+	"slices"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -26,13 +28,22 @@ const (
 	search      = "search"
 	goBack      = "back"
 	goForward   = "forward"
-	split       = "split"
+	splitRight  = "splitRight"
+	splitDown   = "splitDown"
+	closeView   = "closeView"
 	sidebar     = "sidebar"
 
 	// These are about the tab whose context menu is open.
 	closeThisTab   = "closeThisTab"
 	closeOtherTabs = "closeOtherTabs"
 	detachThisTab  = "detachThisTab"
+
+	// These are about the entry whose context menu is open.
+	openRight       = "openRight"
+	openBelow       = "openBelow"
+	openInTab       = "openInTab"
+	openInWindow    = "openInWindow"
+	toggleFavourite = "toggleFavourite"
 
 	logNext     = "next" // error or warning
 	logPrevious = "previous"
@@ -47,8 +58,11 @@ func init() {
 
 // ViewState is what a main window shows, as far as the menu depends on it.
 type ViewState struct {
-	Tabs          int  `json:"tabs"`
+	Tabs int `json:"tabs"`
+	// Split is true if the tab has several views, and Full if there is no room
+	// for more.
 	Split         bool `json:"split"`
+	Full          bool `json:"full"`
 	SidebarHidden bool `json:"sidebarHidden"`
 	Back          bool `json:"back"`
 	Forward       bool `json:"forward"`
@@ -61,6 +75,10 @@ func (s ViewState) allows(command string) bool {
 	switch command {
 	case previousTab, nextTab, detachTab:
 		return s.Tabs > 1
+	case splitRight, splitDown:
+		return !s.Full
+	case closeView:
+		return s.Split
 	case goBack:
 		return s.Back
 	case goForward:
@@ -77,10 +95,6 @@ func (s ViewState) allows(command string) bool {
 // state.
 func (s ViewState) label(command string) string {
 	switch {
-	case command == split && s.Split:
-		return "menu.unsplit"
-	case command == split:
-		return "menu.split"
 	case command == sidebar && s.SidebarHidden:
 		return "menu.showSidebar"
 	case command == sidebar:
@@ -191,15 +205,18 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	commands.add(edit, "menu.search", search, "CmdOrCtrl+K")
 
 	view := menu.AddSubmenu(text["menu.view"])
-	// The usual shortcuts of macOS need keys that German keyboards lack.
-	back, forward, toggleSidebar := "", "", "Ctrl+Cmd+S"
+	// As in Safari. In a text field, the page keeps these keys to move the caret.
+	back, forward, toggleSidebar := "Cmd+Left", "Cmd+Right", "Ctrl+Cmd+S"
 	if !mac {
 		back, forward, toggleSidebar = "Alt+Left", "Alt+Right", "Ctrl+B"
 	}
 	commands.add(view, "shell.back", goBack, back)
 	commands.add(view, "shell.forward", goForward, forward)
 	view.AddSeparator()
-	commands.add(view, "menu.split", split, "CmdOrCtrl+D")
+	commands.add(view, "menu.splitRight", splitRight, "CmdOrCtrl+D")
+	commands.add(view, "menu.splitDown", splitDown, "CmdOrCtrl+Shift+D")
+	commands.add(view, "menu.closeView", closeView, "")
+	view.AddSeparator()
 	commands.add(view, "menu.hideSidebar", sidebar, toggleSidebar)
 	view.AddSeparator()
 	add(view, application.ResetZoom, "menu.actualSize")
@@ -232,17 +249,36 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	return menu
 }
 
-// addContextMenus registers the menus for tabs and for entries of a log.
-// Apple's guidelines want items that do not apply to be hidden, so there are
-// two of each. TabBar.svelte and LogView.svelte name them.
+// contextItem is an item of a context menu. Without a command, it is a line.
+type contextItem struct{ key, command string }
+
+// placeMenus returns the menus for entries that lead somewhere, by name. The
+// entry may be a resource, which may be a favourite, and the tab may be full.
+func placeMenus() map[string][]contextItem {
+	elsewhere := []contextItem{{"menu.openInTab", openInTab}, {"menu.openInWindow", openInWindow}}
+	beside := append([]contextItem{{"menu.openRight", openRight}, {"menu.openBelow", openBelow}, {}}, elsewhere...)
+	menus := map[string][]contextItem{}
+	for name, items := range map[string][]contextItem{"place": beside, "place-full": elsewhere} {
+		menus[name] = items
+		menus[name+"-resource"] = append(slices.Clone(items), contextItem{}, contextItem{"favourite.add", toggleFavourite})
+		menus[name+"-favourite"] = append(slices.Clone(items), contextItem{}, contextItem{"favourite.remove", toggleFavourite})
+	}
+	return menus
+}
+
+// addContextMenus registers the menus for tabs, for entries that lead somewhere
+// and for entries of a log. Apple's guidelines want items that do not apply to
+// be hidden, so there are several of each. TabBar.svelte, placeMenu.ts and
+// LogView.svelte name them.
 func addContextMenus(text messages, send func(command string)) {
-	type item struct{ key, command string }
-	for name, items := range map[string][]item{
+	menus := map[string][]contextItem{
 		"tab":            {{"menu.detachTab", detachThisTab}, {}, {"menu.closeTab", closeThisTab}, {"menu.closeOtherTabs", closeOtherTabs}},
 		"only-tab":       {{"menu.closeTab", closeThisTab}},
 		"log-entry":      {{"menu.copy", logCopy}},
 		"log-entry-json": {{"menu.showJSON", logShowJSON}, {}, {"menu.copy", logCopy}},
-	} {
+	}
+	maps.Copy(menus, placeMenus())
+	for name, items := range menus {
 		menu := application.NewContextMenu(name)
 		for _, i := range items {
 			if i.command == "" {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { Service, TaskState, type Filter } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
+  import { Service, TaskState, type Filter, type ServiceInfo } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import { errorText, nameOf } from "../lib/format";
@@ -9,6 +9,8 @@
   import { number } from "../lib/localized";
   import Pill from "../lib/Pill.svelte";
   import { Polled } from "../lib/polled.svelte";
+  import type { Route } from "../lib/navigation.svelte";
+  import { offerPlaces } from "../lib/placeMenu";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
@@ -23,6 +25,7 @@
 
   const navigation = useNavigation();
   let { stage, cluster: arn }: { stage: Stage; cluster: string } = $props();
+  const routeOf = (s: ServiceInfo): Route => ({ stageId: stage.id, view: "service", cluster: arn, service: s.arn });
 
   // The parent creates a new view for every cluster.
   // svelte-ignore state_referenced_locally
@@ -102,7 +105,7 @@
             </thead>
             <tbody>
               {#each services as s (s.arn)}
-                <tr onclick={() => navigation.go({ stageId: stage.id, view: "service", cluster: arn, service: s.arn })}>
+                <tr onclick={() => navigation.go(routeOf(s))} oncontextmenu={(e) => offerPlaces(e, routeOf(s))}>
                   <td><button type="button"><Icon name="box" size={13} />{s.name}</button></td>
                   <td><StatusLabel status={serviceState(s)} /></td>
                   <td>{number(s.running)} / {number(s.desired)}</td>

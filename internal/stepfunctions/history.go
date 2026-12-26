@@ -52,6 +52,12 @@ type Task struct {
 	// Reason is why ECS stopped the task.
 	Reason     string      `json:"reason"`
 	Containers []Container `json:"containers"`
+	// Run says which run of the step started the task, as in StepData.
+	Run int `json:"run"`
+	// Input and Output are the beginning of what went into that run and what came
+	// out. StepData has all of it.
+	Input  string `json:"input"`
+	Output string `json:"output"`
 }
 
 // Container is a container of an ECS task that has ended.

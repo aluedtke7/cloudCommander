@@ -29,7 +29,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt. Alle Fenster sind gleichwertig, das letzte beendet die App |
 | Neue Tabs | Ein Klick öffnet im aktuellen Tab, mit ⌘ oder Strg in einem neuen |
 | Verdeckte Tabs | Behalten ihren Zustand, fragen AWS aber nicht mehr ab. Wiederhergestellte Tabs laden erst, wenn man sie ansieht |
-| Geteilte Ansicht | Beide Hälften zeigen beliebige Ansichten und sind einzeln navigierbar. Seitenleiste und Menüs gelten für die zuletzt benutzte |
+| Geteilte Ansicht | Bis zu vier Bereiche je Tab, nach rechts und nach unten frei geteilt und einzeln navigierbar. Ein neuer Bereich fragt, was er zeigen soll. Teilen öffnet einen eigenen Tab „Geteilte Ansicht“, die ursprünglichen Tabs bleiben unverändert. Tabs und Einträge der Seitenleiste lassen sich an den Rand eines Bereichs ziehen oder über das Kontextmenü daneben öffnen. An seiner Titelleiste lässt sich ein Bereich verschieben, in der Mitte eines anderen tauschen beide die Plätze. Seitenleiste und Menüs gelten für den zuletzt benutzten Bereich |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
 | Favoriten | State Machines, Cluster, Services und Log-Gruppen, je Stage, oben in der Seitenleiste |
 | Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services und Log-Gruppen aller Stages und Executions über ihre ID |
@@ -194,6 +194,8 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 - **Inline Maps:** Hier stehen die Tasks aller Iterationen im Verlauf der Execution.
 - **Filter der Executions:** AWS filtert nur nach einem einzelnen Status, nicht nach Zeitraum. Den Rest filtert die
   App und lädt dafür schrittweise nach.
+- **Suche in der Execution-Liste:** Sie findet Wörter im Namen und im Input. AWS liefert den Input nicht mit der Liste, die
+  App liest ihn deshalb je Execution aus dem ersten Eintrag des Verlaufs, höchstens 200 auf einmal und danach 15 pro Sekunde.
 - **Gestoppte ECS-Tasks** zeigt AWS nur für mindestens eine Stunde zuverlässig an. Ältere Tasks findet die App über den Verlauf der Execution.
 - **Fensterposition unter Linux:** Mit Wayland darf eine App ihre Position nicht selbst setzen. Größe, Tabs und Inhalt
   werden trotzdem wiederhergestellt.

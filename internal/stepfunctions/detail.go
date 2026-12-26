@@ -3,6 +3,7 @@ package stepfunctions
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -62,6 +63,9 @@ type MapRun struct {
 
 // maxListed limits the tasks and executions a step carries to the frontend.
 const maxListed = 200
+
+// previewLength is enough to fill a line with the beginning of some data.
+const previewLength = 300
 
 // Detail is an execution with everything that happened in it.
 type Detail struct {
@@ -235,10 +239,22 @@ func (s *Step) add(v *visit) {
 			s.Caught = !v.exited.IsZero() && v.kind != types.HistoryEventTypeFailStateEntered
 		}
 	}
-	for _, c := range v.calls {
-		s.Tasks = append(s.Tasks, c.tasks[:min(len(c.tasks), maxListed-len(s.Tasks))]...)
+	for i, c := range v.calls {
+		for _, task := range c.tasks[:min(len(c.tasks), maxListed-len(s.Tasks))] {
+			task.Run, task.Input = s.Runs-1, preview(v.input)
+			// The attempts before the last one did not lead to the output.
+			if i == len(v.calls)-1 {
+				task.Output = preview(v.output)
+			}
+			s.Tasks = append(s.Tasks, task)
+		}
 		s.Executions = append(s.Executions, c.executions[:min(len(c.executions), maxListed-len(s.Executions))]...)
 	}
+}
+
+// preview returns the beginning of a text, without half a character at its end.
+func preview(text string) string {
+	return strings.ToValidUTF8(text[:min(len(text), previewLength)], "")
 }
 
 func (v *visit) status() StepStatus {

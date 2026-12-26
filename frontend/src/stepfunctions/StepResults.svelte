@@ -8,6 +8,7 @@
   import StatusLabel from "../lib/StatusLabel.svelte";
   import { useNavigation } from "../lib/workspace.svelte";
   import MapRunList from "./MapRunList.svelte";
+  import TaskData from "./TaskData.svelte";
 
   const navigation = useNavigation();
   /** What came out of a step: its error, ECS tasks and executions. The children follow the error. */
@@ -73,6 +74,9 @@
         <div><code title={task.arn}>{nameOf(task.arn).slice(0, 8)}</code><StatusLabel status={task.state} /><Button onclick={() => onlogs(task)}>Logs</Button></div>
         <small>{task.definition} · {task.cluster}</small>
         {#if task.state === "failed" && reason(task)}<small class="reason">{reason(task)}</small>{/if}
+        {#each ["input", "output"] as const as part (part)}
+          <TaskData {stage} execution={detail.execution.arn} step={step.name} {task} {part} />
+        {/each}
       </li>
     {/each}
   </ul>

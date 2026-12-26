@@ -1,3 +1,4 @@
+import { visited } from "./visited.svelte";
 import type { TaskRef } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
 
 /** Whose logs to show. */
@@ -52,6 +53,7 @@ export class Navigation {
   }
 
   #show(route: Route) {
+    visited.add(route);
     if (JSON.stringify(route) === JSON.stringify(this.#routes[this.#index])) return;
     this.#routes = [...this.#routes.slice(0, this.#index + 1), route].slice(-50);
     this.#index = this.#routes.length - 1;

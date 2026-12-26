@@ -1,13 +1,16 @@
 <script lang="ts">
+  import Chooser from "./Chooser.svelte";
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import Cluster from "./ecs/Cluster.svelte";
   import Clusters from "./ecs/Clusters.svelte";
   import RevisionView from "./ecs/RevisionView.svelte";
   import ServiceView from "./ecs/ServiceView.svelte";
+  import { drag } from "./lib/drag.svelte";
   import { accountId } from "./lib/format";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
   import { shownRoute, stages } from "./lib/stages.svelte";
+  import { describePane } from "./lib/tabs";
   import { providePane, type Pane } from "./lib/workspace.svelte";
   import LogGroup from "./logs/LogGroup.svelte";
   import LogGroups from "./logs/LogGroups.svelte";
@@ -18,7 +21,7 @@
   import StateMachines from "./stepfunctions/StateMachines.svelte";
   import Welcome from "./Welcome.svelte";
 
-  /** Shows the view of a tab, or of one half of it. */
+  /** Shows a view of a tab. */
   let { pane }: { pane: Pane } = $props();
 
   // The parent creates a new view for every pane.
@@ -26,24 +29,52 @@
   providePane(pane);
 
   const route = $derived(shownRoute(pane.navigation.current));
+  const { tab } = $derived(pane);
+
+  /** The header is the handle to move the view. */
+  function grab(e: PointerEvent) {
+    if (tab.split && !(e.target as Element).closest("button")) drag.press(() => ({ pane, description: describePane(pane) }), e);
+  }
   const view = $derived(stages.views.find((v) => v.stage.id === route?.stageId));
   // Looking at the data of a step does not leave the execution, nor does another stream leave the log group.
   const place = $derived(JSON.stringify({ ...route, data: undefined, stream: undefined }));
 </script>
 
-<!-- Menus and the sidebar apply to the half the user has turned to. -->
+{#snippet tools()}
+  {#if !tab.full}
+    <button type="button" aria-label={t("menu.splitRight")} title={t("menu.splitRight")} onclick={() => tab.owner.split("right", pane)}>
+      <Icon name="split" size={13} />
+    </button>
+    <button type="button" aria-label={t("menu.splitDown")} title={t("menu.splitDown")} onclick={() => tab.owner.split("bottom", pane)}>
+      <Icon name="splitDown" size={13} />
+    </button>
+  {/if}
+  {#if tab.split}
+    <button type="button" aria-label={t("menu.closeView")} title={t("menu.closeView")} onclick={() => tab.owner.closePane(pane)}>
+      <Icon name="cross" size={12} />
+    </button>
+  {/if}
+{/snippet}
+
+<!-- Menus and the sidebar apply to the view the user has turned to. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="pane" onpointerdowncapture={() => pane.tab.activate(pane)} onfocusincapture={() => pane.tab.activate(pane)}>
-  {#if pane.tab.split && view}
-    <header class={["stage-" + view.stage.color, { active: pane.tab.pane === pane }]}>
+<div class="pane" onpointerdowncapture={() => tab.activate(pane)} onfocusincapture={() => tab.activate(pane)}>
+  {#if pane.asking}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <header class={{ active: tab.pane === pane, handle: tab.split }} title={tab.split ? t("move.hint") : undefined} onpointerdown={grab}>
+      <strong>{t("chooser.view")}</strong><span></span>{@render tools()}
+    </header>
+  {:else if tab.split && view}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <header class={["handle", "stage-" + view.stage.color, { active: tab.pane === pane }]} title={t("move.hint")} onpointerdown={grab}>
       <strong>{view.stage.name}</strong>
       <span>{accountId(view.stage.accountId)} · {view.stage.region}</span>
-      <button type="button" aria-label={t("shell.closeHalf")} title={t("shell.closeHalf")} onclick={() => pane.tab.closePane(pane)}>
-        <Icon name="cross" size={12} />
-      </button>
+      {@render tools()}
     </header>
   {/if}
-  {#if !view || !route}
+  {#if pane.asking}
+    <Chooser {pane} />
+  {:else if !view || !route}
     <Welcome />
   {:else}
     {#key place}
@@ -84,21 +115,27 @@
     overflow: auto;
   }
   header {
+    position: sticky;
+    z-index: 2;
+    top: 0;
     flex: none;
     padding: 4px 6px 4px 12px;
     display: flex;
     align-items: center;
     gap: 8px;
     border-bottom: 2px solid transparent;
-    background: var(--stage-bg);
+    background: var(--stage-bg, var(--panel));
     white-space: nowrap;
   }
-  /* Marks the half that menus and the sidebar apply to. */
+  .handle {
+    cursor: grab;
+  }
+  /* Marks the view that menus and the sidebar apply to. */
   header.active {
-    border-bottom-color: var(--stage-solid);
+    border-bottom-color: var(--stage-solid, var(--accent));
   }
   strong {
-    color: var(--stage);
+    color: var(--stage, var(--text));
   }
   span {
     flex: 1;

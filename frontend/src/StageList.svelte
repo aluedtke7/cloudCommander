@@ -2,13 +2,18 @@
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import Icon from "./lib/Icon.svelte";
   import { favourites } from "./lib/favourites.svelte";
+  import { drag } from "./lib/drag.svelte";
   import type { Route } from "./lib/navigation.svelte";
+  import { offerPlaces } from "./lib/placeMenu";
   import { t } from "./lib/preferences.svelte";
   import { iconOf, resourceOf, routeTo, serviceOf } from "./lib/routes";
   import { stages } from "./lib/stages.svelte";
   import StageStatus from "./lib/StageStatus.svelte";
   import StageTag from "./lib/StageTag.svelte";
+  import { describeRoute } from "./lib/tabs";
   import { workspace } from "./lib/workspace.svelte";
+
+  const press = (route: Route, e: PointerEvent) => drag.press(() => ({ views: { view: route }, description: describeRoute(route) }), e);
 
   let { current }: { current: Route | undefined } = $props();
 
@@ -34,7 +39,7 @@
 {#if known.length}
   <h2>{t("shell.favourites")}</h2>
   {#each known as { stage, resource, route } (`${stage.id}|${resource.kind}|${resource.id}`)}
-    <button type="button" class="favourite" title={resource.name} aria-current={isCurrent(route) && "page"} onclick={() => go(route)}>
+    <button type="button" class="favourite" title={resource.name} aria-current={isCurrent(route) && "page"} onclick={() => go(route)} oncontextmenu={(e) => offerPlaces(e, route)} onpointerdown={(e) => press(route, e)}>
       <Icon name={iconOf(route)} /><span>{resource.name}</span><StageTag {stage} brief />
     </button>
   {/each}
@@ -46,6 +51,8 @@
     type="button"
     aria-current={here && current?.view === "stage" && "page"}
     onclick={() => go({ stageId: stage.id, view: "stage" })}
+    oncontextmenu={(e) => offerPlaces(e, { stageId: stage.id, view: "stage" })}
+    onpointerdown={(e) => press({ stageId: stage.id, view: "stage" }, e)}
   >
     <StageTag {stage} />
     {#if status.state !== State.StateSignedIn}<StageStatus {status} />{/if}
@@ -56,6 +63,8 @@
         type="button"
         aria-current={here && !atFavourite && serviceOf(current?.view) === service && "page"}
         onclick={() => go({ stageId: stage.id, view })}
+        oncontextmenu={(e) => offerPlaces(e, { stageId: stage.id, view })}
+        onpointerdown={(e) => press({ stageId: stage.id, view }, e)}
       >
         <Icon name={iconOf({ stageId: stage.id, view })} />{label}
       </button>

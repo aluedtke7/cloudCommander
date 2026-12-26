@@ -1,16 +1,21 @@
 import { Window } from "@wailsio/runtime";
 import { getContext, setContext } from "svelte";
 import { Windows } from "../../bindings/github.com/aluedtke7/cloudCommander";
+import { favourites } from "./favourites.svelte";
+import { convert, filter, insert, move, readLayout, resize, sideBySide, viewsOf, type Layout, type Side } from "./layout";
 import { Navigation, type Route } from "./navigation.svelte";
-import { isRoute } from "./routes";
+import { isRoute, resourceOf } from "./routes";
 
-/** What is saved of a tab: one route, or two if it is split. */
-type SavedTab = { routes: (Route | undefined)[]; active: number; ratio: number };
+/** What is saved of a tab: its routes with their places, and the number of the active one. */
+type SavedTab = { layout: Layout<Route | undefined>; active: number };
 type SavedWindow = { tabs: SavedTab[]; current: number; sidebar: boolean };
+
+/** More views in a tab would be too small, and each of them asks AWS for news. */
+const mostPanes = 4;
 
 let lastId = 0;
 
-/** A place that shows a view: a whole tab, or half of it. */
+/** A place that shows a view: a whole tab, or a part of it. */
 export class Pane {
   readonly id = ++lastId;
   readonly navigation: Navigation;
@@ -19,8 +24,15 @@ export class Pane {
   constructor(
     readonly tab: Tab,
     route: Route | undefined,
+    /** The pane that was split for this one, which then asks what to show. */
+    readonly origin?: Pane,
   ) {
     this.navigation = new Navigation(route, (route) => tab.owner.open([route]));
+  }
+
+  /** Whether the user still has to choose what it shows. */
+  get asking(): boolean {
+    return !!this.origin && !this.navigation.current;
   }
 
   get visible(): boolean {
@@ -57,54 +69,72 @@ export class Pane {
 
 export class Tab {
   readonly id = ++lastId;
-  panes = $state.raw<Pane[]>([]);
-  /** The width of the left half, as a part of the whole. */
-  ratio = $state(0.5);
+  layout = $state.raw<Layout<Pane>>()!;
   /** A restored tab loads nothing until the user turns to it. */
   opened = $state(false);
-  #active = $state(0);
+  #active = $state.raw<Pane>()!;
 
   constructor(
     readonly owner: Workspace,
-    { routes, active, ratio }: SavedTab,
+    { layout, active }: SavedTab,
+    /** The tab whose view was the first one here. */
+    readonly source?: Tab,
   ) {
-    this.panes = routes.map((route) => new Pane(this, route));
-    this.#active = active;
-    this.ratio = ratio;
+    this.layout = convert(layout, (route) => new Pane(this, route));
+    this.#active = this.panes[active] ?? this.panes[0];
   }
 
-  /** The half the user works in. */
+  get panes(): Pane[] {
+    return viewsOf(this.layout);
+  }
+
+  /** The pane the user works in. */
   get pane(): Pane {
-    return this.panes[this.#active];
+    return this.#active;
   }
 
   get split(): boolean {
     return this.panes.length > 1;
   }
 
+  get full(): boolean {
+    return !this.takes(1);
+  }
+
   activate(pane: Pane) {
-    this.#active = this.panes.indexOf(pane);
+    this.#active = pane;
   }
 
-  /** Shows a route in the right half. */
-  openBeside(route: Route | undefined) {
-    this.panes = [this.panes[0], new Pane(this, route)];
-    this.#active = 1;
+  /** Whether there is room for more views. */
+  takes(count: number): boolean {
+    return this.panes.length + count <= mostPanes;
   }
 
-  closePane(pane: Pane) {
+  /** Shows more views on one side of a pane. Where a route is missing, the user chooses one. */
+  insert(views: Layout<Route | undefined>, side: Side, beside: Pane) {
+    const added = convert(views, (route) => new Pane(this, route, beside));
+    this.layout = insert(this.layout, added, side, beside);
+    this.#active = viewsOf(added)[0];
+  }
+
+  /** Puts a pane on one side of another one. Without a side, both change places. */
+  move(pane: Pane, side: Side | undefined, beside: Pane) {
+    this.layout = move(this.layout, pane, side, beside);
+  }
+
+  close(pane: Pane) {
     if (!this.split) return;
-    this.panes = this.panes.filter((p) => p !== pane);
-    this.#active = 0;
+    const index = this.panes.indexOf(pane);
+    this.layout = filter(this.layout, (p) => p !== pane)!;
+    if (pane === this.#active) this.#active = this.panes[Math.max(0, index - 1)];
   }
 
-  toggleSplit() {
-    if (this.split) this.closePane(this.panes.find((p) => p !== this.pane)!);
-    else this.openBeside(this.pane.navigation.current);
+  resize(path: string, ratio: number) {
+    this.layout = resize(this.layout, path, ratio);
   }
 
   get saved(): SavedTab {
-    return { routes: this.panes.map((p) => p.navigation.current), active: this.#active, ratio: this.ratio };
+    return { layout: convert(this.layout, (p) => p.navigation.current), active: this.panes.indexOf(this.pane) };
   }
 }
 
@@ -116,6 +146,8 @@ export class Workspace {
   searching = $state(false);
   /** The tab whose context menu is open. */
   menuTab: Tab | undefined;
+  /** Where the entry leads whose context menu is open. */
+  menuRoute: Route | undefined;
   #current = $state.raw<Tab>()!;
 
   constructor() {
@@ -154,10 +186,13 @@ export class Workspace {
     for (const pane of this.tab.panes) pane.resume();
   }
 
-  /** Opens a tab next to the current one. Two routes stand side by side. */
+  /** Opens a tab next to the current one. Several routes stand side by side. */
   open(routes: (Route | undefined)[]) {
-    const tab = new Tab(this, { routes, active: 0, ratio: 0.5 });
-    this.tabs = this.tabs.toSpliced(this.tabs.indexOf(this.tab) + 1, 0, tab);
+    this.#add(new Tab(this, { layout: sideBySide(routes), active: 0 }), this.tab);
+  }
+
+  #add(tab: Tab, after: Tab) {
+    this.tabs = this.tabs.toSpliced(this.tabs.indexOf(after) + 1, 0, tab);
     this.select(tab);
   }
 
@@ -169,16 +204,48 @@ export class Workspace {
     if (tab === this.tab) this.select(this.tabs[Math.min(index, this.tabs.length - 1)]);
   }
 
+  /**
+   * Puts views next to a pane. Only a split tab changes. Any other one stays as
+   * it is, and a new tab shows its view together with the others.
+   */
+  arrange(views: Layout<Route | undefined>, side: Side, beside: Pane) {
+    const { tab } = beside;
+    if (!tab.takes(viewsOf(views).length)) return;
+    if (tab.split || beside.asking) {
+      tab.insert(views, side, beside);
+      return;
+    }
+    const split = new Tab(this, tab.saved, tab);
+    split.insert(views, side, split.pane);
+    this.#add(split, tab);
+  }
+
+  /** Splits a pane and lets the user choose what to show there. */
+  split(side: Side, pane = this.tab.pane) {
+    this.arrange({ view: undefined }, side, pane);
+  }
+
+  /** Closes one of several views. A tab that shows the same as its source again is no longer needed. */
+  closePane(pane: Pane) {
+    const { tab } = pane;
+    if (!tab.split) return;
+    tab.close(pane);
+    const { source } = tab;
+    if (tab.split || !source || !this.tabs.includes(source) || !showsSame(tab, source)) return;
+    this.select(source);
+    this.close(tab);
+  }
+
   /** Moves a tab to a window of its own. */
   async detach(tab: Tab) {
     if (this.tabs.length === 1) return;
-    await openWindow([tab.saved]);
+    await openTabs([tab.saved]);
     this.close(tab);
   }
 
   /** Carries out a command of a menu, as Go names it. */
   run(command: string) {
-    const { tab, menuTab = tab } = this;
+    const { tab, menuTab = tab, menuRoute } = this;
     const turn = (by: number) => this.select(this.tabs.at((this.tabs.indexOf(tab) + by) % this.tabs.length)!);
     const { navigation } = tab.pane;
     const { stageId } = navigation.current ?? {};
@@ -194,7 +261,17 @@ export class Workspace {
         this.tabs = [menuTab];
         this.select(menuTab);
       },
-      split: () => tab.toggleSplit(),
+      splitRight: () => this.split("right"),
+      splitDown: () => this.split("bottom"),
+      closeView: () => this.closePane(tab.pane),
+      openRight: () => this.arrange({ view: menuRoute }, "right", tab.pane),
+      openBelow: () => this.arrange({ view: menuRoute }, "bottom", tab.pane),
+      openInTab: () => this.open([menuRoute]),
+      openInWindow: () => openWindow([menuRoute]),
+      toggleFavourite: () => {
+        const resource = resourceOf(menuRoute);
+        if (menuRoute && resource) favourites.toggle(menuRoute.stageId, resource);
+      },
       sidebar: () => (this.sidebar = !this.sidebar),
       search: () => (this.searching = true),
       back: () => navigation.back(),
@@ -204,8 +281,16 @@ export class Workspace {
   }
 }
 
-/** Opens a window with the given tabs. */
-export function openWindow(tabs: SavedTab[]): Promise<void> {
+function showsSame(a: Tab, b: Tab): boolean {
+  return JSON.stringify(a.saved.layout) === JSON.stringify(b.saved.layout);
+}
+
+/** Opens a window with a tab that shows the routes side by side. */
+export function openWindow(routes: (Route | undefined)[]): Promise<void> {
+  return openTabs([{ layout: sideBySide(routes), active: 0 }]);
+}
+
+function openTabs(tabs: SavedTab[]): Promise<void> {
   return Windows.OpenWindow(JSON.stringify({ tabs, current: 0, sidebar: true } satisfies SavedWindow));
 }
 
@@ -218,14 +303,17 @@ function readWindow(text: string): SavedWindow {
     // begins with an empty tab
   }
   const tabs = (Array.isArray(saved?.tabs) ? saved.tabs : []).flatMap((tab) => {
-    const routes = (Array.isArray(tab?.routes) ? tab.routes : []).filter(isRoute).slice(0, 2);
-    if (!routes.length) return [];
-    const ratio = Number(tab.ratio) > 0 && Number(tab.ratio) < 1 ? Number(tab.ratio) : 0.5;
-    return [{ routes, active: tab.active === 1 && routes.length > 1 ? 1 : 0, ratio }];
+    const layout = readLayout(tab?.layout ?? tab, isRoute);
+    if (!layout) return [];
+    const last = viewsOf(layout).length - 1;
+    return [{ layout, active: numberUpTo(last, tab.active) }];
   });
-  if (!tabs.length) return { tabs: [{ routes: [undefined], active: 0, ratio: 0.5 }], current: 0, sidebar: saved?.sidebar !== false };
-  const current = Math.min(Math.max(0, Math.trunc(Number(saved?.current)) || 0), tabs.length - 1);
-  return { tabs, current, sidebar: saved?.sidebar !== false };
+  if (!tabs.length) return { tabs: [{ layout: { view: undefined }, active: 0 }], current: 0, sidebar: saved?.sidebar !== false };
+  return { tabs, current: numberUpTo(tabs.length - 1, saved?.current), sidebar: saved?.sidebar !== false };
+}
+
+function numberUpTo(last: number, value: unknown): number {
+  return Math.min(Math.max(0, Math.trunc(Number(value)) || 0), last);
 }
 
 export const workspace = new Workspace();

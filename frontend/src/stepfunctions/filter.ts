@@ -15,10 +15,25 @@ export function period(filter: Filter, now: number): { since: number; until?: nu
   return { since: new Date(filter.from).getTime(), until: new Date(filter.to).getTime() + 59_999 };
 }
 
-/** Whether an execution passes the filters for status and name. */
-export function matches(e: Execution, filter: Filter): boolean {
-  const search = filter.search.trim().toLowerCase();
-  return (!filter.statuses?.length || filter.statuses.includes(e.status)) && e.name.toLowerCase().includes(search);
+function hasStatus(e: Execution, filter: Filter): boolean {
+  return !filter.statuses?.length || filter.statuses.includes(e.status);
+}
+
+/** Whether every word of the search occurs in the name or the input, which is in lower case. */
+function isFound(e: Execution, filter: Filter, input = ""): boolean {
+  const name = e.name.toLowerCase();
+  const words = filter.search.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.every((word) => name.includes(word) || input.includes(word));
+}
+
+/** Whether an execution passes the filters for status and search. The input may not be known yet. */
+export function matches(e: Execution, filter: Filter, input?: string): boolean {
+  return hasStatus(e, filter) && isFound(e, filter, input);
+}
+
+/** Whether the search depends on the input of an execution, because the name does not decide it. */
+export function needsInput(e: Execution, filter: Filter): boolean {
+  return hasStatus(e, filter) && !isFound(e, filter);
 }
 
 /** Whether the filter depends on what an execution has started. */

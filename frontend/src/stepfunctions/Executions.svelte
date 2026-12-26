@@ -6,6 +6,8 @@
   import { dateTime, nameOf, shortName } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { lasted, number } from "../lib/localized";
+  import type { Route } from "../lib/navigation.svelte";
+  import { offerPlaces } from "../lib/placeMenu";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
@@ -13,6 +15,8 @@
   import { resourceOf } from "../lib/routes";
   import { usePane } from "../lib/workspace.svelte";
   import ExecutionFilters from "./ExecutionFilters.svelte";
+  import { Hover } from "./hover.svelte";
+  import InputPopover from "./InputPopover.svelte";
   import { executionList } from "./list.svelte";
   import Preview from "./Preview.svelte";
   import StartDialog from "./StartDialog.svelte";
@@ -26,6 +30,8 @@
   const list = executionList(stage.id, stateMachine);
   const executions = $derived(list.visible);
   const unchecked = $derived(list.unchecked);
+  const unsearched = $derived(list.unsearched);
+  const unreadable = $derived(list.unreadable);
   /** Whether the user is asked for the input of a new execution. */
   let starting = $state(false);
   let width = $state(0);
@@ -76,6 +82,11 @@
   };
   const rows = new WeakMap<Element, Execution>();
 
+  function onscroll() {
+    list.scrollTop = scroll!.scrollTop;
+    hover.close();
+  }
+
   const selected = $derived(executions.find((e) => e.arn === list.selected));
 
   /** False between the first click on a row and the preview. */
@@ -100,9 +111,19 @@
     );
   }
 
-  function open(e: Execution) {
-    pane.navigation.go({ stageId: stage.id, view: "execution", execution: e.arn });
+  /** The ARN of the execution whose input is shown beside the pointer. */
+  const hover = new Hover<string>();
+  const hovered = $derived(executions.find((e) => e.arn === hover.shown?.item));
+  onDestroy(() => hover.close());
+
+  function point(e: Execution, event: MouseEvent) {
+    // Parts with a tooltip of their own keep it.
+    if (event.buttons || (event.target as Element).closest("[title]")) hover.leave();
+    else hover.over(e.arn, { x: event.clientX, y: event.clientY });
   }
+
+  const routeOf = (e: Execution): Route => ({ stageId: stage.id, view: "execution", execution: e.arn });
+  const open = (e: Execution) => pane.navigation.go(routeOf(e));
 </script>
 
 <div class="view">
@@ -126,7 +147,7 @@
   {#if list.error}<Problem error={list.error} retry={() => list.refresh()} />{/if}
   <div class="panel">
     {#if list.filter}<ExecutionFilters {list} />{/if}
-    <div class="scroll" bind:this={scroll} bind:clientWidth={width} onscroll={() => (list.scrollTop = scroll!.scrollTop)}>
+    <div class="scroll" bind:this={scroll} bind:clientWidth={width} {onscroll}>
       <table class={{ compact }} style:min-width="{compact ? 400 : nameWidth + otherColumns}px">
         <thead>
           <tr>
@@ -147,16 +168,25 @@
         </thead>
         <tbody>
           {#each executions as e (e.arn)}
-            <tr class={{ selected: e === selected }} onclick={(event) => select(e, event.detail)} ondblclick={() => open(e)} {@attach visible(e)}>
+            <tr
+              class={{ selected: e === selected }}
+              onclick={(event) => select(e, event.detail)}
+              ondblclick={() => open(e)}
+              oncontextmenu={(event) => offerPlaces(event, routeOf(e))}
+              onmousemove={(event) => point(e, event)}
+              onmouseleave={() => hover.leave()}
+              onmousedown={() => hover.dismiss(e.arn)}
+              {@attach visible(e)}
+            >
               <td><StatusLabel status={e.status} />{#if compact}<small>{lasted(e)}</small>{/if}</td>
               <td class="name">
-                <button type="button" title={e.name} aria-pressed={e === selected}>
+                <button type="button" aria-pressed={e === selected}>
                   {shortName(e.name)}
                 </button>
                 {#if compact}<small>{dateTime(new Date(e.started), language)}</small>{/if}
               </td>
               {#if !compact}
-                <td title={new Date(e.started).toLocaleString(language)}>{dateTime(new Date(e.started), language)}</td>
+                <td>{dateTime(new Date(e.started), language)}</td>
                 <td>{lasted(e)}</td>
               {/if}
               <SummaryCells tasks={list.tasks(e)} {chips} {compact} />
@@ -164,15 +194,21 @@
           {/each}
         </tbody>
       </table>
-      {#if list.filter && !list.loading && !list.error && !executions.length && !unchecked}
+      {#if list.filter && !list.loading && !list.error && !executions.length && !unchecked && !unsearched}
         <p>{t(list.executions.length ? "list.noMatch" : "executions.none")}</p>
       {/if}
-      {#if list.loading || unchecked}
-        <p role="status">
-          {unchecked && !list.loading
-            ? t("executions.checking", { count: String(unchecked) })
-            : t("executions.loading", { count: String(list.executions.length) })}
+      {#if unreadable}
+        <p>
+          {t("executions.unreadable", { count: number(unreadable) })}
+          <Button onclick={() => list.retryInputs()}>{t("problem.retry")}</Button>
         </p>
+      {/if}
+      {#if list.loading}
+        <p role="status">{t("executions.loading", { count: String(list.executions.length) })}</p>
+      {:else if unsearched}
+        <p role="status">{t("executions.searching", { count: number(unsearched) })}</p>
+      {:else if unchecked}
+        <p role="status">{t("executions.checking", { count: String(unchecked) })}</p>
       {:else if list.more}
         <p>
           {t("executions.incomplete", { count: String(list.executions.length) })}
@@ -194,6 +230,14 @@
   {/if}
 </div>
 
+{#if hovered}
+  <InputPopover
+    {stage}
+    execution={hovered}
+    at={hover.shown!.at}
+    {hover}
+  />
+{/if}
 {#if starting}<StartDialog {stage} {stateMachine} onclose={() => (starting = false)} />{/if}
 
 <style>

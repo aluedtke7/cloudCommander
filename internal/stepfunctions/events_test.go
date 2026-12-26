@@ -1,9 +1,11 @@
 package stepfunctions
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -51,6 +53,81 @@ func TestStepData(t *testing.T) {
 	}
 	if _, err := f.StepData(t.Context(), "dev", arn, "Work", 2); err == nil {
 		t.Error("no error for a missing run")
+	}
+}
+
+func TestExecutionInput(t *testing.T) {
+	f := newFixture(t)
+	arn := f.run(runARN+"1", types.ExecutionStatusSucceeded, withData()).ARN
+	if got, err := f.ExecutionInput(t.Context(), "dev", arn); err != nil || got != `{"day":1}` {
+		t.Errorf("input = %q, %v", got, err)
+	}
+	if n := f.aws.calls["GetExecutionHistory"]; n != 1 {
+		t.Errorf("read %d pages of the history, want 1", n)
+	}
+	if _, err := f.ExecutionInput(t.Context(), "prod", arn); err == nil {
+		t.Error("answered for a stage that is not signed in")
+	}
+	f.aws.err = errors.New("throttled")
+	if _, err := f.ExecutionInput(t.Context(), "dev", arn); err == nil {
+		t.Error("an error must not look like an empty input")
+	}
+}
+
+func TestInputsArePaced(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		arn := f.run(runARN+"1", types.ExecutionStatusSucceeded, withData()).ARN
+		began := time.Now()
+		read := func(count int) time.Duration {
+			for range count {
+				if _, err := f.ExecutionInput(t.Context(), "dev", arn); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return time.Since(began).Round(time.Second)
+		}
+		if waited := read(inputBurst); waited != 0 {
+			t.Errorf("the first inputs took %v", waited)
+		}
+		if waited := read(3 * inputsPerSecond); waited != 3*time.Second {
+			t.Errorf("more inputs took %v, want 3s", waited)
+		}
+	})
+}
+
+func TestDataOfTasks(t *testing.T) {
+	f := newFixture(t)
+	f.aws.definitions[machineARN] = `{"StartAt":"Work","States":{"Work":{` + ecsTaskState + `,"End":true}}}`
+	long := `{"text":"` + strings.Repeat("ä", previewLength) + `"}`
+	l := &log{}
+	id := l.enter(0, "Task", "Work")
+	l.events[id-1].StateEnteredEventDetails.Input = aws.String(`{"try":1}`)
+	id = l.fail(l.schedule(id, "ecs", "runTask.sync"), taskJSON("1", ""))
+	id = l.exit(l.succeed(l.schedule(id, "ecs", "runTask.sync"), taskJSON("2", "")), "Task", "Work")
+	l.events[id-1].StateExitedEventDetails.Output = aws.String(`{"done":true}`)
+	id = l.enter(id, "Task", "Work")
+	l.events[id-1].StateEnteredEventDetails.Input = &long
+	l.submit(l.schedule(id, "ecs", "runTask.sync"), `{"Tasks":[`+taskJSON("3", "")+`]}`)
+	e := f.run(runARN+"1", types.ExecutionStatusRunning, l)
+
+	_, steps := f.detail(t, e)
+	tasks := steps["Work"].Tasks
+	if len(tasks) != 3 {
+		t.Fatalf("tasks = %+v", tasks)
+	}
+	if first := tasks[0]; first.Run != 0 || first.Input != `{"try":1}` || first.Output != "" {
+		t.Errorf("failed attempt = %+v", first)
+	}
+	if second := tasks[1]; second.Run != 0 || second.Input != `{"try":1}` || second.Output != `{"done":true}` {
+		t.Errorf("successful attempt = %+v", second)
+	}
+	third := tasks[2]
+	if third.Run != 1 || third.Output != "" || len(third.Input) != previewLength-1 || !strings.HasPrefix(long, third.Input) {
+		t.Errorf("second run = %+v", third)
+	}
+	if data, err := f.StepData(t.Context(), "dev", e.ARN, "Work", third.Run); err != nil || data.Input != long {
+		t.Errorf("data of the second run = %+v, %v", data, err)
 	}
 }
 

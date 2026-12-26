@@ -29,7 +29,7 @@
   <div>
     <h1>{title}</h1>
     {#if resource}<Star {stage} {resource} />{/if}
-    <!-- Half a tab has a header with the stage. -->
+    <!-- In a split tab, every view has a header with the stage. -->
     {#if !tab.split}<StageTag {stage} />{/if}
     {@render children?.()}
   </div>
@@ -63,7 +63,7 @@
     overflow-wrap: anywhere;
   }
   .actions {
-    flex: none;
+    flex: 0 1 auto; /* wraps in a narrow view */
     gap: 6px;
   }
 </style>

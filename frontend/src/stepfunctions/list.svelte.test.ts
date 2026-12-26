@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { executionList, ExecutionList, forgetList } from "./list.svelte";
+import { executionList, ExecutionList, forgetList, typingPause } from "./list.svelte";
 
 const service = vi.hoisted(() => ({
   Filter: vi.fn(),
   SaveFilter: vi.fn(() => Promise.resolve()),
   Executions: vi.fn(),
   Tasks: vi.fn(),
+  ExecutionInput: vi.fn(),
 }));
 vi.mock("../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions", () => ({
   Service: service,
@@ -112,6 +113,70 @@ test("the ECS filter waits until the tasks are known", async () => {
   answer({ steps: [{ step: "s", counts: { running: 0 } }], total: 1, approximate: false });
   await vi.advanceTimersByTimeAsync(0);
   expect([names(list), list.unchecked]).toEqual([["b SUCCEEDED"], 0]);
+});
+
+test("searches once the user has stopped typing", async () => {
+  service.Executions.mockReturnValue(page([execution("a", 1, "SUCCEEDED"), execution("b", 2, "SUCCEEDED")]));
+  service.ExecutionInput.mockImplementation(() => cancellable("{}"));
+  await list.start(pane);
+  list.search("x");
+  await vi.advanceTimersByTimeAsync(typingPause - 1);
+  list.search("b");
+  await vi.advanceTimersByTimeAsync(typingPause - 1);
+  expect([names(list).length, service.ExecutionInput.mock.calls.length]).toEqual([2, 0]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(names(list)).toEqual(["b SUCCEEDED"]);
+
+  list.search("a");
+  list.stop();
+  await vi.advanceTimersByTimeAsync(typingPause);
+  expect(list.filter.search).toBe("b");
+});
+
+test("searches the inputs too", async () => {
+  service.Executions.mockReturnValue(page([execution("eu-1", 1, "SUCCEEDED"), execution("b", 2, "SUCCEEDED"), execution("c", 3, "SUCCEEDED")]));
+  service.ExecutionInput.mockImplementation((_: string, arn: string) =>
+    arn === "c" ? Object.assign(Promise.reject(new Error("throttled")), { cancel: () => {} }) : cancellable('{"region":"EU","city":"K\\u00f6ln"}'),
+  );
+  await list.start(pane);
+  expect(service.ExecutionInput).not.toHaveBeenCalled();
+
+  list.setFilter({ search: "eu" });
+  expect([names(list), list.unsearched]).toEqual([["eu-1 SUCCEEDED"], 2]);
+  await vi.advanceTimersByTimeAsync(0);
+  expect([names(list), list.unsearched, list.unreadable]).toEqual([["eu-1 SUCCEEDED", "b SUCCEEDED"], 0, 1]);
+  expect(service.ExecutionInput.mock.calls.map((c) => c[1])).toEqual(["b", "c"]);
+
+  service.ExecutionInput.mockImplementation(() => cancellable('{"city":"köln"}'));
+  list.retryInputs();
+  await vi.advanceTimersByTimeAsync(0);
+  expect([names(list), list.unreadable]).toEqual([["eu-1 SUCCEEDED", "b SUCCEEDED"], 0]);
+  list.setFilter({ search: "KÖLN" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(names(list)).toEqual(["eu-1 SUCCEEDED", "b SUCCEEDED", "c SUCCEEDED"]);
+  expect(service.ExecutionInput).toHaveBeenCalledTimes(4);
+});
+
+test("stops reading inputs once the search is empty", async () => {
+  service.Executions.mockReturnValue(page(Array.from({ length: 20 }, (_, i) => execution(`e${i}`, i, "SUCCEEDED"))));
+  service.ExecutionInput.mockImplementation(() => cancellable("{}"));
+  await list.start(pane);
+  list.setFilter({ search: "x" });
+  list.setFilter({ search: "" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(service.ExecutionInput).toHaveBeenCalledTimes(4);
+  expect([list.visible.length, list.unsearched]).toEqual([20, 0]);
+});
+
+test("checks the tasks of executions found by their input", async () => {
+  service.Filter.mockReturnValue(cancellable({ statuses: [], hours: 24, tasks: "with", subs: "all", search: "eu" }));
+  service.Executions.mockReturnValue(page([execution("a", 1, "SUCCEEDED"), execution("b", 2, "SUCCEEDED")]));
+  service.ExecutionInput.mockImplementation((_: string, arn: string) => cancellable(arn === "a" ? '{"region":"eu"}' : "{}"));
+  service.Tasks.mockReturnValue(cancellable({ steps: [], executions: [], total: 1, executionTotal: 0 }));
+  await list.start(pane);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(names(list)).toEqual(["a SUCCEEDED"]);
+  expect(service.Tasks).toHaveBeenCalledTimes(1);
 });
 
 // The list outlives the view that has created it, for the way back.

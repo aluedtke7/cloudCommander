@@ -7,6 +7,8 @@
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
   import { number } from "../lib/localized";
+  import type { Route } from "../lib/navigation.svelte";
+  import { offerPlaces } from "../lib/placeMenu";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
@@ -25,9 +27,8 @@
   untrack(load);
   onDestroy(() => groups.cancel());
 
-  function open(g: Group) {
-    navigation.go({ stageId: stage.id, view: "logGroup", group: g.name });
-  }
+  const routeOf = (g: Group): Route => ({ stageId: stage.id, view: "logGroup", group: g.name });
+  const open = (g: Group) => navigation.go(routeOf(g));
 </script>
 
 <div class="view">
@@ -53,7 +54,7 @@
         </thead>
         <tbody>
           {#each visible.slice(0, limit) as g (g.name)}
-            <tr onclick={() => open(g)}>
+            <tr onclick={() => open(g)} oncontextmenu={(e) => offerPlaces(e, routeOf(g))}>
               <td title={g.name}>
                 <button type="button" onclick={(e) => (e.stopPropagation(), open(g))}><Icon name="lines" />{g.name}</button>
               </td>

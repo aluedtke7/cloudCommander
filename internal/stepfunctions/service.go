@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 	"github.com/aws/aws-sdk-go-v2/service/sfn/types"
+	"golang.org/x/time/rate"
 
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 )
@@ -55,6 +56,7 @@ type Service struct {
 	slots     map[string]chan struct{} // by stage
 	histories []cachedHistory          // the latest ones, newest last
 	origins   map[string]Origin        // by ECS task
+	paces     map[string]*rate.Limiter // of inputs, by stage
 }
 
 type cachedFlow struct {
@@ -84,7 +86,7 @@ func newService(client func(string) (api, error), allow Allow, filterPath string
 	filters, err := jsonfile.OpenStore[Filter](filterPath)
 	return &Service{
 		client: client, allow: allow, filters: filters, summaries: map[string]TaskSummary{}, flows: map[string]cachedFlow{},
-		slots: map[string]chan struct{}{}, origins: map[string]Origin{},
+		slots: map[string]chan struct{}{}, origins: map[string]Origin{}, paces: map[string]*rate.Limiter{},
 	}, err
 }
 

@@ -14,7 +14,7 @@
   /** Shows the same resource of another stage next to this one. */
   let { stage, resource }: { stage: Stage; resource: Resource } = $props();
 
-  const { tab } = usePane();
+  const pane = usePane();
   const others = $derived(
     stages.views.filter((v) => v.stage.id !== stage.id && v.status.state === State.StateSignedIn).map((v) => v.stage),
   );
@@ -28,11 +28,11 @@
   async function compare(other: Stage) {
     chosen = other;
     await search.load(Service.Counterpart(other.id, resource));
-    if (search.value?.found) tab.openBeside(routeTo(other.id, search.value.resource));
+    if (search.value?.found) pane.tab.owner.arrange({ view: routeTo(other.id, search.value.resource) }, "right", pane);
   }
 </script>
 
-{#if !tab.split && others.length}
+{#if !pane.tab.split && others.length}
   {#if problem}<span role="alert">{problem}</span>{/if}
   {#if others.length === 1}
     <Button disabled={search.loading} onclick={() => compare(others[0])}>
