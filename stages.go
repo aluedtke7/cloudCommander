@@ -6,9 +6,12 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/aluedtke7/cloudCommander/internal/ecs"
+	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/secret"
 	"github.com/aluedtke7/cloudCommander/internal/signin"
 	"github.com/aluedtke7/cloudCommander/internal/stage"
+	"github.com/aluedtke7/cloudCommander/internal/stepfunctions"
 )
 
 // stagesChangedEvent tells every window about new stages and sign-in states.
@@ -18,11 +21,15 @@ const stagesChangedEvent = "stages:changed"
 // test build does not touch the real one.
 var keychainEntry = "cloudCommander"
 
+// logSavingEvent tells how many lines of a log are saved already.
+const logSavingEvent = "logs:saving"
+
 func init() {
+	application.RegisterEvent[int](logSavingEvent)
 	application.RegisterEvent[[]signin.View](stagesChangedEvent)
 }
 
-// addStages registers the stages and their sign-ins with app. The first check
+// addStages registers the stages, their sign-ins and the AWS services with app. The first check
 // follows once the app has started.
 func addStages(app *application.App, windows *Windows, configDir string) {
 	stages, err := stage.Open(filepath.Join(configDir, "stages.json"))
@@ -43,7 +50,23 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 		Changed: func(views []signin.View) { app.Event.Emit(stagesChangedEvent, views) },
 		Log:     app.Logger,
 	})
+	stepFunctions, err := stepfunctions.New(service.Config, filepath.Join(configDir, "filters.json"))
+	if err != nil {
+		app.Logger.Error("start without filters", "error", err)
+	}
+	containers, err := ecs.New(service.Config, filepath.Join(configDir, "ecs-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without ECS filters", "error", err)
+	}
+	containerLogs, err := logs.New(service.Config, filepath.Join(configDir, "log-containers.json"),
+		func(lines int) { app.Event.Emit(logSavingEvent, lines) })
+	if err != nil {
+		app.Logger.Error("start without chosen containers", "error", err)
+	}
 	app.RegisterService(application.NewService(service))
+	app.RegisterService(application.NewService(stepFunctions))
+	app.RegisterService(application.NewService(containers))
+	app.RegisterService(application.NewService(containerLogs))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)
 	})

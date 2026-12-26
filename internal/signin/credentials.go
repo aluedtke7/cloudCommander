@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/retry"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
@@ -21,7 +23,12 @@ import (
 var (
 	errSignedOut = errors.New("not signed in")
 	errExpired   = errors.New("the session has expired")
+	// The frontend knows this text and explains it.
+	errCodeRejected = errors.New("AWS rejected the MFA code")
 )
+
+// codeRejected is how AWS words that a code is wrong or was used before.
+const codeRejected = "invalid MFA one time pass code"
 
 // mfaDuration is how long a sign-in with an MFA code lasts.
 const mfaDuration = 12 * time.Hour
@@ -59,7 +66,7 @@ func (s *Service) planFor(ctx context.Context, id string, login stage.Login, acc
 		if err != nil {
 			return plan{}, err
 		}
-		return s.rolePlan(base, login.Profile, login.MFASerial, login.RoleARN, region, nil), nil
+		return s.rolePlan(base, login.MFASerial, login.RoleARN, region, nil), nil
 	case stage.MethodKey:
 		return plan{provider: aws.CredentialsProviderFunc(func(ctx context.Context) (aws.Credentials, error) {
 			var secret string
@@ -93,7 +100,7 @@ func (s *Service) profilePlan(ctx context.Context, p *config.SharedConfig, regio
 		if err != nil {
 			return plan{}, err
 		}
-		return s.rolePlan(base, p.Source.Profile, p.MFASerial, p.RoleARN, region, func(o *stscreds.AssumeRoleOptions) {
+		return s.rolePlan(base, p.MFASerial, p.RoleARN, region, func(o *stscreds.AssumeRoleOptions) {
 			if p.ExternalID != "" {
 				o.ExternalID = &p.ExternalID
 			}
@@ -118,9 +125,9 @@ func (s *Service) profilePlan(ctx context.Context, p *config.SharedConfig, regio
 	return plan{provider: cfg.Credentials}, nil
 }
 
-func (s *Service) rolePlan(base plan, profile, mfaSerial, role, region string, options func(*stscreds.AssumeRoleOptions)) plan {
+func (s *Service) rolePlan(base plan, mfaSerial, role, region string, options func(*stscreds.AssumeRoleOptions)) plan {
 	if mfaSerial != "" {
-		base.mfa = &mfa{service: s, key: "mfa|" + profile + "|" + mfaSerial, serial: mfaSerial, region: region, base: base.provider}
+		base.mfa = &mfa{service: s, key: "mfa|" + mfaSerial, serial: mfaSerial, region: region, base: base.provider}
 		base.provider = base.mfa
 	}
 	base.provider = aws.NewCredentialsCache(
@@ -173,7 +180,8 @@ func unauthorized(err error) bool {
 }
 
 // mfa is a temporary session that was confirmed with an MFA code. Roles can be
-// assumed with it without asking for another code.
+// assumed with it without asking for another code. A device belongs to a single
+// user, so all profiles with the same device share the session.
 type mfa struct {
 	service     *Service
 	key, serial string
@@ -208,7 +216,17 @@ func (m *mfa) Retrieve(context.Context) (aws.Credentials, error) {
 func (m *mfa) signIn(ctx context.Context, code string) error {
 	out, err := m.service.clients.sts(m.region, m.base).GetSessionToken(ctx, &sts.GetSessionTokenInput{
 		DurationSeconds: aws.Int32(int32(mfaDuration.Seconds())), SerialNumber: &m.serial, TokenCode: &code,
+	}, func(o *sts.Options) {
+		// AWS accepts a code only once, so a second attempt would fail and hide the
+		// first error. It makes sense only if the clock is wrong: then AWS has
+		// not looked at the code, and the SDK corrects the time.
+		o.Retryer = retry.NewStandard(func(o *retry.StandardOptions) {
+			o.Retryables = []retry.IsErrorRetryable{retry.RetryableError{}}
+		})
 	})
+	if err != nil && strings.Contains(err.Error(), codeRejected) {
+		return fmt.Errorf("%w: %w", errCodeRejected, err)
+	}
 	if err != nil {
 		return fmt.Errorf("sign in with MFA: %w", err)
 	}

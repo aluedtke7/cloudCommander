@@ -42,6 +42,9 @@ test. Then `wails3 task test` runs all checks. Translations are in `frontend/src
 
 ## Conventions
 
+- Follow the Clean Code guidelines: names that say what something is for, small functions with one job and one level of
+  abstraction, no duplicated logic, no hidden side effects, errors handled where they occur. Comments explain why, not
+  what. Leave code you touch cleaner than you found it, within the scope of the task.
 - Idiomatic Go, formatted with `gofmt`, checked with `golangci-lint`. Code, comments and identifiers are in English.
 - AWS access only in Go, behind small interfaces declared by the consumer, so tests use fakes. Tests never call AWS.
 - Every AWS call takes a `context.Context` and names its stage explicitly. There is no global "current account".
@@ -49,6 +52,7 @@ test. Then `wails3 task test` runs all checks. Translations are in `frontend/src
   stay in English in both.
 - One set of Svelte components for both styles. The macOS (frosted glass) and Classic (Windows, Linux) styles differ in
   the window shell and in design tokens, not in duplicated views.
+- The macOS style always follows Apple's Human Interface Guidelines. Check them before designing or changing anything in it.
 - Never convey status or stage by color alone; add text or an icon.
 
 ## Safety

@@ -3,19 +3,16 @@
 package signin
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/sso"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 
 	"github.com/aluedtke7/cloudCommander/internal/stage"
@@ -59,6 +56,9 @@ const (
 type Status struct {
 	State State `json:"state"`
 	Step  Step  `json:"step"`
+	// Device is the serial number of the MFA device for StepCode. A user may have
+	// several, and AWS only accepts codes of this one.
+	Device string `json:"device"`
 	// Identity is the ARN the stage works as.
 	Identity string `json:"identity"`
 	// Expires is when the user has to sign in again, nil if unknown.
@@ -101,9 +101,10 @@ type Service struct {
 // entry is what the service knows about one version of a stage.
 type entry struct {
 	stage    stage.Stage
-	checking sync.Mutex // one check at a time
-	plan     *plan      // only used while checking
-	status   Status     // guarded by Service.mu
+	checking sync.Mutex              // one check at a time
+	plan     *plan                   // only used while checking
+	status   Status                  // guarded by Service.mu
+	provider aws.CredentialsProvider // guarded by Service.mu, set while signed in
 }
 
 // New returns a service that has not checked any stage yet.
@@ -187,7 +188,10 @@ func (s *Service) entry(st stage.Stage) *entry {
 
 func (s *Service) setStatus(e *entry, status Status) {
 	s.mu.Lock()
-	e.status = status
+	e.status, e.provider = status, nil
+	if status.State == StateSignedIn {
+		e.provider = e.plan.provider
+	}
 	s.mu.Unlock()
 	s.notify()
 }
@@ -215,7 +219,7 @@ func (s *Service) check(ctx context.Context, st stage.Stage, fresh bool) {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	before := s.statusOf(e)
-	if e.plan == nil || fresh || before.State == StateFailed {
+	if e.plan == nil || fresh || before.State != StateSignedIn {
 		// Profiles may have changed since the last try.
 		p, err := s.planFor(ctx, st.ID, st.Login, st.AccountID, st.Region)
 		if err != nil {
@@ -225,6 +229,9 @@ func (s *Service) check(ctx context.Context, st stage.Stage, fresh bool) {
 		e.plan = &p
 	}
 	status := Status{Step: e.plan.step()}
+	if e.plan.mfa != nil {
+		status.Device = e.plan.mfa.serial
+	}
 	identity := before.Identity
 	_, err := e.plan.provider.Retrieve(ctx)
 	if err == nil && (before.State != StateSignedIn || fresh) {
@@ -234,17 +241,56 @@ func (s *Service) check(ctx context.Context, st stage.Stage, fresh bool) {
 	if parent.Err() != nil {
 		return // the app quits
 	}
-	switch {
-	case err == nil:
-		status.State, status.Identity, status.Expires = StateSignedIn, identity, e.plan.expires()
-	case errors.Is(err, errSignedOut):
-		status.State = StateSignedOut
-	case errors.Is(err, errExpired):
-		status.State = StateExpired
-	default:
-		status.State, status.Error = StateFailed, err.Error()
+	status.State = stateAfter(err)
+	switch status.State {
+	case StateSignedIn:
+		status.Identity, status.Expires = identity, e.plan.expires()
+	case StateFailed:
+		status.Error = err.Error()
 	}
 	s.setStatus(e, status)
+}
+
+// stateAfter returns the state that the result of a check stands for.
+func stateAfter(err error) State {
+	switch {
+	case err == nil:
+		return StateSignedIn
+	case errors.Is(err, errSignedOut):
+		return StateSignedOut
+	case errors.Is(err, errExpired):
+		return StateExpired
+	default:
+		return StateFailed
+	}
+}
+
+// ErrNotSignedIn is returned for a stage whose sign-in is missing or invalid.
+var ErrNotSignedIn = errors.New("the stage is not signed in")
+
+// Config returns what an AWS client needs to work with a stage. If the session
+// ends while the client is in use, the state of the stage changes at once.
+//
+//wails:ignore
+func (s *Service) Config(id string) (aws.Config, error) {
+	st, err := s.Stages.Get(id)
+	if err != nil {
+		return aws.Config{}, err
+	}
+	e := s.entry(st)
+	s.mu.Lock()
+	provider := e.provider
+	s.mu.Unlock()
+	if provider == nil {
+		return aws.Config{}, ErrNotSignedIn
+	}
+	return aws.Config{Region: st.Region, HTTPClient: httpClient, Credentials: aws.CredentialsProviderFunc(func(ctx context.Context) (aws.Credentials, error) {
+		c, err := provider.Retrieve(ctx)
+		if errors.Is(err, errSignedOut) || errors.Is(err, errExpired) {
+			go s.check(context.WithoutCancel(ctx), st, false)
+		}
+		return c, err
+	})}, nil
 }
 
 func (p *plan) step() Step {
@@ -442,79 +488,4 @@ func (s *Service) prune(ctx context.Context) {
 	if err := s.Secrets.Keep(keys); err != nil {
 		s.Log.Error("delete unused secrets", "error", err)
 	}
-}
-
-// Account is an AWS account the user has access to.
-type Account struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-// SignInSession signs in to an IAM Identity Center before there is a stage.
-func (s *Service) SignInSession(ctx context.Context, startURL, region string) error {
-	s.Secrets.Retry()
-	return s.tokens.signIn(ctx, session{strings.TrimSpace(startURL), region})
-}
-
-// Accounts lists the accounts of a session. It returns nil without a sign-in.
-func (s *Service) Accounts(ctx context.Context, startURL, region string) ([]Account, error) {
-	accounts := []Account{}
-	err := s.withToken(ctx, session{strings.TrimSpace(startURL), region}, func(client ssoAPI, token string) error {
-		input := &sso.ListAccountsInput{AccessToken: &token, MaxResults: aws.Int32(100)}
-		for {
-			out, err := client.ListAccounts(ctx, input)
-			if err != nil {
-				return err
-			}
-			for _, a := range out.AccountList {
-				accounts = append(accounts, Account{ID: aws.ToString(a.AccountId), Name: aws.ToString(a.AccountName)})
-			}
-			if aws.ToString(out.NextToken) == "" {
-				return nil
-			}
-			input.NextToken = out.NextToken
-		}
-	})
-	if errors.Is(err, errSignedOut) || errors.Is(err, errExpired) {
-		return nil, nil
-	}
-	slices.SortFunc(accounts, func(a, b Account) int {
-		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.ID, b.ID))
-	})
-	return accounts, err
-}
-
-// Roles lists the roles the user may use in an account.
-func (s *Service) Roles(ctx context.Context, startURL, region, account string) ([]string, error) {
-	roles := []string{}
-	err := s.withToken(ctx, session{strings.TrimSpace(startURL), region}, func(client ssoAPI, token string) error {
-		input := &sso.ListAccountRolesInput{AccessToken: &token, AccountId: &account, MaxResults: aws.Int32(100)}
-		for {
-			out, err := client.ListAccountRoles(ctx, input)
-			if err != nil {
-				return err
-			}
-			for _, r := range out.RoleList {
-				roles = append(roles, aws.ToString(r.RoleName))
-			}
-			if aws.ToString(out.NextToken) == "" {
-				return nil
-			}
-			input.NextToken = out.NextToken
-		}
-	})
-	slices.Sort(roles)
-	return roles, err
-}
-
-func (s *Service) withToken(ctx context.Context, session session, do func(ssoAPI, string) error) error {
-	token, err := s.tokens.token(ctx, session)
-	if err != nil {
-		return err
-	}
-	err = do(s.clients.sso(session.region), token)
-	if unauthorized(err) {
-		return s.tokens.end(session, token)
-	}
-	return err
 }

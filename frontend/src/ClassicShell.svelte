@@ -5,10 +5,11 @@
   import StageList from "./StageList.svelte";
   import type { Key } from "./lib/i18n";
   import Icon from "./lib/Icon.svelte";
+  import { navigation, type Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
   import { stages } from "./lib/stages.svelte";
 
-  let { children, selected = $bindable() }: { children: Snippet; selected: string } = $props();
+  let { children, route }: { children: Snippet; route: Route | undefined } = $props();
   const summary = $derived(
     stages.views.map((v) => `${v.stage.name}: ${t(`signin.${v.status.state}` as Key)}`).join(" · "),
   );
@@ -20,12 +21,18 @@
     <div class="titlebar">cloudCommander</div>
   {/if}
   <div class="toolbar" role="toolbar" aria-label={t("shell.toolbar")}>
+    <button type="button" disabled={!navigation.canGoBack} onclick={() => navigation.back()}>
+      <Icon name="left" />{t("shell.back")}
+    </button>
+    <button type="button" disabled={!navigation.canGoForward} onclick={() => navigation.forward()}>
+      <Icon name="right" />{t("shell.forward")}
+    </button>
     <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
     <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
   </div>
   <div class="body">
     <nav aria-label={t("shell.navigation")}>
-      <StageList bind:selected />
+      <StageList current={route} />
     </nav>
     <main>{@render children()}</main>
   </div>
@@ -63,7 +70,10 @@
     border: 1px solid transparent;
     background: transparent;
   }
-  .toolbar button:hover {
+  .toolbar button:disabled {
+    color: var(--hint);
+  }
+  .toolbar button:hover:not(:disabled) {
     border-color: var(--line);
     background: var(--selected);
   }

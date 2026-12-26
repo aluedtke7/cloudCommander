@@ -1,0 +1,229 @@
+/* Classes that several views share. The values come from tokens.css. */
+.control {
+  height: var(--control-height);
+  box-sizing: border-box;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: min(var(--radius-control), 8px);
+  background: var(--field);
+}
+
+.control:disabled {
+  color: var(--muted);
+}
+
+/* A hint must not look like a value. */
+.control::placeholder,
+select.control:has(option[value=""]:checked) {
+  color: var(--hint);
+}
+
+/* In a grouped form of macOS, a pop-up button shows only its value and the arrows. */
+:root[data-style="macos"] .rows select.control {
+  padding: 0 20px 0 8px;
+  appearance: none;
+  border-color: transparent;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23808893' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 6l3-3 3 3M5 10l3 3 3-3'/%3E%3C/svg%3E")
+    right 2px center / 14px no-repeat;
+  text-align: right;
+  text-align-last: right;
+}
+
+:root[data-style="macos"] .rows select.control:disabled {
+  opacity: 0.5;
+}
+
+:root[data-style="macos"] .rows select.control:hover:not(:disabled) {
+  background-color: var(--panel);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* A view fills the window next to the sidebar. */
+.view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--bg);
+}
+
+.panel > .bar {
+  flex: none;
+  padding: 7px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  white-space: nowrap;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--panel);
+}
+
+.panel .scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.panel .scroll > p {
+  padding: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.search {
+  min-width: 130px;
+  flex: 0 1 210px;
+  margin-left: auto;
+}
+
+.panel table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.panel th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 7px 0 7px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.panel td {
+  height: 30px;
+  padding: 0 0 0 10px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel tbody tr:hover {
+  background: var(--selected);
+}
+
+.panel td button {
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+}
+
+/* A filter that shows its value. */
+.chip {
+  position: relative;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  color: var(--muted);
+}
+
+.chip.on {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+.chip select {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chip summary {
+  max-width: 260px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.chip summary::-webkit-details-marker {
+  display: none;
+}
+
+.chip summary strong {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.chip .menu {
+  position: absolute;
+  z-index: 5;
+  top: 30px;
+  left: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.chip .menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* About half as wide as those of the system, see lib/scrollbars.ts. */
+.narrow-scrollbars ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.narrow-scrollbars ::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--scrollbar);
+  background-clip: padding-box;
+}
+
+.narrow-scrollbars ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted);
+}
+
+.narrow-scrollbars ::-webkit-scrollbar-track,
+.narrow-scrollbars ::-webkit-scrollbar-corner {
+  background: transparent;
+}

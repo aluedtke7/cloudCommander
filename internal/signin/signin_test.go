@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/sso"
 	ssotypes "github.com/aws/aws-sdk-go-v2/service/sso/types"
 	"github.com/aws/aws-sdk-go-v2/service/ssooidc"
@@ -161,9 +162,12 @@ func (f fakeSTS) GetSessionToken(ctx context.Context, in *sts.GetSessionTokenInp
 	if err != nil {
 		return nil, err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if aws.ToString(in.TokenCode) != f.code {
-		return nil, errors.New("invalid MFA one time pass code")
+		return nil, errors.New(codeRejected)
 	}
+	f.code = "" // each code works once
 	return &sts.GetSessionTokenOutput{Credentials: &ststypes.Credentials{
 		AccessKeyId: &c.AccessKeyID, SecretAccessKey: aws.String("s"), SessionToken: aws.String("mfa"),
 		Expiration: aws.Time(time.Now().Add(time.Duration(*in.DurationSeconds) * time.Second)),
@@ -586,14 +590,18 @@ func TestRoleWithMFA(t *testing.T) {
 		t.Errorf("status = %+v, want 12 hours left", status)
 	}
 
-	key := "mfa|base|" + st.Login.MFASerial
+	key := "mfa|" + st.Login.MFASerial
 	if err := f.secrets.Set(key, mfaState{Expires: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	f.restart(t)
 	f.checkAll(t.Context())
 	f.states(t, StateExpired)
-	if err := f.SignIn(t.Context(), st.ID, "123456"); err != nil {
+	if got := f.List()[0].Status.Device; got != st.Login.MFASerial {
+		t.Errorf("device = %q, want %q", got, st.Login.MFASerial)
+	}
+	f.aws.code = "234567"
+	if err := f.SignIn(t.Context(), st.ID, "234567"); err != nil {
 		t.Fatal(err)
 	}
 	f.states(t, StateSignedIn)
@@ -646,6 +654,53 @@ func TestWrongAccountIsRejected(t *testing.T) {
 	f.states(t, StateFailed)
 }
 
+func TestConfig(t *testing.T) {
+	f := newFixture(t)
+	f.write(t, "credentials", "[p]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n")
+	st := f.add(t, stage.Stage{Name: "P", Region: "eu-west-1", Login: stage.Login{Method: stage.MethodProfile, Profile: "p"}}, "", "")
+	cfg, err := f.Config(st.ID)
+	if err != nil || cfg.Region != "eu-west-1" {
+		t.Fatalf("Config = %+v, %v", cfg, err)
+	}
+	if c, err := cfg.Credentials.Retrieve(t.Context()); err != nil || c.AccessKeyID != "key-"+devAccount {
+		t.Errorf("credentials = %+v, %v", c, err)
+	}
+	f.write(t, "credentials", "")
+	if err := f.SignIn(t.Context(), st.ID, ""); err == nil {
+		t.Error("signed in without a profile")
+	}
+	f.check(t.Context(), st, true)
+	if _, err := f.Config(st.ID); !errors.Is(err, ErrNotSignedIn) {
+		t.Errorf("Config = %v after the profile is gone, want ErrNotSignedIn", err)
+	}
+	if _, err := f.Config("x"); !errors.Is(err, stage.ErrUnknown) {
+		t.Errorf("Config = %v, want ErrUnknown", err)
+	}
+}
+
+func TestConfigNoticesExpiredSession(t *testing.T) {
+	f := newFixture(t)
+	f.aws.tokenLife = 60
+	st := f.add(t, ssoStage("DEV", devAccount), "", "")
+	cfg, err := f.Config(st.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.entry(st).provider = ssoRole{f.tokens, session{startURL, "eu-central-1"}, devAccount, "ReadOnly"} // without a cache
+	if cfg, err = f.Config(st.ID); err != nil {
+		t.Fatal(err)
+	}
+	changed := make(chan struct{}, 9)
+	f.Changed = func([]View) { changed <- struct{}{} }
+	f.entry(st).plan.provider = f.entry(st).provider
+	f.aws.endSession()
+	if _, err := cfg.Credentials.Retrieve(t.Context()); !errors.Is(err, errExpired) {
+		t.Fatalf("err = %v, want an expired session", err)
+	}
+	<-changed
+	f.states(t, StateExpired)
+}
+
 func TestSave(t *testing.T) {
 	f := newFixture(t)
 	st := f.add(t, ssoStage("DEV", devAccount), "", "")
@@ -694,5 +749,88 @@ func TestAWSClientKeepsSignInErrors(t *testing.T) {
 		if !errors.Is(err, want) {
 			t.Errorf("err = %v, want it to wrap %v", err, want)
 		}
+	}
+}
+
+// AWS accepts every MFA code once, so all profiles of a device share a sign-in.
+func TestProfilesOfOneDeviceShareTheCode(t *testing.T) {
+	f := newFixture(t)
+	f.write(t, "credentials", "[a]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n"+
+		"[b]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n")
+	serial := "mfa_serial = arn:aws:iam::" + devAccount + ":mfa/anna\n"
+	f.write(t, "config", "[profile dev]\nsource_profile = a\nrole_arn = arn:aws:iam::"+devAccount+":role/NeedsMFA\n"+serial+
+		"[profile prod]\nsource_profile = b\nrole_arn = arn:aws:iam::"+prodAccount+":role/NeedsMFA\n"+serial)
+	f.add(t, stage.Stage{Name: "DEV", Region: "eu-central-1", Login: stage.Login{Method: stage.MethodProfile, Profile: "dev"}}, "", "123456")
+	f.add(t, stage.Stage{Name: "PROD", Region: "eu-central-1", Login: stage.Login{Method: stage.MethodProfile, Profile: "prod"}}, "", "123456")
+	f.states(t, StateSignedIn, StateSignedIn)
+}
+
+// connection answers requests in the order of its answers.
+type connection struct {
+	answers  []response
+	requests int
+}
+
+type response struct {
+	status     int
+	code, text string
+	date       time.Time
+}
+
+func (c *connection) Do(*http.Request) (*http.Response, error) {
+	a := c.answers[c.requests]
+	c.requests++
+	body := "<ErrorResponse><Error><Code>" + a.code + "</Code><Message>" + a.text + "</Message></Error></ErrorResponse>"
+	header := http.Header{"Date": {a.date.UTC().Format(http.TimeFormat)}}
+	return &http.Response{StatusCode: a.status, Header: header, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+func TestCodeIsNotUsedTwice(t *testing.T) {
+	now := time.Now()
+	rejected := response{http.StatusForbidden, "AccessDenied", "MultiFactorAuthentication failed with " + codeRejected + ".", now}
+	for name, test := range map[string]struct {
+		first        response
+		wantRequests int
+		wantRejected bool
+	}{
+		"rejected":     {rejected, 1, true},
+		"broken":       {response{http.StatusBadGateway, "", "", now}, 1, false},
+		"wrong clock":  {response{http.StatusForbidden, "RequestTimeTooSkewed", "", now.Add(time.Hour)}, 2, true},
+		"other denial": {response{http.StatusForbidden, "AccessDenied", "not allowed", now}, 1, false},
+	} {
+		c := &connection{answers: []response{test.first, rejected}}
+		m := mfa{
+			service: &Service{clients: clients{sts: func(region string, provider aws.CredentialsProvider) stsAPI {
+				return sts.New(sts.Options{Region: region, Credentials: provider, HTTPClient: c})
+			}}},
+			serial: "arn:aws:iam::" + devAccount + ":mfa/anna", region: "eu-central-1",
+			base: credentials.NewStaticCredentialsProvider("a", "s", ""),
+		}
+		err := m.signIn(t.Context(), "123456")
+		if err == nil || c.requests != test.wantRequests || errors.Is(err, errCodeRejected) != test.wantRejected {
+			t.Errorf("%s: %d requests, err = %v", name, c.requests, err)
+		}
+	}
+}
+
+func TestCorrectedDeviceIsShown(t *testing.T) {
+	f := newFixture(t)
+	f.write(t, "credentials", "[base]\naws_access_key_id = key-"+devAccount+"\naws_secret_access_key = s\n")
+	profile := func(device string) {
+		f.write(t, "config", "[profile dev]\nsource_profile = base\nrole_arn = arn:aws:iam::"+devAccount+
+			":role/NeedsMFA\nmfa_serial = arn:aws:iam::"+devAccount+":mfa/"+device+"\n")
+	}
+	profile("old")
+	f.add(t, stage.Stage{Name: "DEV", Region: "eu-central-1", Login: stage.Login{Method: stage.MethodProfile, Profile: "dev"}}, "", "123456")
+	if err := f.secrets.Keep(nil); err != nil {
+		t.Fatal(err)
+	}
+	f.restart(t)
+	f.checkAll(t.Context())
+	f.states(t, StateSignedOut)
+	profile("new")
+	f.checkAll(t.Context())
+	if got := f.List()[0].Status.Device; !strings.HasSuffix(got, ":mfa/new") {
+		t.Errorf("device = %q, want the new one", got)
 	}
 }

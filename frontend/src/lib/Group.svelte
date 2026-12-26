@@ -10,7 +10,7 @@
 {#if preferences.view.activeStyle === "macos"}
   <div class="group" role="group" aria-labelledby={id}>
     <h2 {id}>{title}</h2>
-    <div class="box content">{@render children()}</div>
+    <div class="box rows">{@render children()}</div>
   </div>
 {:else}
   <fieldset class="box">
@@ -41,6 +41,17 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  /* Like a grouped form of macOS: rows with a line in between and small controls. */
+  .rows {
+    --control-height: 24px;
+    padding: 0 14px;
+  }
+  .rows > :global(*) {
+    padding: 8px 0;
+  }
+  .rows > :global(* + *) {
+    border-top: 1px solid var(--line);
   }
   legend {
     padding: 0 4px;

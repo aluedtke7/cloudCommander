@@ -1,12 +1,28 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources, starting with Step Functions, ECS
-and their CloudWatch Logs. It is in early development: you can add stages and
-sign in to several AWS accounts at once, but not see any resources yet.
+and their CloudWatch Logs. It is in early development: you can sign in to
+several AWS accounts at once and look at Step Functions and the ECS tasks they start.
 
 Installed versions update themselves from the GitHub releases, after asking you.
 
 The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
+
+## Permissions
+
+The app needs these IAM permissions to read. It does not change anything in AWS yet.
+
+| Service | Actions |
+|---|---|
+| Step Functions | `states:ListStateMachines`, `states:DescribeStateMachine`, `states:ListExecutions`, `states:DescribeExecution`, `states:DescribeStateMachineForExecution`, `states:GetExecutionHistory`, `states:DescribeMapRun` |
+| ECS | `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitions`, `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` |
+| CloudWatch Logs | `logs:GetLogEvents` |
+| Numbers of a service | `cloudwatch:GetMetricData`, `application-autoscaling:DescribeScalableTargets`, `elasticloadbalancing:DescribeTargetHealth` |
+
+Without the last row, and without `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` and
+`ecs:ListTaskDefinitions`, only these parts are missing in the view of a service.
+
+If the data of a state machine is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
 
 ## Development
 

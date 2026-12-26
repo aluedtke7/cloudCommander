@@ -1,6 +1,7 @@
 /* Design tokens. Colours depend on the theme, shape and type on the style. */
 
 :root {
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace;
   --bg: #ffffff;
   --panel: #f6f7f9;
   --text: #1b1f24;
@@ -18,11 +19,15 @@
   --ok-bg: #dff3e7;
   --improved: #5a32b8;
   --improved-bg: #ece6fb;
+  --subs: #0f5f78;
+  --subs-bg: #dff0f6;
   --field: #ffffff;
   --sidebar: rgb(235 240 248 / 0.72);
   --glass: transparent;
   --content: rgb(246 248 251 / 0.86);
   --tab-off: #e6e9ee;
+  --switch-off: #c4c9d0;
+  --scrollbar: #a9b0ba;
   color-scheme: light;
 }
 
@@ -44,12 +49,16 @@
   --ok-bg: #1f3d2c;
   --improved: #bda4ff;
   --improved-bg: #372c57;
+  --subs: #86cfe6;
+  --subs-bg: #173845;
   --field: #2c3036;
   --sidebar: rgb(38 42 49 / 0.72);
   /* Keeps text readable when something bright is behind the window. */
   --glass: rgb(20 22 26 / 0.45);
   --content: rgb(30 32 36 / 0.86);
   --tab-off: #22252a;
+  --switch-off: #565d67;
+  --scrollbar: #6b737e;
   color-scheme: dark;
 }
 
@@ -61,6 +70,7 @@
   --radius-panel: 12px;
   --radius-control: 999px;
   --control-height: 30px;
+  --note-size: 11px;
 }
 
 :root[data-style="classic"] {
@@ -71,6 +81,7 @@
   --radius-panel: 0;
   --radius-control: 2px;
   --control-height: 26px;
+  --note-size: inherit;
 }
 
 html,
@@ -164,23 +175,4 @@ input {
 [data-theme="dark"] .stage-gray {
   --stage: #c3cad3;
   --stage-bg: #353a42;
-}
-
-.control {
-  height: var(--control-height);
-  box-sizing: border-box;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: min(var(--radius-control), 8px);
-  background: var(--field);
-}
-
-.control:disabled {
-  color: var(--muted);
-}
-
-/* A hint must not look like a value. */
-.control::placeholder,
-select.control:has(option[value=""]:checked) {
-  color: var(--hint);
 }

@@ -3,6 +3,7 @@
   import { State, Step, type View } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import Button from "./lib/Button.svelte";
   import { accountId } from "./lib/format";
+  import { navigation } from "./lib/navigation.svelte";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
   import SignIn from "./lib/SignIn.svelte";
@@ -25,7 +26,10 @@
     {:else if status.state === State.StateSignedIn}
       <StageStatus {status} />
       <p class="identity">{status.identity}</p>
-      <p>{t("stage.comingSoon")}</p>
+      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "stateMachines" })}>
+        <Icon name="flow" />Step Functions
+      </Button>
+      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "clusters" })}><Icon name="box" />ECS</Button>
     {:else}
       <span class="icon"><Icon name={status.state === State.StateFailed ? "cross" : "key"} size={22} /></span>
       <h1>

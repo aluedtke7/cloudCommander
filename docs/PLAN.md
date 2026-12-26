@@ -1,10 +1,11 @@
 # Plan
 
-Stand: 25.12.2026. Die Entwürfe sind freigegeben, Meilenstein 0 ist abgeschlossen. Das Grundgerüst
+Stand: 26.12.2026. Die Entwürfe sind freigegeben, Meilenstein 0 ist abgeschlossen. Das Grundgerüst
 (Meilenstein 1) steht und ist auf macOS geprüft, die GitHub Actions bauen und testen es für Windows und Linux. Release
 und Update (Meilenstein 2) sind gebaut, das Selbst-Update ist auf macOS mit einem lokalen Server geprüft. Offen sind der
 Signaturschlüssel, das erste echte Release und ein Test unter Windows und Linux. Stages und Anmeldung (Meilenstein 3)
-sind gebaut und mit einem nachgebauten AWS geprüft. Offen ist der Test mit echten Accounts.
+sind gebaut und im Einsatz. Die Meilensteine 4 und 5 sind gebaut
+und mit einem nachgebauten AWS geprüft.
 
 ## Entscheidungen
 
@@ -20,6 +21,10 @@ sind gebaut und mit einem nachgebauten AWS geprüft. Offen ist der Test mit echt
 | AWS-Anmeldung | IAM Identity Center (SSO), Profile aus `~/.aws`, AssumeRole mit MFA, Access Keys im Schlüsselbund |
 | SSO | Anmeldung im Browser mit PKCE wie in der AWS CLI. Die App verlängert die Sitzung im Hintergrund, die Restzeit nennt AWS nicht |
 | Schlüsselbund | Nur cloudCommander darf den Eintrag lesen. Ohne Apple-Zertifikat fragt macOS nach jedem Update einmal nach. Deshalb liegen alle Zugangsdaten in einem einzigen Eintrag |
+| Aktualisierung | Alle 10 Sekunden, solange eine Execution läuft, sonst jede Minute. Ein Knopf aktualisiert sofort |
+| Zeitraum der Executions | 1 Stunde bis 90 Tage oder selbst gewählt von – bis. Voreinstellung 24 Stunden, danach gilt der gemerkte Filter |
+| Sub-Executions | Gezählt werden Executions anderer State Machines, die ein Schritt startet. Unter-Executions einer Distributed Map zählen nicht |
+| Gestartete State Machines | Ihre ECS-Tasks zählen beim Schritt mit, der sie gestartet hat |
 | MFA | Ein Code gilt 12 Stunden, auch nach einem Neustart. Gespeichert wird die befristete Sitzung, nicht der Code |
 | Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
@@ -31,10 +36,16 @@ sind gebaut und mit einem nachgebauten AWS geprüft. Offen ist der Test mit echt
 | Stilwahl | In den Einstellungen umschaltbar, Standard ist der Stil des Systems |
 | Workflows | Nur Standard, keine Express Workflows |
 | Logs der ECS-Tasks | `awslogs`, keine Unterstützung für FireLens |
+| Live-Logs | Alle 3 Sekunden abfragen statt Live Tail, das AWS pro Minute abrechnet. Bleibt ein Log 2 Minuten still, nur alle 15 Sekunden. Höchstens 10 Streams gleichzeitig, weil AWS in manchen Regionen nur 10 Abfragen pro Sekunde erlaubt |
+| Fehler in Logs anspringen | macOS: ⌘G und ⇧⌘G, Apples Kürzel für die nächste und vorherige Fundstelle. Windows und Linux: F8 und Umschalt+F8. Beide stehen im Menü „Logs“ |
+| Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
+| Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“ |
+| Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
 | Veröffentlichen | Ein Tag erzeugt einen Entwurf auf GitHub. Erst wenn du ihn veröffentlichst, bietet die App das Update an |
 | Windows-Installation | Pro Benutzer, ohne Administratorrechte, damit sich die App selbst aktualisieren kann |
+| Einstellungsfenster (macOS) | Seitenleiste wie in den Systemeinstellungen statt einer Symbolleiste, sonst nach Apples Human Interface Guidelines |
 | Einstellungen für Updates | Installierte Version, Schalter für die automatische Suche (Standard: an) und „Jetzt suchen“ |
 | „Später“ im Update-Fenster | Dieselbe Version meldet sich erst beim nächsten Start wieder |
 | Commits | Macht der Nutzer selbst, Texte auf Englisch |
@@ -69,12 +80,21 @@ sind gebaut und mit einem nachgebauten AWS geprüft. Offen ist der Test mit echt
 
 Das setzt den Log-Treiber `awslogs` mit gesetztem Präfix voraus. Fehlt eins davon, zeigt die App das statt der Logs an.
 
+### Vom ECS-Task zur Execution
+
+ECS vermerkt nicht, welche Execution einen Task gestartet hat. Die App merkt sich die Tasks aus allen Verläufen, die sie
+gelesen hat. Für andere gibt es „Execution suchen“: Das liest die Verläufe der Executions, die beim Start des Tasks
+liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
+
 ### Weitere Ansichten
 
 - **Suche:** Die App lädt die Namen der Ressourcen je Stage und durchsucht sie lokal, damit Treffer sofort erscheinen.
   Neue Ressourcen tauchen deshalb erst nach der nächsten Aktualisierung auf.
 - **Ein- und Ausgaben:** Ein Schritt lässt sich zwischen zwei Executions vergleichen, auch zwischen DEV und PROD.
 - **Zeitachse:** Sie entsteht aus den Zeitstempeln im Verlauf der Execution. Kurze Schritte werden zusammengefasst.
+  Unter-Executions eines Map Runs stehen im Bereich daneben, nicht als eigene Zeilen.
+- **Revisionen:** Im ECS-Service lassen sich zwei Revisionen der Task-Definition vergleichen. Container, Variablen und
+  Secrets sind dabei nach Namen geordnet. Angaben, die sich in jeder Revision unterscheiden, sind ausgelassen.
 - **ECS-Service:** Frühere Deployments kommen aus `ListServiceDeployments`, CPU und Speicher aus CloudWatch-Metriken.
 
 ## Meilensteine
@@ -126,7 +146,9 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 ## Bekannte Grenzen
 
 - Go 1.27 verlangt macOS 13 oder neuer.
-- Das gewählte App-Symbol gilt nur bei laufender App. Unter Linux kommt es fest aus der `.desktop`-Datei, die Auswahl
+- Das gewählte App-Symbol bleibt auf macOS auch nach dem Beenden. Die App legt es dafür in ihrem eigenen Paket ab und
+  erneuert es nach einem Update. Danach meldet `codesign --verify --strict` einen Fehler, die normale Prüfung nicht. Unter
+  Windows gilt die Auswahl nur bei laufender App, unter Linux kommt es fest aus der `.desktop`-Datei, die Auswahl
   ist dort ausgeblendet.
 - **Milchglas statt Liquid Glass:** Das Liquid Glass von Wails 3.2.0 macht das Fenster durchsichtig und lastet die GPU
   dauerhaft mit etwa 40 % aus. Milchglas im deckenden Fenster braucht 0 %. Damit es zu sehen ist, baut die App mit dem Tag

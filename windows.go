@@ -43,7 +43,9 @@ type Windows struct {
 	settings *settings.Service
 	tracker  *windowstate.Tracker
 	updates  *update.Service
+	icon     settings.Icon // the one the app on disk has
 	main     *application.WebviewWindow
+	logs     logMenu
 }
 
 // openMain creates the main window, at its last position if the user wants that.
@@ -132,83 +134,81 @@ func init() {
 // OpenSettings shows the settings window, or brings it to the front. It starts
 // with the stage that has the given ID, if there is one.
 func (w *Windows) OpenSettings(stageID string) {
-	if window, ok := w.app.Window.GetByName(settingsWindowName); ok {
-		window.Focus()
-		if stageID != "" {
-			w.app.Event.Emit(showStageEvent, stageID)
-		}
-		return
+	options := application.WebviewWindowOptions{
+		Name:          settingsWindowName,
+		Title:         w.text()["settings.title"],
+		URL:           "/#settings/" + url.PathEscape(stageID),
+		Width:         940,
+		Height:        740,
+		DisableResize: true,
 	}
-	window := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             settingsWindowName,
-		Title:            w.text()["settings.title"],
-		URL:              "/#settings/" + url.PathEscape(stageID),
-		Width:            940,
-		Height:           740,
-		DisableResize:    true,
-		BackgroundColour: windowColour(),
-		Mac:              macWindow,
-	})
-	window.SetMenu(nil)
+	if runtime.GOOS == "darwin" {
+		// Apple's design guidelines ask for this in a settings window.
+		options.MinimiseButtonState = application.ButtonDisabled
+		options.MaximiseButtonState = application.ButtonDisabled
+	}
+	opened := w.openDialog(options)
+	if opened == nil && stageID != "" {
+		w.app.Event.Emit(showStageEvent, stageID)
+	}
 }
 
 // CloseSettings closes the settings window.
-func (w *Windows) CloseSettings() {
-	if window, ok := w.app.Window.GetByName(settingsWindowName); ok {
-		window.Close()
-	}
-}
+func (w *Windows) CloseSettings() { w.closeDialog(settingsWindowName) }
 
 // OpenAddStage shows the window that adds a stage, or brings it to the front.
 func (w *Windows) OpenAddStage() {
-	if window, ok := w.app.Window.GetByName(addStageWindowName); ok {
-		window.Focus()
-		return
-	}
-	window := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             addStageWindowName,
-		Title:            w.text()["addStage.title"],
-		URL:              "/#addStage",
-		Width:            800,
-		Height:           620,
-		DisableResize:    true,
-		BackgroundColour: windowColour(),
-		Mac:              macWindow,
+	w.openDialog(application.WebviewWindowOptions{
+		Name:          addStageWindowName,
+		Title:         w.text()["addStage.title"],
+		URL:           "/#addStage",
+		Width:         800,
+		Height:        620,
+		DisableResize: true,
 	})
-	window.SetMenu(nil)
 }
 
 // CloseAddStage closes the window that adds a stage.
-func (w *Windows) CloseAddStage() {
-	if window, ok := w.app.Window.GetByName(addStageWindowName); ok {
-		window.Close()
-	}
-}
+func (w *Windows) CloseAddStage() { w.closeDialog(addStageWindowName) }
+
+// ShowsLogs is told by the main window what it shows of logs, so that the menu
+// offers the commands that apply.
+func (w *Windows) ShowsLogs(state LogState) { w.logs.setState(state) }
 
 // openUpdate shows the update window, or brings it to the front.
 func (w *Windows) openUpdate() {
-	if window, ok := w.app.Window.GetByName(updateWindowName); ok {
-		window.Focus()
-		return
-	}
-	window := w.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             updateWindowName,
-		Title:            w.text()["update.title"],
-		URL:              "/#update",
-		Width:            600,
-		Height:           460,
-		MinWidth:         480,
-		MinHeight:        320,
-		BackgroundColour: windowColour(),
-		Mac:              macWindow,
+	opened := w.openDialog(application.WebviewWindowOptions{
+		Name:      updateWindowName,
+		Title:     w.text()["update.title"],
+		URL:       "/#update",
+		Width:     600,
+		Height:    460,
+		MinWidth:  480,
+		MinHeight: 320,
 	})
-	window.SetMenu(nil)
-	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { w.updates.Dismiss() })
+	if opened != nil {
+		opened.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { w.updates.Dismiss() })
+	}
 }
 
 // CloseUpdate closes the update window.
-func (w *Windows) CloseUpdate() {
-	if window, ok := w.app.Window.GetByName(updateWindowName); ok {
+func (w *Windows) CloseUpdate() { w.closeDialog(updateWindowName) }
+
+// openDialog opens a window next to the main one. If it is open already, it
+// comes to the front and the result is nil.
+func (w *Windows) openDialog(options application.WebviewWindowOptions) *application.WebviewWindow {
+	if window, ok := w.app.Window.GetByName(options.Name); ok {
+		window.Focus()
+		return nil
+	}
+	options.BackgroundColour, options.Mac = windowColour(), macWindow
+	window := w.app.Window.NewWithOptions(options)
+	window.SetMenu(nil)
+	return window
+}
+
+func (w *Windows) closeDialog(name string) {
+	if window, ok := w.app.Window.GetByName(name); ok {
 		window.Close()
 	}
 }
@@ -217,13 +217,17 @@ func (w *Windows) CloseUpdate() {
 func (w *Windows) settingsChanged(view settings.View) {
 	w.app.Event.Emit(settingsChangedEvent, view)
 	w.app.SetIcon(iconImage(view.Settings.Icon))
+	if view.Settings.Icon != w.icon {
+		w.icon = view.Settings.Icon
+		setBundleIcon(w.icon, false)
+	}
 	setAppearance(view.Settings.Theme)
 	menu := w.applyMenu()
 	if runtime.GOOS != "darwin" {
 		w.main.SetMenu(menu)
 	}
+	// The settings window sets its title itself.
 	for name, title := range map[string]string{
-		settingsWindowName: "settings.title",
 		addStageWindowName: "addStage.title",
 		updateWindowName:   "update.title",
 	} {
@@ -234,7 +238,9 @@ func (w *Windows) settingsChanged(view settings.View) {
 }
 
 func (w *Windows) applyMenu() *application.Menu {
-	menu := newMenu(w.text(), func() { w.OpenSettings("") })
+	w.logs.send = func(command string) { w.app.Event.Emit(logCommandEvent, command) }
+	w.logs.addContextMenus(w.text())
+	menu := newMenu(w.text(), func() { w.OpenSettings("") }, &w.logs)
 	w.app.Menu.Set(menu)
 	return menu
 }

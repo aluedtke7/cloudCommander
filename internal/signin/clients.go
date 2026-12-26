@@ -2,8 +2,10 @@ package signin
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/service/sso"
 	"github.com/aws/aws-sdk-go-v2/service/ssooidc"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
@@ -26,6 +28,10 @@ type stsAPI interface {
 	AssumeRole(context.Context, *sts.AssumeRoleInput, ...func(*sts.Options)) (*sts.AssumeRoleOutput, error)
 }
 
+// httpClient keeps one pool of connections for all AWS clients. A client that
+// gets none, or one of the SDK's own type, would create a pool of its own.
+var httpClient = &http.Client{Transport: awshttp.NewBuildableClient().GetTransport()}
+
 // clients creates the AWS clients. Tests replace it.
 type clients struct {
 	oidc func(region string) oidcAPI
@@ -35,10 +41,12 @@ type clients struct {
 
 func awsClients() clients {
 	return clients{
-		oidc: func(region string) oidcAPI { return ssooidc.New(ssooidc.Options{Region: region}) },
-		sso:  func(region string) ssoAPI { return sso.New(sso.Options{Region: region}) },
+		oidc: func(region string) oidcAPI {
+			return ssooidc.New(ssooidc.Options{Region: region, HTTPClient: httpClient})
+		},
+		sso: func(region string) ssoAPI { return sso.New(sso.Options{Region: region, HTTPClient: httpClient}) },
 		sts: func(region string, credentials aws.CredentialsProvider) stsAPI {
-			return sts.New(sts.Options{Region: region, Credentials: credentials})
+			return sts.New(sts.Options{Region: region, HTTPClient: httpClient, Credentials: credentials})
 		},
 	}
 }

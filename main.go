@@ -73,6 +73,8 @@ func run() error {
 	}
 	addStages(app, windows, configDir)
 	setAppearance(preferences.Get().Settings.Theme)
+	windows.icon = preferences.Get().Settings.Icon
+	setBundleIcon(windows.icon, true)
 	windows.applyMenu()
 	windows.openMain()
 	return app.Run()

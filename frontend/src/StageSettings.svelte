@@ -240,6 +240,9 @@
     display: flex;
     gap: 9px;
   }
+  .options p {
+    font-size: var(--note-size);
+  }
   .options input {
     margin: 3px 0 0;
     accent-color: var(--accent);

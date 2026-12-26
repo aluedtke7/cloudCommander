@@ -4,20 +4,29 @@
   import { Windows } from "../bindings/github.com/aluedtke7/cloudCommander";
   import StageList from "./StageList.svelte";
   import Icon from "./lib/Icon.svelte";
+  import { navigation, type Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
 
-  let { children, selected = $bindable() }: { children: Snippet; selected: string } = $props();
+  let { children, route }: { children: Snippet; route: Route | undefined } = $props();
 </script>
 
 <div class={["shell", { native: System.IsMac() }]}>
   <nav aria-label={t("shell.navigation")}>
     <div class="titlebar"></div>
-    <div class="stages"><StageList bind:selected /></div>
+    <div class="stages"><StageList current={route} /></div>
     <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
     <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
   </nav>
   <div class="main">
-    <header class="titlebar">cloudCommander</header>
+    <header class="titlebar">
+      <button type="button" disabled={!navigation.canGoBack} aria-label={t("shell.back")} title={t("shell.back")} onclick={() => navigation.back()}>
+        <Icon name="left" />
+      </button>
+      <button type="button" disabled={!navigation.canGoForward} aria-label={t("shell.forward")} title={t("shell.forward")} onclick={() => navigation.forward()}>
+        <Icon name="right" />
+      </button>
+      cloudCommander
+    </header>
     <main>{@render children()}</main>
   </div>
 </div>
@@ -56,7 +65,24 @@
     min-height: 0;
     overflow: auto;
   }
-  button {
+  header button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    --wails-draggable: no-drag;
+  }
+  header button:hover:not(:disabled) {
+    background: var(--selected);
+  }
+  header button:disabled {
+    color: var(--hint);
+  }
+  nav > button {
     height: 32px;
     flex: none;
     padding: 0 10px;
@@ -68,7 +94,7 @@
     background: transparent;
     text-align: left;
   }
-  button:hover {
+  nav > button:hover {
     background: var(--selected);
   }
   .main {
@@ -79,9 +105,10 @@
     background: var(--bg);
   }
   header {
-    padding: 0 18px;
+    padding: 0 14px;
     display: flex;
     align-items: center;
+    gap: 4px;
     border-bottom: 1px solid var(--line);
     font-weight: 600;
   }

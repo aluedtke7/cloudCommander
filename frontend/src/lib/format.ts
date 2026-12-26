@@ -9,6 +9,65 @@ export function hoursAndMinutes(milliseconds: number): { hours: string; minutes:
   return { hours: String(Math.floor(minutes / 60)), minutes: String(minutes % 60) };
 }
 
+/** Writes a duration with its two largest units, such as "14 min 22 s". */
+export function duration(milliseconds: number, language: string): string {
+  const seconds = Math.max(0, milliseconds) / 1000;
+  if (seconds < 10) {
+    return `${seconds.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+  }
+  const whole = Math.round(seconds);
+  const [d, h, min, s] = [Math.floor(whole / 86400), Math.floor(whole / 3600) % 24, Math.floor(whole / 60) % 60, whole % 60];
+  if (d) return `${d} d ${h} h`;
+  if (h) return `${h} h ${min} min`;
+  if (min) return `${min} min ${s} s`;
+  return `${s} s`;
+}
+
+/** Writes a point in time in the zone of the computer. */
+export function dateTime(date: Date, language: string, seconds = false): string {
+  return date.toLocaleString(language, {
+    day: "2-digit",
+    month: "2-digit",
+    ...(date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(seconds && { second: "2-digit" }),
+  });
+}
+
+/** Writes a point in time as the value of an input of type datetime-local. */
+export function localInput(date: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  const day = [date.getFullYear(), two(date.getMonth() + 1), two(date.getDate())].join("-");
+  return `${day}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/** Shortens generated names, which are UUIDs, to their first part. */
+export function shortName(name: string): string {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(name) ? name.slice(0, 8) : name;
+}
+
+/** Names an execution together with its state machine. */
+export function executionName(arn: string): string {
+  const [machine, name] = arn.split(":").slice(-2);
+  return `${machine} / ${shortName(name)}`;
+}
+
+/** Names an ECS task briefly. */
+export function taskName(arn: string): string {
+  return `Task ${nameOf(arn).slice(0, 8)}`;
+}
+
+/** Writes where something belongs, from the outside in. */
+export function path(parts: string[]): string {
+  return parts.join(" › ");
+}
+
+/** Returns the last part of an ARN. */
+export function nameOf(arn: string): string {
+  return arn.slice(Math.max(arn.lastIndexOf(":"), arn.lastIndexOf("/")) + 1);
+}
+
 /** Returns the message of anything that was thrown. */
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

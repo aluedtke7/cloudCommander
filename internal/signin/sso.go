@@ -185,34 +185,9 @@ func (t *tokens) signIn(ctx context.Context, s session) error {
 	if err != nil {
 		return err
 	}
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	out, err := t.authorize(ctx, client, s, state)
 	if err != nil {
 		return err
-	}
-	defer func() { _ = listener.Close() }()
-	redirect := "http://" + listener.Addr().String() + redirectPath
-	nonce, verifier := rand.Text(), rand.Text()+rand.Text()
-	address, err := authorizeURL(ctx, s, state.ClientID, redirect, nonce, verifier)
-	if err != nil {
-		return err
-	}
-	if err := t.open(address); err != nil {
-		return fmt.Errorf("open the browser: %w", err)
-	}
-	code, err := t.receive(ctx, listener, nonce)
-	if err != nil {
-		return err
-	}
-	out, err := client.CreateToken(ctx, &ssooidc.CreateTokenInput{
-		ClientId:     &state.ClientID,
-		ClientSecret: &state.ClientSecret,
-		GrantType:    aws.String("authorization_code"),
-		Code:         &code,
-		CodeVerifier: &verifier,
-		RedirectUri:  &redirect,
-	})
-	if err != nil {
-		return fmt.Errorf("sign in: %w", err)
 	}
 	state.RefreshToken = ""
 	state.take(out)
@@ -224,6 +199,41 @@ func (t *tokens) signIn(ctx context.Context, s session) error {
 	}
 	l.signedIn = time.Now()
 	return nil
+}
+
+// authorize sends the user to the browser and exchanges the code that comes
+// back for a token.
+func (t *tokens) authorize(ctx context.Context, client oidcAPI, s session, state ssoState) (*ssooidc.CreateTokenOutput, error) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = listener.Close() }()
+	redirect := "http://" + listener.Addr().String() + redirectPath
+	nonce, verifier := rand.Text(), rand.Text()+rand.Text()
+	address, err := authorizeURL(ctx, s, state.ClientID, redirect, nonce, verifier)
+	if err != nil {
+		return nil, err
+	}
+	if err := t.open(address); err != nil {
+		return nil, fmt.Errorf("open the browser: %w", err)
+	}
+	code, err := t.receive(ctx, listener, nonce)
+	if err != nil {
+		return nil, err
+	}
+	out, err := client.CreateToken(ctx, &ssooidc.CreateTokenInput{
+		ClientId:     &state.ClientID,
+		ClientSecret: &state.ClientSecret,
+		GrantType:    aws.String("authorization_code"),
+		Code:         &code,
+		CodeVerifier: &verifier,
+		RedirectUri:  &redirect,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("sign in: %w", err)
+	}
+	return out, nil
 }
 
 // register makes the app known to the Identity Center. A registration is valid
@@ -279,35 +289,16 @@ var donePage = template.Must(template.New("done").Parse(`<!doctype html><meta ch
 <body style="font: 16px system-ui; display: grid; place-content: center; height: 90vh; text-align: center; color-scheme: light dark">
 <h1 style="font-size: 22px">{{.Title}}</h1><p>{{.Text}}</p>`))
 
+// answer is what the browser comes back with.
+type answer struct {
+	code string
+	err  error
+}
+
 // receive waits for the browser to come back with the authorization code.
 func (t *tokens) receive(ctx context.Context, listener net.Listener, nonce string) (string, error) {
-	type result struct {
-		code string
-		err  error
-	}
-	results := make(chan result, 1)
-	server := &http.Server{
-		ReadHeaderTimeout: 10 * time.Second,
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			query := r.URL.Query()
-			// Any page in the browser can send requests here, only AWS knows the nonce.
-			if r.URL.Path != redirectPath || subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(nonce)) != 1 {
-				http.NotFound(w, r)
-				return
-			}
-			res := result{code: query.Get("code")}
-			if res.code == "" {
-				res.err = fmt.Errorf("sign in: %s", cmp.Or(query.Get("error_description"), query.Get("error"), "no code received"))
-			}
-			title, text := t.page(res.err == nil)
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_ = donePage.Execute(w, struct{ Title, Text string }{title, text})
-			select {
-			case results <- res:
-			default: // the page was loaded again
-			}
-		}),
-	}
+	answers := make(chan answer, 1)
+	server := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: t.callback(nonce, answers)}
 	go func() { _ = server.Serve(listener) }()
 	defer func() {
 		// Let the browser receive the page before the server goes away.
@@ -316,9 +307,32 @@ func (t *tokens) receive(ctx context.Context, listener net.Listener, nonce strin
 		_ = server.Shutdown(shutdown)
 	}()
 	select {
-	case res := <-results:
-		return res.code, res.err
+	case a := <-answers:
+		return a.code, a.err
 	case <-ctx.Done():
 		return "", ctx.Err()
+	}
+}
+
+// callback handles the request that AWS sends the browser back with.
+func (t *tokens) callback(nonce string, answers chan<- answer) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		// Any page in the browser can send requests here, only AWS knows the nonce.
+		if r.URL.Path != redirectPath || subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(nonce)) != 1 {
+			http.NotFound(w, r)
+			return
+		}
+		a := answer{code: query.Get("code")}
+		if a.code == "" {
+			a.err = fmt.Errorf("sign in: %s", cmp.Or(query.Get("error_description"), query.Get("error"), "no code received"))
+		}
+		title, text := t.page(a.err == nil)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = donePage.Execute(w, struct{ Title, Text string }{title, text})
+		select {
+		case answers <- a:
+		default: // the page was loaded again
+		}
 	}
 }

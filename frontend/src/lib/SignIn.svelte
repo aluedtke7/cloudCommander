@@ -6,6 +6,7 @@
   import { errorText } from "./format";
   import Icon from "./Icon.svelte";
   import { t } from "./preferences.svelte";
+  import { signInProblem } from "./signInProblem";
 
   /** What the user can do to sign in to a stage. */
   let { view }: { view: View } = $props();
@@ -74,7 +75,10 @@
     {/if}
   </form>
 {/if}
-{#if error}<p role="alert">{t("signin.error", { error })}</p>{/if}
+{#if status.step === Step.StepCode && status.device}
+  <small>{t("signin.device", { device: status.device })}</small>
+{/if}
+{#if error}<p role="alert">{signInProblem(error)}</p>{/if}
 
 <style>
   .actions {
@@ -88,8 +92,14 @@
   span {
     color: var(--muted);
   }
+  small {
+    color: var(--muted);
+  }
   p {
     color: var(--bad);
+  }
+  small,
+  p {
     overflow-wrap: anywhere;
     user-select: text;
     -webkit-user-select: text;

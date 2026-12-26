@@ -8,6 +8,7 @@
   import Group from "./lib/Group.svelte";
   import type { Key } from "./lib/i18n";
   import { preferences, t } from "./lib/preferences.svelte";
+  import Row from "./lib/Row.svelte";
 
   let { value, onchange }: { value: Settings; onchange: (next: Settings) => void } = $props();
 
@@ -35,14 +36,13 @@
 </script>
 
 {#snippet choice(id: "language" | "style" | "theme", options: string[][])}
-  <div class="row">
-    <label for={id}>{t(`settings.${id}`)}</label>
-    <select {id} value={value[id]} onchange={(e) => onchange({ ...value, [id]: e.currentTarget.value })}>
+  <Row label={t(`settings.${id}`)} for={id}>
+    <select {id} class="control" value={value[id]} onchange={(e) => onchange({ ...value, [id]: e.currentTarget.value })}>
       {#each options as [option, label] (option)}
         <option value={option}>{label}</option>
       {/each}
     </select>
-  </div>
+  </Row>
 {/snippet}
 
 <Group title={t("settings.appearance")}>
@@ -51,12 +51,13 @@
   {@render choice("theme", themes)}
   <!-- On Linux the icon comes from the .desktop file, a running app cannot change it. -->
   {#if !System.IsLinux()}
-    <div class="row" role="radiogroup" aria-labelledby="icon-label" aria-describedby="icon-note">
-      <div>
-        <span id="icon-label">{t("settings.icon")}</span>
-        <p id="icon-note">{t("settings.icon.note")}</p>
-      </div>
-      <div class="icons">
+    <Row
+      label={t("settings.icon")}
+      note={t(System.IsMac() ? "settings.icon.note.mac" : "settings.icon.note")}
+      labelId="icon-label"
+      noteId="icon-note"
+    >
+      <div class="icons" role="radiogroup" aria-labelledby="icon-label" aria-describedby="icon-note">
         {#each icons as [icon, label, image] (icon)}
           <label>
             <img src={image} alt="" />
@@ -67,7 +68,7 @@
           </label>
         {/each}
       </div>
-    </div>
+    </Row>
   {/if}
 </Group>
 
@@ -89,19 +90,8 @@
 </Group>
 
 <style>
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
   select {
     width: 230px;
-    height: var(--control-height);
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: min(var(--radius-control), 8px);
-    background: var(--field);
   }
   .icons {
     flex: none;
@@ -110,6 +100,7 @@
     justify-content: space-between;
   }
   .icons label {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -125,7 +116,31 @@
   input {
     accent-color: var(--accent);
   }
-  p {
-    color: var(--muted);
+  /* macOS marks a picture with a frame, not with a button next to it. */
+  :global([data-style="macos"]) .icons {
+    gap: 14px;
+    width: auto;
+  }
+  :global([data-style="macos"]) .icons img {
+    width: 52px;
+    height: 52px;
+    padding: 3px;
+    border: 2.5px solid transparent;
+    border-radius: 16px;
+  }
+  :global([data-style="macos"]) .icons label:has(:checked) {
+    font-weight: 600;
+  }
+  :global([data-style="macos"]) .icons label:has(:checked) img {
+    border-color: var(--accent);
+  }
+  :global([data-style="macos"]) .icons label:has(:focus-visible) img {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  :global([data-style="macos"]) .icons input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
   }
 </style>

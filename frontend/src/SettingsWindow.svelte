@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Events, System } from "@wailsio/runtime";
+  import { Events, System, Window } from "@wailsio/runtime";
   import { onDestroy } from "svelte";
   import { Windows } from "../bindings/github.com/aluedtke7/cloudCommander";
   import type { Settings } from "../bindings/github.com/aluedtke7/cloudCommander/internal/settings";
@@ -21,8 +21,10 @@
   // The address may end with the ID of a stage to show.
   const initial = decodeURIComponent(location.hash.split("/")[1] ?? "");
   let stageID = $state(initial);
-  let current = $state(initial ? 1 : 0);
+  const lastCategory = "settings.category";
+  let current = $state(initial ? 1 : Math.max(0, categories.findIndex((c) => c.title === localStorage.getItem(lastCategory))));
   const { title } = $derived(categories[current]);
+  $effect(() => localStorage.setItem(lastCategory, title));
   const Page = $derived(title === "settings.general" ? GeneralSettings : UpdateSettings);
   onDestroy(
     Events.On("settings:showStage", ({ data }) => {
@@ -32,6 +34,8 @@
   );
 
   const mac = $derived(preferences.view.activeStyle === "macos");
+  // macOS names the window after its category.
+  $effect(() => void Window.SetTitle(t(mac ? title : "settings.title")));
   // Classic collects changes until OK or Apply, macOS saves each one at once.
   let draft = $state.raw<Settings>();
   let allDrafts = $state.raw<Record<string, Stage>>({});
@@ -167,7 +171,7 @@
   }
   .mac nav button {
     width: 100%;
-    height: 32px;
+    height: 30px;
     padding: 0 10px;
     display: flex;
     align-items: center;
@@ -175,6 +179,9 @@
     border: 0;
     border-radius: var(--radius);
     background: transparent;
+  }
+  .mac nav button :global(svg) {
+    color: var(--accent);
   }
   .mac nav button[aria-current="page"] {
     background: var(--selected);
@@ -189,7 +196,7 @@
   h1 {
     display: flex;
     align-items: center;
-    font-size: 17px;
+    font-size: 15px;
   }
 
   .classic {
