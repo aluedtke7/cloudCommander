@@ -18,6 +18,7 @@
   import Tile from "../lib/Tile.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
+  import { queueUrl } from "../sqs/queues";
   import LogView from "../logs/LogView.svelte";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { callOf } from "./calls.svelte";
@@ -112,6 +113,10 @@
   const openGroup = (stream?: string) => pane.navigation.go({ stageId: stage.id, view: "logGroup", group: group!, stream });
 </script>
 
+{#snippet queueLink(url: string)}
+  <button type="button" class="link" onclick={() => pane.navigation.go({ stageId: stage.id, view: "queue", queue: url })}>{nameOf(url)}</button>
+{/snippet}
+
 <div class="view">
   <ViewHeader {stage} title={name} resource={resourceOf({ stageId: stage.id, view: "function", function: arn })}>
     {#if details.value}<StatusLabel status={functionState(details.value)} title={details.value.reason} />{/if}
@@ -164,7 +169,8 @@
               <div>Step Functions: <button type="button" class="link" onclick={() => pane.navigation.go({ stageId: stage.id, view: "executions", stateMachine: machine })}>{nameOf(machine)}</button></div>
             {/each}
             {#each details.value.triggers ?? [] as trigger (trigger.service + trigger.arn)}
-              <div title={trigger.arn}>{triggerText(trigger)}{#if trigger.disabled}&nbsp;<span class="muted">({t("function.trigger.disabled")})</span>{/if}</div>
+              {const queue = $derived(queueUrl(trigger.arn, stage))}
+              <div title={trigger.arn}>{#if queue}SQS: {@render queueLink(queue)}{:else}{triggerText(trigger)}{/if}{#if trigger.disabled}&nbsp;<span class="muted">({t("function.trigger.disabled")})</span>{/if}</div>
             {:else}
               {details.value.triggersError || callers.error || machines.length ? "" : "–"}
             {/each}
@@ -177,7 +183,8 @@
           </dd>
           {#if details.value.deadLetter}
             <dt>{t("function.deadLetter")}</dt>
-            <dd title={details.value.deadLetter}>{nameOf(details.value.deadLetter)}</dd>
+            {const queue = $derived(queueUrl(details.value.deadLetter, stage))}
+            <dd title={details.value.deadLetter}>{#if queue}{@render queueLink(queue)}{:else}{nameOf(details.value.deadLetter)}{/if}</dd>
           {/if}
           <dt>{t("function.role")}</dt>
           <dd title={f.role}>{nameOf(f.role)}</dd>

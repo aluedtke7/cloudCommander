@@ -3,8 +3,8 @@
   import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import ConfirmDialog from "../lib/ConfirmDialog.svelte";
-  import Icon from "../lib/Icon.svelte";
   import { t } from "../lib/preferences.svelte";
+  import Warning from "../lib/Warning.svelte";
   import { changes } from "./changes.svelte";
   import { confirmationOf, shortId, stopWarnings } from "./instances";
 
@@ -45,24 +45,8 @@
   <ConfirmDialog {stage} title={t("halt.title", { name })} resource={name} {facts} note={t(instance.group ? "halt.note.group" : "halt.note")} action={t("halt.confirm")} danger run={(typed) => run("stop", typed)} onclose={() => (asking = undefined)}>
     {#snippet children()}
       {#each stopWarnings(details) as warning (warning)}
-        <p class="warn"><Icon name="warning" size={14} /><span>{t(warning, { group: instance.group })}</span></p>
+        <Warning>{t(warning, { group: instance.group })}</Warning>
       {/each}
     {/snippet}
   </ConfirmDialog>
 {/if}
-
-<style>
-  .warn {
-    padding: 9px 12px;
-    display: flex;
-    gap: 9px;
-    border: 1px solid var(--warn);
-    border-radius: min(var(--radius), 8px);
-    background: var(--warn-bg);
-    overflow-wrap: anywhere;
-  }
-  .warn :global(svg) {
-    margin-top: 2px;
-    color: var(--warn);
-  }
-</style>

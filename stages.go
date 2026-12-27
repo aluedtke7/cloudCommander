@@ -14,6 +14,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/secret"
 	"github.com/aluedtke7/cloudCommander/internal/signin"
+	"github.com/aluedtke7/cloudCommander/internal/sqs"
 	"github.com/aluedtke7/cloudCommander/internal/stage"
 	"github.com/aluedtke7/cloudCommander/internal/stepfunctions"
 )
@@ -93,7 +94,11 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without EC2 filters", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers), filepath.Join(configDir, "favourites.json"),
+	queues, err := sqs.New(service.Config, service.Allow, filepath.Join(configDir, "sqs-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without SQS filters", "error", err)
+	}
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -106,6 +111,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(functions))
 	app.RegisterService(application.NewService(images))
 	app.RegisterService(application.NewService(servers))
+	app.RegisterService(application.NewService(queues))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)
 	})

@@ -32,16 +32,21 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Geteilte Ansicht | Bis zu vier Bereiche je Tab, nach rechts und nach unten frei geteilt und einzeln navigierbar. Ein neuer Bereich fragt, was er zeigen soll. Teilen öffnet einen eigenen Tab „Geteilte Ansicht“, die ursprünglichen Tabs bleiben unverändert. Tabs und Einträge der Seitenleiste lassen sich an den Rand eines Bereichs ziehen oder über das Kontextmenü daneben öffnen. An seiner Titelleiste lässt sich ein Bereich verschieben, in der Mitte eines anderen tauschen beide die Plätze. Seitenleiste und Menüs gelten für den zuletzt benutzten Bereich |
 | Execution neben der Liste | „Neben der Liste öffnen“ in der Vorschau. Der Bereich folgt der Auswahl in der Liste, bis er geschlossen wird oder etwas anderes zeigt. Die Vorschau unter der Liste entfällt so lange |
 | Service neben der Liste | Ein Klick auf einen Service öffnet ihn neben dem Cluster. Der Bereich folgt der Auswahl wie bei den Executions. Sind schon vier Bereiche offen, ersetzt der Service die Liste |
-| Lambda, EC2 und ECR neben der Liste | Ein Klick auf eine Funktion, eine Instanz oder ein Repository öffnet die Details neben der Liste. Der Bereich folgt der Auswahl wie bei den Services |
+| Lambda, EC2, ECR und SQS neben der Liste | Ein Klick auf eine Funktion, eine Instanz, ein Repository oder eine Queue öffnet die Details neben der Liste. Der Bereich folgt der Auswahl wie bei den Services |
 | Kennzahlen einer EC2-Instanz | CPU und Speicher als Verlauf, kein Netzwerk. Den Speicher kennt AWS nur, wenn auf der Instanz der CloudWatch Agent läuft. Fehlt er, steht das statt der Kurve da |
 | Entwürfe für Lambda, EC2 und ECR | Am 27.12.2026 freigegeben. Gebaut wird in der Reihenfolge Lambda, ECR, EC2 |
 | Registry | Beides kommt vor: eine gemeinsame Registry für DEV und PROD und eine je Account. Die App erkennt den Fall je Repository |
 | Aktionen für Lambda, EC2 und ECR | Funktion aufrufen, Instanz starten, stoppen und neu starten, Images löschen. Alle mit Rückfrage nach der Schutzstufe der Stage |
 | Laufende Images löschen | Die App lehnt das ganz ab, eine Warnung reicht nicht. Neue Tasks könnten sonst nicht mehr starten |
-| Lambda, EC2 und ECR in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Aktionen für Queues | DLQ zurückspielen, Nachricht senden, einzelne Nachrichten löschen und Queue leeren. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Dashboards | Beides: die Dashboards aus CloudWatch, nur lesend, und eigene, in der App zusammengestellte über mehrere Stages |
+| Entwürfe für Queues und Dashboards | Am 27.12.2026 freigegeben. Zuerst werden die Queues gebaut, danach die Dashboards |
+| Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
+| Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
+| Lambda, EC2, ECR und SQS in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen und Log-Gruppen aller Stages und Executions über ihre ID |
+| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues und Log-Gruppen aller Stages und Executions über ihre ID |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -61,7 +66,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images und EC2-Instanzen und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -223,6 +228,22 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 - **Neu starten:** Ohne automatische Wiederholungen des SDK, sonst könnte die Instanz zweimal neu starten.
 - **Name zum Bestätigen:** Der Tag `Name`, ohne ihn die letzten 8 Zeichen der Instanz-ID.
 
+### SQS
+
+- **Zahlen:** `GetQueueAttributes` nennt je Queue, wie viele Nachrichten bereit, in Bearbeitung und verzögert sind, immer nur ungefähr. Alter
+  der ältesten Nachricht und Verläufe kommen aus CloudWatch, zwei Kennzahlen je Queue, deshalb nur alle 5 Minuten. Für Queues, die lange
+  niemand benutzt, meldet AWS keine.
+- **Verbraucher:** Nur Lambda-Funktionen, aus `ListEventSourceMappings`. Welche ECS-Tasks aus einer Queue lesen, weiß AWS nicht.
+- **Queues als URL:** `ListQueues` liefert nur URLs, damit sind Seitenleiste und Suche mit einer Abfrage gefüllt. Eine DLQ liegt immer in
+  demselben Account und derselben Region, ihre URL ergibt sich aus dem Namen.
+- **Nachrichten abrufen:** Bis zu 10 auf einmal, eine Minute lang für andere unsichtbar, in einer DLQ fünf. Beim Schließen der Ansicht
+  gibt die App sie wieder frei. Löschen geht nur, solange sie reserviert sind, sonst wäre nicht sicher, dass AWS sie wirklich löscht.
+- **Zurückspielen:** `StartMessageMoveTask` nimmt immer alle Nachrichten und bringt sie in die Queue zurück, aus der sie kamen. Vorher gibt
+  die App die abgerufenen frei, weil AWS reservierte nicht verschiebt. Der Fortschritt steht in der Ansicht, anhalten geht mit Rückfrage.
+- **Senden, Leeren und Zurückspielen** laufen ohne automatische Wiederholungen des SDK, sonst könnte eine Nachricht doppelt ankommen.
+- **Mögliche Ursache:** Die Lambda-Funktionen, die aus den Quellen einer DLQ lesen, mit ihren Fehlern der letzten 24 Stunden.
+- **Name zum Bestätigen:** Der Name der Queue.
+
 ## Meilensteine
 
 | # | Inhalt | Fertig, wenn |
@@ -239,8 +260,10 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 | 9 | Lambda: Liste, Funktion neben der Liste, Aufrufe mit Log, Verbindung zur Execution, Aufrufen | Ein Klick auf einen Lambda-Schritt einer Execution zeigt das Log genau dieses Aufrufs |
 | 10 | ECR: Repositories, Images, Schwachstellen, „Läuft in“, Löschen | Für jedes Repository ist sichtbar, wie weit PROD zurückliegt, bei gemeinsamer und getrennter Registry |
 | 11 | EC2: Instanzen, Prüfungen, CPU und Speicher, Systemprotokoll, Starten, Stoppen, Neu starten | Eine Instanz mit fehlgeschlagener Prüfung ist in der Liste erkennbar, ihr Systemprotokoll steht daneben |
+| 12 | SQS: Queues, Verlauf, Nachrichten, Dead-Letter-Queues, Senden, Löschen, Leeren, Zurückspielen | Von einer DLQ geht es mit einem Klick zu der Funktion, an der die Nachrichten scheitern |
+| 13 | Dashboards aus CloudWatch und eigene über mehrere Stages | Dasselbe Dashboard steht für DEV und PROD nebeneinander, ein eigenes zeigt beide auf einer Seite |
 
-Die Meilensteine 9 bis 11 laufen in denselben Schritten ab, jeder Schritt ergibt einen eigenen Commit:
+Die Meilensteine 9 bis 13 laufen in denselben Schritten ab, jeder Schritt ergibt einen eigenen Commit:
 
 1. Go-Paket mit Liste und Details, zuerst die Tests mit nachgebautem AWS. Prüfung: Seiten, Drosselung, fehlende Rechte und
    abgelaufene Anmeldung sind abgedeckt.

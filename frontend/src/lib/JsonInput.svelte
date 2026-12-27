@@ -8,10 +8,12 @@
     value = $bindable(),
     disabled = false,
     loading = false,
-  }: { label: string; value: string; disabled?: boolean; loading?: boolean } = $props();
+    text = false,
+  }: { label: string; value: string; disabled?: boolean; loading?: boolean; /** Whether other text will do as well. */ text?: boolean } = $props();
 
   const id = $props.id();
   const valid = $derived(isJson(value));
+  const wrong = $derived(!valid && !text);
 </script>
 
 <label for="{id}-input">{label}</label>
@@ -21,11 +23,11 @@
   spellcheck="false"
   autocapitalize="off"
   disabled={disabled || loading}
-  aria-invalid={!valid}
+  aria-invalid={wrong}
   aria-describedby="{id}-problem"
   bind:value
 ></textarea>
-<span id="{id}-problem" class={{ bad: !valid }} role="status">{t(loading ? "list.loading" : valid ? "json.valid" : "json.invalid")}</span>
+<span id="{id}-problem" class={{ bad: wrong }} role="status">{t(loading ? "list.loading" : valid ? "json.valid" : wrong ? "json.invalid" : value ? "json.text" : "json.empty")}</span>
 
 <style>
   label {

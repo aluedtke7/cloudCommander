@@ -195,6 +195,7 @@ test("the entry of every list follows it", () => {
     [{ stageId: "dev", view: "functions" }, { stageId: "dev", view: "function", function: "f" }],
     [{ stageId: "dev", view: "repositories" }, { stageId: "dev", view: "repository", repository: "r" }],
     [{ stageId: "dev", view: "instances" }, { stageId: "dev", view: "instance", instance: "i", name: "n" }],
+    [{ stageId: "dev", view: "queues" }, { stageId: "dev", view: "queue", queue: "q" }],
   ];
   for (const [list, entry] of lists) {
     const w = new Workspace();

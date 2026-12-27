@@ -14,6 +14,8 @@
   import { providePane, type Pane } from "./lib/workspace.svelte";
   import Instances from "./ec2/Instances.svelte";
   import InstanceView from "./ec2/InstanceView.svelte";
+  import Queues from "./sqs/Queues.svelte";
+  import QueueView from "./sqs/QueueView.svelte";
   import Repositories from "./ecr/Repositories.svelte";
   import RepositoryView from "./ecr/RepositoryView.svelte";
   import Functions from "./lambda/Functions.svelte";
@@ -115,6 +117,10 @@
         <Instances stage={view.stage} />
       {:else if route.view === "instance"}
         <InstanceView stage={view.stage} instance={route.instance} name={route.name} />
+      {:else if route.view === "queues"}
+        <Queues stage={view.stage} />
+      {:else if route.view === "queue"}
+        <QueueView stage={view.stage} url={route.queue} />
       {:else if route.view === "logs"}
         <LogPage stage={view.stage} target={route.target} />
       {:else if route.view === "logGroups"}

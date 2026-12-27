@@ -8,6 +8,9 @@
   --muted: #5a626d;
   --line: #dde1e6;
   --hint: #b3bac3;
+  /* Lines in charts. They can be told apart with colour blindness. */
+  --series-1: #0a5fd6;
+  --series-2: #d0569b;
   --accent: #0a5fd6;
   --accent-text: #ffffff;
   --selected: #e2edfd;
@@ -38,6 +41,8 @@
   --muted: #aab2bd;
   --line: #3a3e45;
   --hint: #6c747f;
+  --series-1: #4c8fe8;
+  --series-2: #d0569b;
   --accent: #5ba0ff;
   --accent-text: #0b1420;
   --selected: #26405f;

@@ -24,8 +24,8 @@
 
   type Row = { key: string; heading?: string; icon: IconName; name: string; note: string; places: Route[]; beside?: boolean };
 
-  const kinds = [Kind.StateMachine, Kind.Cluster, Kind.ECSService, Kind.Function, Kind.Repository, Kind.Instance, Kind.LogGroup];
-  const serviceNames = { stepfunctions: "Step Functions", ecs: "ECS", lambda: "Lambda", ecr: "ECR", ec2: "EC2", logs: "CloudWatch Logs" };
+  const kinds = [Kind.StateMachine, Kind.Cluster, Kind.ECSService, Kind.Function, Kind.Repository, Kind.Instance, Kind.Queue, Kind.LogGroup];
+  const serviceNames = { stepfunctions: "Step Functions", ecs: "ECS", lambda: "Lambda", ecr: "ECR", ec2: "EC2", sqs: "SQS", logs: "CloudWatch Logs" };
   const command = System.IsMac() ? "⌘" : t("search.ctrl");
   const signedIn = stages.views.filter((v) => v.status.state === State.StateSignedIn).map((v) => v.stage);
   const stageOf = (id: string) => signedIn.find((s) => s.id === id);
