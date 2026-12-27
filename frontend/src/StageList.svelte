@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { Kind } from "../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import Icon from "./lib/Icon.svelte";
   import { favourites } from "./lib/favourites.svelte";
@@ -9,6 +8,7 @@
   import { offerPlaces } from "./lib/placeMenu";
   import { t } from "./lib/preferences.svelte";
   import { iconOf, resourceOf, routeTo, serviceOf } from "./lib/routes";
+  import { services } from "./lib/services";
   import { SidebarResources } from "./lib/sidebarResources.svelte";
   import { stages } from "./lib/stages.svelte";
   import StageStatus from "./lib/StageStatus.svelte";
@@ -21,14 +21,6 @@
   let { current }: { current: Route | undefined } = $props();
 
   const go = (route: Route) => workspace.tab.pane.navigation.go(route);
-  const services = [
-    { service: "stepfunctions", view: "stateMachines", label: "Step Functions", kind: Kind.StateMachine, closed: false },
-    { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster, closed: false },
-    // There are often very many functions and repositories.
-    { service: "lambda", view: "functions", label: "Lambda", kind: Kind.Function, closed: true },
-    { service: "ecr", view: "repositories", label: "ECR", kind: Kind.Repository, closed: true },
-    { service: "logs", view: "logGroups", label: "CloudWatch Logs", kind: undefined, closed: false },
-  ] as const;
   /** Stages may have been removed since. */
   const known = $derived(
     favourites.all.flatMap(({ stageId, resource }) => {

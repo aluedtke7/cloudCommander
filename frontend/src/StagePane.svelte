@@ -6,6 +6,8 @@
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
   import SignIn from "./lib/SignIn.svelte";
+  import { iconOf } from "./lib/routes";
+  import { services } from "./lib/services";
   import StageStatus from "./lib/StageStatus.svelte";
   import { useNavigation } from "./lib/workspace.svelte";
 
@@ -27,13 +29,9 @@
     {:else if status.state === State.StateSignedIn}
       <StageStatus {status} />
       <p class="identity">{status.identity}</p>
-      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "stateMachines" })}>
-        <Icon name="flow" />Step Functions
-      </Button>
-      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "clusters" })}><Icon name="box" />ECS</Button>
-      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "functions" })}><Icon name="lambda" />Lambda</Button>
-      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "repositories" })}><Icon name="layers" />ECR</Button>
-      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "logGroups" })}><Icon name="lines" />CloudWatch Logs</Button>
+      {#each services as { view, label } (view)}
+        <Button primary onclick={() => navigation.go({ stageId: stage.id, view })}><Icon name={iconOf({ stageId: stage.id, view })} />{label}</Button>
+      {/each}
     {:else}
       <span class="icon"><Icon name={status.state === State.StateFailed ? "cross" : "key"} size={22} /></span>
       <h1>

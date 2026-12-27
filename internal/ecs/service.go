@@ -16,6 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ecs/types"
 	"github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2"
 
+	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 )
 
@@ -91,8 +92,8 @@ func New(config func(stageID string) (aws.Config, error), allow Allow, filterPat
 			return clients{}, err
 		}
 		return clients{
-			ecs: ecs.NewFromConfig(cfg), metrics: cloudwatch.NewFromConfig(cfg),
-			balancer: elasticloadbalancingv2.NewFromConfig(cfg), scaling: applicationautoscaling.NewFromConfig(cfg),
+			ecs: awsclient.NewECS(cfg), metrics: awsclient.NewCloudWatch(cfg),
+			balancer: awsclient.NewLoadBalancing(cfg), scaling: awsclient.NewAutoScaling(cfg),
 		}, nil
 	}, allow, filterPath)
 }

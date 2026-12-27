@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/lambda/types"
 
+	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 )
 
@@ -75,7 +76,7 @@ func New(config func(stageID string) (aws.Config, error), allow Allow, filterPat
 		if err != nil {
 			return clients{}, err
 		}
-		return clients{lambda: lambda.NewFromConfig(cfg), metrics: cloudwatch.NewFromConfig(cfg), logs: cloudwatchlogs.NewFromConfig(cfg)}, nil
+		return clients{lambda: awsclient.NewLambda(cfg), metrics: awsclient.NewCloudWatch(cfg), logs: awsclient.NewLogs(cfg)}, nil
 	}, allow, filterPath)
 }
 

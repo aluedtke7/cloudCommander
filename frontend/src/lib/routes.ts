@@ -3,8 +3,8 @@ import { executionName, nameOf, path, repositoryName } from "./format";
 import type { IconName } from "./Icon.svelte";
 import type { Route } from "./navigation.svelte";
 
-/** The services with views of their own, in the order the app shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "logs"] as const;
+/** The services with views of their own, in the order in which the search shows them. */
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -25,6 +25,9 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "repositories":
     case "repository":
       return "ecr";
+    case "instances":
+    case "instance":
+      return "ec2";
     case "logGroups":
     case "logGroup":
       return "logs";
@@ -45,6 +48,8 @@ export function titleOf(route: Route): string {
       return "Lambda";
     case "repositories":
       return "ECR";
+    case "instances":
+      return "EC2";
     case "logGroups":
       return "CloudWatch Logs";
     case "executions":
@@ -60,6 +65,8 @@ export function titleOf(route: Route): string {
       return nameOf(route.function);
     case "repository":
       return repositoryName(route.repository);
+    case "instance":
+      return route.name;
     case "logs":
       return path(route.target.path);
     case "logGroup":
@@ -69,13 +76,13 @@ export function titleOf(route: Route): string {
 
 export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", logs: "lines" } as const;
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
 
 /** Returns the view of a resource. */
-export function routeTo(stageId: string, { kind, id, parent }: Resource): Route {
+export function routeTo(stageId: string, { kind, id, name, parent }: Resource): Route {
   switch (kind) {
     case Kind.Cluster:
       return { stageId, view: "cluster", cluster: id };
@@ -85,6 +92,8 @@ export function routeTo(stageId: string, { kind, id, parent }: Resource): Route 
       return { stageId, view: "function", function: id };
     case Kind.Repository:
       return { stageId, view: "repository", repository: id };
+    case Kind.Instance:
+      return { stageId, view: "instance", instance: id, name };
     case Kind.LogGroup:
       return { stageId, view: "logGroup", group: id };
     default:
@@ -105,6 +114,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Function, id: route.function, name: nameOf(route.function), parent: "" };
     case "repository":
       return { kind: Kind.Repository, id: route.repository, name: repositoryName(route.repository), parent: "" };
+    case "instance":
+      return { kind: Kind.Instance, id: route.instance, name: route.name, parent: "" };
     case "logGroup":
       return { kind: Kind.LogGroup, id: route.group, name: route.group, parent: "" };
   }
@@ -118,6 +129,7 @@ const fields: Record<Route["view"], string[]> = {
   clusters: [],
   functions: [],
   repositories: [],
+  instances: [],
   logGroups: [],
   executions: ["stateMachine"],
   execution: ["execution"],
@@ -126,6 +138,7 @@ const fields: Record<Route["view"], string[]> = {
   revisions: ["cluster", "service", "deployed"],
   function: ["function"],
   repository: ["repository"],
+  instance: ["instance", "name"],
   logs: ["target"],
   logGroup: ["group"],
 };

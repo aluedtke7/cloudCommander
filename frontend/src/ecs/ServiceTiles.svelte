@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ServiceHealth, ServiceInfo } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
-  import { number } from "../lib/localized";
-  import { preferences, t } from "../lib/preferences.svelte";
+  import { number, percent } from "../lib/localized";
+  import { t } from "../lib/preferences.svelte";
   import Tile from "../lib/Tile.svelte";
 
   /** The most important numbers of a service. */
@@ -11,8 +11,6 @@
     if (health?.maximum != null) return t("service.scaling", { minimum: number(health.minimum ?? 0), maximum: number(health.maximum) });
     return health && !health.scalingError ? t("service.noScaling") : "";
   });
-  const percent = (value: number | null | undefined) =>
-    value == null ? "–" : `${value.toLocaleString(preferences.view.activeLanguage, { maximumFractionDigits: 0 })} %`;
 </script>
 
 <div class="tiles">

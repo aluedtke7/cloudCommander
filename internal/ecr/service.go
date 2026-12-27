@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ecr"
 	"github.com/aws/aws-sdk-go-v2/service/ecr/types"
 
+	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 )
 
@@ -64,7 +65,7 @@ func New(options Options, filterPath string) (*Service, error) {
 		if err != nil {
 			return nil, err
 		}
-		return ecr.NewFromConfig(cfg), nil
+		return awsclient.NewECR(cfg), nil
 	}, filterPath)
 }
 

@@ -1,0 +1,84 @@
+// Package metrics reads numbers from CloudWatch.
+package metrics
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
+)
+
+// batchSize is how many queries AWS answers at once.
+const batchSize = 500
+
+// API is what Read needs from CloudWatch.
+type API interface {
+	GetMetricData(context.Context, *cloudwatch.GetMetricDataInput, ...func(*cloudwatch.Options)) (*cloudwatch.GetMetricDataOutput, error)
+}
+
+// Query asks for a metric, such as an average per period.
+type Query struct {
+	Namespace, Metric, Statistic string
+	Dimensions                   []types.Dimension
+	Period                       time.Duration
+}
+
+// Dimension describes what a metric is about.
+func Dimension(name, value string) types.Dimension {
+	return types.Dimension{Name: &name, Value: &value}
+}
+
+// Point is a value of a metric.
+type Point struct {
+	At    time.Time
+	Value float64
+}
+
+// Read returns the points for every query, in no particular order. AWS charges
+// for every metric, so do not ask more often than needed.
+func Read(ctx context.Context, client API, start, end time.Time, queries []Query) ([][]Point, error) {
+	answers := make([][]Point, len(queries))
+	all := make([]types.MetricDataQuery, len(queries))
+	for i, q := range queries {
+		all[i] = types.MetricDataQuery{Id: aws.String("q" + strconv.Itoa(i)), MetricStat: &types.MetricStat{
+			Metric: &types.Metric{Namespace: &q.Namespace, MetricName: &q.Metric, Dimensions: q.Dimensions},
+			Period: aws.Int32(int32(q.Period.Seconds())), Stat: &q.Statistic,
+		}}
+	}
+	for batch := range slices.Chunk(all, batchSize) {
+		pages := cloudwatch.NewGetMetricDataPaginator(client, &cloudwatch.GetMetricDataInput{StartTime: &start, EndTime: &end, MetricDataQueries: batch})
+		for pages.HasMorePages() {
+			page, err := pages.NextPage(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, r := range page.MetricDataResults {
+				i, err := strconv.Atoi(aws.ToString(r.Id)[1:])
+				if err != nil {
+					return nil, err
+				}
+				// The request succeeds even if a single query does not.
+				if r.StatusCode == types.StatusCodeInternalError || r.StatusCode == types.StatusCodeForbidden {
+					return nil, fmt.Errorf("CloudWatch: %s of %s: %s", queries[i].Metric, about(queries[i]), r.StatusCode)
+				}
+				for k, value := range r.Values {
+					answers[i] = append(answers[i], Point{r.Timestamps[k], value})
+				}
+			}
+		}
+	}
+	return answers, nil
+}
+
+// about names what a query is about.
+func about(q Query) string {
+	if len(q.Dimensions) == 0 {
+		return q.Namespace
+	}
+	return aws.ToString(q.Dimensions[0].Value)
+}

@@ -8,6 +8,11 @@ type Favourite struct {
 	Resource Resource `json:"resource"`
 }
 
+// isSame ignores the name, because that of an EC2 instance can change.
+func (f Favourite) isSame(other Favourite) bool {
+	return f.StageID == other.StageID && f.Resource.Kind == other.Resource.Kind && f.Resource.ID == other.Resource.ID
+}
+
 // favouritesKey is the only one in the file.
 const favouritesKey = "favourites"
 
@@ -20,7 +25,7 @@ func (s *Service) Favourites() []Favourite {
 func (s *Service) SetFavourite(favourite Favourite, on bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := slices.DeleteFunc(s.Favourites(), func(f Favourite) bool { return f == favourite })
+	next := slices.DeleteFunc(s.Favourites(), favourite.isSame)
 	if on {
 		next = append(next, favourite)
 	}

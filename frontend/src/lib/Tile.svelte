@@ -8,12 +8,13 @@
     value,
     note,
     error = "",
+    hint,
     bad = false,
     children,
-  }: { label: string; value: string; note: string; error?: string; bad?: boolean; children?: Snippet } = $props();
+  }: { label: string; value: string; note: string; error?: string; /** Explains the note. */ hint?: string; bad?: boolean; children?: Snippet } = $props();
 </script>
 
-<div class="tile" title={error}>
+<div class="tile" title={error || hint}>
   <div>
     <span>{label}</span>
     <strong class={{ bad }}>{value}</strong>

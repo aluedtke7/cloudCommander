@@ -16,7 +16,7 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "functions" | "repositories" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "functions" | "repositories" | "instances" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /**
    * With data, it shows what went into that step and what came out; "" stands for the whole execution.
@@ -30,6 +30,8 @@ export type Route = { stageId: string } & (
   | { view: "function"; function: string }
   /** By its ARN. */
   | { view: "repository"; repository: string }
+  /** By its ID. The name is the one it has in the list. */
+  | { view: "instance"; instance: string; name: string }
   | { view: "logs"; target: LogTarget }
   /** Without a stream, it shows the latest one. */
   | { view: "logGroup"; group: string; stream?: string }

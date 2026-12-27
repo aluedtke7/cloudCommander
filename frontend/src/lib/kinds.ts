@@ -16,6 +16,8 @@ export function kindOfResource({ kind, parent }: Resource): string {
       return t("kind.function");
     case Kind.Repository:
       return t("kind.repository");
+    case Kind.Instance:
+      return t("kind.instance");
     default:
       return t("kind.stateMachine");
   }

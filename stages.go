@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/ec2"
 	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
@@ -88,7 +89,11 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without ECR filters", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images), filepath.Join(configDir, "favourites.json"),
+	servers, err := ec2.New(service.Config, service.Allow, filepath.Join(configDir, "ec2-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without EC2 filters", "error", err)
+	}
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -100,6 +105,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(containerLogs))
 	app.RegisterService(application.NewService(functions))
 	app.RegisterService(application.NewService(images))
+	app.RegisterService(application.NewService(servers))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)
 	})

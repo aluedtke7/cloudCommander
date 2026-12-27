@@ -2,14 +2,13 @@ package lambda
 
 import (
 	"context"
-	"fmt"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/metrics"
 )
 
 // Numbers says how a function was doing for some hours. Durations are in
@@ -40,9 +39,7 @@ const (
 	historySteps = 24
 	// shortestStep is as detailed as a history gets.
 	shortestStep = 5 * time.Minute
-	// metricBatch is how many queries AWS answers at once.
-	metricBatch = 500
-	day         = 24 * time.Hour
+	day          = 24 * time.Hour
 )
 
 // window is the time that numbers are about, divided into steps.
@@ -81,34 +78,28 @@ type query struct {
 	period                      time.Duration
 }
 
-// point is a value of a metric.
-type point struct {
-	at    time.Time
-	value float64
-}
-
-func highest(points []point) *float64 {
+func highest(points []metrics.Point) *float64 {
 	if len(points) == 0 {
 		return nil
 	}
-	top := slices.MaxFunc(points, func(a, b point) int {
+	top := slices.MaxFunc(points, func(a, b metrics.Point) int {
 		switch {
-		case a.value < b.value:
+		case a.Value < b.Value:
 			return -1
-		case a.value > b.value:
+		case a.Value > b.Value:
 			return 1
 		}
 		return 0
 	})
-	return &top.value
+	return &top.Value
 }
 
-func (w window) history(points []point) (steps []int, sum int) {
+func (w window) history(points []metrics.Point) (steps []int, sum int) {
 	steps = make([]int, w.count)
 	for _, p := range points {
-		if i, ok := w.step(p.at); ok {
-			steps[i] += int(p.value)
-			sum += int(p.value)
+		if i, ok := w.step(p.At); ok {
+			steps[i] += int(p.Value)
+			sum += int(p.Value)
 		}
 	}
 	return steps, sum
@@ -124,7 +115,7 @@ func (w window) queries(function string) []query {
 	}
 }
 
-func (w window) newNumbers(answers [][]point) Numbers {
+func (w window) newNumbers(answers [][]metrics.Point) Numbers {
 	var n Numbers
 	n.CallHistory, n.Calls = w.history(answers[0])
 	n.ErrorHistory, n.Errors = w.history(answers[1])
@@ -176,8 +167,8 @@ func (s *Service) Activity(ctx context.Context, stageID, function string, hours 
 	more := answers[len(basic):]
 	a := Activity{Numbers: w.newNumbers(answers), Median: highest(more[0]), P95History: make([]*float64, w.count)}
 	for _, p := range more[1] {
-		if i, ok := w.step(p.at); ok && (a.P95History[i] == nil || *a.P95History[i] < p.value) {
-			a.P95History[i] = &p.value
+		if i, ok := w.step(p.At); ok && (a.P95History[i] == nil || *a.P95History[i] < p.Value) {
+			a.P95History[i] = &p.Value
 		}
 	}
 	a.Concurrent = int(aws.ToFloat64(highest(more[2])))
@@ -185,39 +176,13 @@ func (s *Service) Activity(ctx context.Context, stageID, function string, hours 
 }
 
 // read returns the points for every query.
-func read(ctx context.Context, client metricsAPI, w window, queries []query) ([][]point, error) {
-	answers := make([][]point, len(queries))
-	all := make([]types.MetricDataQuery, len(queries))
+func read(ctx context.Context, client metricsAPI, w window, queries []query) ([][]metrics.Point, error) {
+	all := make([]metrics.Query, len(queries))
 	for i, q := range queries {
-		all[i] = types.MetricDataQuery{Id: aws.String("q" + strconv.Itoa(i)), MetricStat: &types.MetricStat{
-			Metric: &types.Metric{
-				Namespace: aws.String("AWS/Lambda"), MetricName: &q.metric,
-				Dimensions: []types.Dimension{{Name: aws.String("FunctionName"), Value: &q.function}},
-			},
-			Period: aws.Int32(int32(q.period.Seconds())), Stat: &q.statistic,
-		}}
-	}
-	for batch := range slices.Chunk(all, metricBatch) {
-		pages := cloudwatch.NewGetMetricDataPaginator(client, &cloudwatch.GetMetricDataInput{StartTime: &w.start, EndTime: &w.end, MetricDataQueries: batch})
-		for pages.HasMorePages() {
-			page, err := pages.NextPage(ctx)
-			if err != nil {
-				return nil, err
-			}
-			for _, r := range page.MetricDataResults {
-				i, err := strconv.Atoi(aws.ToString(r.Id)[1:])
-				if err != nil {
-					return nil, err
-				}
-				// The request succeeds even if a single query does not.
-				if r.StatusCode == types.StatusCodeInternalError || r.StatusCode == types.StatusCodeForbidden {
-					return nil, fmt.Errorf("CloudWatch: %s of %s: %s", queries[i].metric, queries[i].function, r.StatusCode)
-				}
-				for k, value := range r.Values {
-					answers[i] = append(answers[i], point{r.Timestamps[k], value})
-				}
-			}
+		all[i] = metrics.Query{
+			Namespace: "AWS/Lambda", Metric: q.metric, Statistic: q.statistic, Period: q.period,
+			Dimensions: []types.Dimension{metrics.Dimension("FunctionName", q.function)},
 		}
 	}
-	return answers, nil
+	return metrics.Read(ctx, client, w.start, w.end, all)
 }

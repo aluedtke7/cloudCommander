@@ -15,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sfn/types"
 	"golang.org/x/time/rate"
 
+	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 )
 
@@ -76,7 +77,7 @@ func New(config func(stageID string) (aws.Config, error), allow Allow, filterPat
 		if err != nil {
 			return nil, err
 		}
-		return sfn.NewFromConfig(cfg), nil
+		return awsclient.NewStepFunctions(cfg), nil
 	}, allow, filterPath)
 }
 

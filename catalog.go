@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/ec2"
 	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
@@ -12,7 +15,7 @@ import (
 )
 
 // resourceSources lets the catalog list what the AWS services know.
-func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service) map[catalog.Kind]catalog.Source {
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service) map[catalog.Kind]catalog.Source {
 	return map[catalog.Kind]catalog.Source{
 		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
 			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
@@ -32,10 +35,21 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		catalog.Repository: source(images.Repositories, func(r ecr.Repository) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Repository, ID: r.ARN, Name: r.Name}
 		}),
+		catalog.Instance: source(lasting(servers), func(i ec2.Instance) catalog.Resource {
+			return catalog.Resource{Kind: catalog.Instance, ID: i.ID, Name: i.Label}
+		}),
 	}
 }
 
-// source turns the list of an AWS service into resources.
+// lasting lists the instances that are not terminated.
+func lasting(servers *ec2.Service) func(context.Context, string) ([]ec2.Instance, error) {
+	return func(ctx context.Context, stageID string) ([]ec2.Instance, error) {
+		list, err := servers.Instances(ctx, stageID)
+		return slices.DeleteFunc(list.Instances, ec2.Instance.IsTerminated), err
+	}
+}
+
+// source turns the list of an AWS service into resources, sorted by name.
 func source[T any](list func(context.Context, string) ([]T, error), resource func(T) catalog.Resource) catalog.Source {
 	return func(ctx context.Context, stageID string) ([]catalog.Resource, error) {
 		items, err := list(ctx, stageID)
@@ -46,6 +60,9 @@ func source[T any](list func(context.Context, string) ([]T, error), resource fun
 		for _, item := range items {
 			resources = append(resources, resource(item))
 		}
+		slices.SortStableFunc(resources, func(a, b catalog.Resource) int {
+			return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		})
 		return resources, nil
 	}
 }

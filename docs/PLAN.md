@@ -40,8 +40,8 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Laufende Images löschen | Die App lehnt das ganz ab, eine Warnung reicht nicht. Neue Tasks könnten sonst nicht mehr starten |
 | Lambda, EC2 und ECR in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories und Log-Gruppen aller Stages und Executions über ihre ID |
+| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen und Log-Gruppen aller Stages und Executions über ihre ID |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -49,6 +49,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
 | Ressourcen in der Seitenleiste | Unter „Step Functions“ stehen eingerückt die State Machines der Stage, unter „ECS“ die Cluster. Ein Klick öffnet sie direkt. Neue erscheinen nach einigen Minuten. Jede Liste lässt sich einklappen, das gilt je Fenster und Stage und übersteht einen Neustart |
 | Reihenfolge der Tasks | Nach dem Namen der Task-Definition ohne Revision, bei gleichem Namen die neuesten zuerst |
+| Reihenfolge unter den Stages | Dienste und ihre Ressourcen alphabetisch, in der Seitenleiste und auf der Seite einer Stage |
 | Gruppen in der Seitenleiste | Zuerst der Name der Stage, dahinter kleiner die Account-Nummer in Klammern |
 | Map States | Meistens „Distributed“, darauf ist die Anzeige ausgelegt |
 | Größe der State Machines | Bis etwa 30 Schritte: Der Ablauf fasst unauffällige Schritte zusammen, daneben steht eine filterbare Schrittliste |
@@ -60,7 +61,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories und Images und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images und EC2-Instanzen und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -92,6 +93,9 @@ und auf macOS mit einem nachgebauten AWS geprüft.
   Anmelden, andere Stages laufen weiter, Filter und Tabs bleiben erhalten.
 - **Gespeichert** werden Einstellungen, Filter und Fensterzustand als JSON im Konfigurationsordner des Systems.
   Zugangsdaten liegen nur im Schlüsselbund.
+- **Größe der App:** Ein Client des AWS SDK hat für alles, was sein Dienst kann, eine Methode, bei EC2 fast 900. Liegt er in einer
+  Schnittstelle, behält der Linker alle, weil Wails Methoden über ihren Namen aufruft. `internal/awsclient` reicht nur die Methoden weiter,
+  die die App nutzt. Das macht auf dem Mac 24 statt 48 MB. Ein Test verhindert, dass ein Paket einen Client selbst anlegt.
 
 ### Sicherheit
 
@@ -203,11 +207,20 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 
 ### EC2
 
-- **Prüfungen und CPU:** `DescribeInstanceStatus` und CloudWatch. Der Speicher steht im Namespace `CWAgent`. Seine Dimensionen
-  hängen von der Einrichtung des Agents ab, deshalb sucht die App sie mit `ListMetrics`.
-- **Systemprotokoll:** `GetConsoleOutput`. AWS liefert höchstens die letzten 64 KB und nicht immer den neuesten Stand, daher steht die
-  Uhrzeit daneben.
-- **Stoppen:** Die Rückfrage warnt bei einer Auto Scaling Group und bei einem Instance Store, dessen Daten verloren gehen.
+- **Name:** Der Tag `Name`. Instanzen einer Auto Scaling Group heißen oft gleich, dann hängt die App in Titeln, Seitenleiste und Suche die
+  letzten 8 Zeichen der ID an. Ohne den Tag steht dort die ID.
+- **Prüfungen:** `DescribeInstanceStatus` nennt sie nur für laufende Instanzen: Instanz, System von AWS, angehängte Volumes und, falls
+  eingerichtet, die Anwendung. Seit wann eine Prüfung fehlschlägt, sagt AWS, seit wann sie besteht, nicht. Dort bleibt „Seit“ leer.
+- **CPU:** Der Mittelwert über fünf Minuten. CloudWatch liefert ihn einige Minuten verspätet, deshalb zählt in der Liste der neueste Wert
+  der letzten 20 Minuten. Die Details zeigen drei Stunden.
+- **Speicher:** Steht im Namespace `CWAgent`, unter Linux als `mem_used_percent`, unter Windows als `Memory % Committed Bytes In Use`.
+  Die App sucht die Dimensionen mit `ListMetrics` über die Instanz-ID. Meldet der Agent nur den Hostnamen, was ohne
+  `append_dimensions` der Fall ist, oder nutzt er einen eigenen Namespace, findet sie nichts. Der Hostname wäre nicht eindeutig.
+- **Systemprotokoll:** `GetConsoleOutput`. AWS hebt nur das Ende auf. Den neuesten Stand kennen nur Typen mit Nitro, bei anderen ist er oft
+  so alt wie der letzte Start. Daher steht die Uhrzeit daneben.
+- **Stoppen:** Die Rückfrage warnt bei einer Auto Scaling Group, bei einem Instance Store, dessen Daten verloren gehen, und bei einer
+  öffentlichen IP-Adresse, weil sich die ohne Elastic IP ändert. Lässt sich nicht lesen, ob es lokale Platten gibt, sagt sie das.
+- **Neu starten:** Ohne automatische Wiederholungen des SDK, sonst könnte die Instanz zweimal neu starten.
 - **Name zum Bestätigen:** Der Tag `Name`, ohne ihn die letzten 8 Zeichen der Instanz-ID.
 
 ## Meilensteine

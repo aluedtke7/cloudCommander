@@ -6,6 +6,7 @@
     width = 56,
     height = 30,
     bad = false,
+    most = 0,
   }: {
     values: (number | null)[];
     /** What the line is about. */
@@ -13,10 +14,12 @@
     width?: number;
     height?: number;
     bad?: boolean;
+    /** The value at the top. Otherwise, that is the highest one. */
+    most?: number;
   } = $props();
 
   const margin = 2;
-  const top = $derived(Math.max(1e-9, ...values.map((v) => v ?? 0)));
+  const top = $derived(Math.max(1e-9, most, ...values.map((v) => v ?? 0)));
   const x = (i: number) => margin + (i * (width - 2 * margin)) / Math.max(1, values.length - 1);
   const y = (value: number) => height - margin - (value / top) * (height - 2 * margin);
   const line = $derived(

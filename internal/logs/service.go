@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
 
+	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 )
 
@@ -53,7 +54,7 @@ func New(config func(stageID string) (aws.Config, error), path string, saving fu
 		if region != "" { // logs may be in another region than the stage
 			cfg.Region = region
 		}
-		return cloudwatchlogs.NewFromConfig(cfg), nil
+		return awsclient.NewLogs(cfg), nil
 	}}, err
 }
 

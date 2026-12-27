@@ -152,3 +152,22 @@ func TestForgetWhileReading(t *testing.T) {
 		t.Errorf("%d reads, the late answer must not be kept", f.reads)
 	}
 }
+
+func TestFavouriteWithAnotherName(t *testing.T) {
+	f := newFixture(t)
+	instance := func(stage, id, name string) Favourite {
+		return Favourite{stage, Resource{Kind: Instance, ID: id, Name: name}}
+	}
+	for _, favourite := range []Favourite{instance("dev", "i-1", "worker"), instance("dev", "i-2", "worker"), instance("prod", "i-1", "worker")} {
+		if err := f.SetFavourite(favourite, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Another instance has got the same name since.
+	if err := f.SetFavourite(instance("dev", "i-1", "worker (i-1)"), false); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := f.Favourites(), []Favourite{instance("dev", "i-2", "worker"), instance("prod", "i-1", "worker")}; !slices.Equal(got, want) {
+		t.Errorf("Favourites = %+v, want %+v", got, want)
+	}
+}

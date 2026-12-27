@@ -7,6 +7,11 @@ export function number(n: number): string {
   return n.toLocaleString(preferences.view.activeLanguage);
 }
 
+/** Writes a percentage, or a dash if it is not known. */
+export function percent(value: number | null | undefined): string {
+  return value == null ? "–" : `${value.toLocaleString(preferences.view.activeLanguage, { maximumFractionDigits: 0 })} %`;
+}
+
 /** Writes how long something took, or has been running until now. */
 export function lasted({ started, stopped }: { started: string | null; stopped: string | null }): string {
   if (!started) return "";
