@@ -16,6 +16,7 @@ func TestCommandsFollowTheView(t *testing.T) {
 		"split tab":  {ViewState{Tabs: 1, Split: true}, []string{splitRight, closeView}, nil},
 		"full tab":   {ViewState{Tabs: 1, Split: true, Full: true}, []string{closeView}, []string{splitRight, splitDown}},
 		"logs":       {ViewState{Tabs: 1, Logs: true}, []string{logNext, logPrevious, logSave}, []string{logShowJSON}},
+		"dashboard":  {ViewState{Tabs: 1, JSON: true}, []string{logShowJSON}, []string{logNext, logPrevious, logSave}},
 		"json":       {ViewState{Tabs: 1, Logs: true, JSON: true}, []string{logShowJSON}, nil},
 	}
 	for name, tt := range tests {

@@ -8,7 +8,6 @@
   import { readJson } from "../stepfunctions/json";
   import JsonRows from "../stepfunctions/JsonRows.svelte";
   import { findJson } from "./entryJson";
-  import type { LogLine } from "./lines";
 
   /** Shows the JSON of a log entry in a readable form, on top of the window. Entries without JSON are shown as they are. */
   let {
@@ -17,7 +16,7 @@
     onstep,
     onclose,
   }: {
-    line: LogLine;
+    line: { id: number | string; message: string };
     time: string;
     /** The user wants to see the previous or next entry. */
     onstep: (direction: 1 | -1) => void;
@@ -26,7 +25,7 @@
 
   let dialog: HTMLDialogElement;
   /** The ID of the entry that was copied last. */
-  let copied = $state<number>();
+  let copied = $state<number | string>();
   const entry = $derived(findJson(line.message));
   const rows = $derived(entry && compare(readJson(entry.json)).rows);
   onMount(() => dialog.showModal());

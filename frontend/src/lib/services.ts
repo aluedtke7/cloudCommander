@@ -3,6 +3,7 @@ import { Kind } from "../../bindings/github.com/aluedtke7/cloudCommander/interna
 /** What every stage offers, in alphabetical order. The sidebar begins with those closed that often have very many resources. */
 export const services = [
   { service: "logs", view: "logGroups", label: "CloudWatch Logs", kind: undefined, closed: false },
+  { service: "dashboards", view: "dashboards", label: "Dashboards", kind: Kind.Dashboard, closed: false },
   { service: "ec2", view: "instances", label: "EC2", kind: Kind.Instance, closed: true },
   { service: "ecr", view: "repositories", label: "ECR", kind: Kind.Repository, closed: true },
   { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster, closed: false },

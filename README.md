@@ -20,6 +20,7 @@ The app needs these IAM permissions to read:
 | ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
+| Dashboards | `cloudwatch:ListDashboards`, `cloudwatch:GetDashboard`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, `logs:StartQuery`, `logs:GetQueryResults`, `logs:StopQuery`, `logs:FilterLogEvents` |
 | CloudWatch Logs | `logs:GetLogEvents`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams` |
 | Numbers of a service | `cloudwatch:GetMetricData`, `application-autoscaling:DescribeScalableTargets`, `elasticloadbalancing:DescribeTargetHealth` |
 
@@ -29,6 +30,7 @@ Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPo
 Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.
+Your own dashboards only need the permissions for what their tiles show. AWS charges for the numbers of CloudWatch that dashboards ask for, and for the data that a query of Logs Insights scans. The app asks for numbers every 5 minutes while you look at them, and only runs a query when you click on it, or when you open its dashboard if you turned that on.
 To tell which stage runs an image, the app also needs `lambda:GetFunction` for functions made of a container image, and the permissions for ECS. The answer to `lambda:GetFunction` includes the environment variables of a function. The app does not use or store them.
 
 Actions that change something always ask first, and a stage can be set to read-only. They need these permissions:

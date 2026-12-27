@@ -7,6 +7,14 @@ export function number(n: number): string {
   return n.toLocaleString(preferences.view.activeLanguage);
 }
 
+/** Writes a number with as many decimals as it needs, and a large one briefly. */
+export function decimal(n: number): string {
+  const size = Math.abs(n);
+  if (size >= 100_000) return n.toLocaleString(preferences.view.activeLanguage, { notation: "compact", maximumFractionDigits: 1 });
+  if (size > 0 && size < 1) return n.toLocaleString(preferences.view.activeLanguage, { maximumSignificantDigits: 2 });
+  return n.toLocaleString(preferences.view.activeLanguage, { maximumFractionDigits: size < 100 ? 2 : 0 });
+}
+
 /** Writes a percentage, or a dash if it is not known. */
 export function percent(value: number | null | undefined): string {
   return value == null ? "–" : `${value.toLocaleString(preferences.view.activeLanguage, { maximumFractionDigits: 0 })} %`;

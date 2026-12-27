@@ -6,6 +6,7 @@
   import Button from "../lib/Button.svelte";
   import { dateTime, nameOf } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
+  import { toPoints } from "../lib/chart";
   import LineChart from "../lib/LineChart.svelte";
   import { number } from "../lib/localized";
   import { Polled } from "../lib/polled.svelte";
@@ -68,6 +69,8 @@
     if (suspectNames) untrack(() => failures.refresh());
   });
 
+  const begin = $derived(new Date(activity.value?.start ?? 0).getTime());
+  const line = (name: string, values: (number | null)[] | null) => ({ name, step: activity.value!.step, points: toPoints(values, activity.value!.start, activity.value!.step) });
   const has = (values: (number | null)[] | null | undefined) => !!values?.some((v) => v !== null);
 
   function refresh() {
@@ -129,9 +132,10 @@
           <Problem error={activity.error} retry={() => activity.refresh()} />
         {:else if has(activity.value?.sent) || has(activity.value?.deleted)}
           <LineChart
-            series={[{ name: t("queue.sent"), values: activity.value!.sent ?? [] }, { name: t("queue.deleted"), values: activity.value!.deleted ?? [] }]}
-            start={new Date(activity.value!.start)}
-            step={activity.value!.step}
+            series={[line(t("queue.sent"), activity.value!.sent), line(t("queue.deleted"), activity.value!.deleted)]}
+            start={begin}
+            end={begin + (activity.value!.sent?.length ?? 0) * activity.value!.step * 1000}
+            height={130}
             label={t("queue.throughput.history")}
           />
         {:else}

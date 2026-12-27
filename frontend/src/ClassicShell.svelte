@@ -8,10 +8,14 @@
   import type { Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
   import { stages } from "./lib/stages.svelte";
+  import { SidebarWidth } from "./lib/sidebarWidth.svelte";
   import { workspace } from "./lib/workspace.svelte";
+  import SidebarEdge from "./SidebarEdge.svelte";
   import TabBar from "./TabBar.svelte";
 
   let { children, route }: { children: Snippet; route: Route | undefined } = $props();
+  const sidebar = new SidebarWidth();
+  const usualWidth = 264;
   const navigation = $derived(workspace.tab.pane.navigation);
   const summary = $derived(
     stages.views.map((v) => `${v.stage.name}: ${t(`signin.${v.status.state}` as Key)}`).join(" · "),
@@ -47,9 +51,10 @@
   </div>
   <div class="body">
     {#if workspace.sidebar}
-      <nav aria-label={t("shell.navigation")}>
+      <nav aria-label={t("shell.navigation")} style:width="{sidebar.value ?? usualWidth}px">
         <StageList current={route} />
       </nav>
+      <SidebarEdge {sidebar} usual={usualWidth} />
     {/if}
     <div class="main">
       <TabBar />
@@ -114,7 +119,7 @@
     display: flex;
   }
   nav {
-    width: 264px;
+    max-width: 50vw; /* the window may have become smaller */
     flex: none;
     box-sizing: border-box;
     padding: 8px 6px;

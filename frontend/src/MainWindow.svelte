@@ -22,7 +22,7 @@
 
   onDestroy(
     Events.On("window:command", ({ data: command }) => {
-      if (isLogCommand(command)) logMenu.current?.run(command);
+      if (isLogCommand(command)) logMenu.for(command)?.run(command);
       else {
         if (isPlaceCommand(command)) workspace.searching = false; // its entries offer these too
         // A dialog that is open must not end up in a tab nobody sees.
@@ -39,8 +39,8 @@
       sidebarHidden: !workspace.sidebar,
       back: pane.navigation.canGoBack,
       forward: pane.navigation.canGoForward,
-      logs: !!logMenu.current,
-      json: !!logMenu.current?.json,
+      logs: !!logMenu.for("next"),
+      json: !!logMenu.for("json")?.json,
     });
   });
   $effect(() => {

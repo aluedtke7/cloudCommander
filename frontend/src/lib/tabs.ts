@@ -1,6 +1,7 @@
 import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
 import type { IconName } from "./Icon.svelte";
 import type { Route } from "./navigation.svelte";
+import { ownNames } from "./ownNames.svelte";
 import { t } from "./preferences.svelte";
 import { iconOf, titleOf } from "./routes";
 import { shownRoute, stages } from "./stages.svelte";
@@ -35,6 +36,6 @@ export function routeOf(pane: Pane): Route | undefined {
 }
 
 function stagesOf(routes: (Route | undefined)[]): Stage[] {
-  const ids = new Set(routes.map((route) => route?.stageId));
+  const ids = new Set(routes.flatMap((route) => (route?.view === "ownDashboard" ? (ownNames.all[route.dashboard]?.stages ?? []) : [route?.stageId])));
   return stages.views.map((v) => v.stage).filter((stage) => ids.has(stage.id));
 }

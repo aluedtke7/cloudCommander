@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/dashboards"
 	"github.com/aluedtke7/cloudCommander/internal/ec2"
 	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
@@ -32,7 +33,11 @@ const logSavingEvent = "logs:saving"
 // favouritesChangedEvent tells every window about new favourites.
 const favouritesChangedEvent = "favourites:changed"
 
+// dashboardsChangedEvent tells every window about new dashboards of the user.
+const dashboardsChangedEvent = "dashboards:changed"
+
 func init() {
+	application.RegisterEvent[[]dashboards.Own](dashboardsChangedEvent)
 	application.RegisterEvent[[]catalog.Favourite](favouritesChangedEvent)
 	application.RegisterEvent[int](logSavingEvent)
 	application.RegisterEvent[[]signin.View](stagesChangedEvent)
@@ -98,7 +103,13 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without SQS filters", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues), filepath.Join(configDir, "favourites.json"),
+	boards, err := dashboards.New(service.Config, dashboards.Paths{
+		Ranges: filepath.Join(configDir, "dashboard-ranges.json"), Own: filepath.Join(configDir, "dashboards.json"),
+	}, func(all []dashboards.Own) { app.Event.Emit(dashboardsChangedEvent, all) })
+	if err != nil {
+		app.Logger.Error("start without dashboards", "error", err)
+	}
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, boards), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -112,6 +123,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(images))
 	app.RegisterService(application.NewService(servers))
 	app.RegisterService(application.NewService(queues))
+	app.RegisterService(application.NewService(boards))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)
 	})

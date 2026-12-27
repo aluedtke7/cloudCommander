@@ -86,7 +86,7 @@ func (s ViewState) allows(command string) bool {
 	case logNext, logPrevious, logSave:
 		return s.Logs
 	case logShowJSON:
-		return s.Logs && s.JSON
+		return s.JSON
 	}
 	return true
 }
@@ -269,7 +269,7 @@ func placeMenus() map[string][]contextItem {
 // addContextMenus registers the menus for tabs, for entries that lead somewhere
 // and for entries of a log. Apple's guidelines want items that do not apply to
 // be hidden, so there are several of each. TabBar.svelte, placeMenu.ts and
-// LogView.svelte name them.
+// entryMenu.ts name them.
 func addContextMenus(text messages, send func(command string)) {
 	menus := map[string][]contextItem{
 		"tab":            {{"menu.detachTab", detachThisTab}, {}, {"menu.closeTab", closeThisTab}, {"menu.closeOtherTabs", closeOtherTabs}},

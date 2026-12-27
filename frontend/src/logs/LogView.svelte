@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Clipboard, System } from "@wailsio/runtime";
+  import { System } from "@wailsio/runtime";
   import { onDestroy, tick, untrack } from "svelte";
   import type { LogSource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import { Service as Logs } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/logs";
@@ -16,6 +16,7 @@
   import { stages } from "../lib/stages.svelte";
   import { usePane, type Pane } from "../lib/workspace.svelte";
   import { findJson } from "./entryJson";
+  import { EntryMenu } from "./entryMenu";
   import JsonDialog from "./JsonDialog.svelte";
   import { findLevel, type Level, type LogLine } from "./lines";
   import { maxStreams, type LogReader } from "./logLines.svelte";
@@ -50,6 +51,7 @@
   });
   // The menus of the app have the same commands, with shortcuts.
   const menu = useLogMenu(run);
+  const entryMenu = new EntryMenu();
   const [next, previous] = System.IsMac() ? ["⌘G", "⇧⌘G"] : ["F8", "⇧F8"];
 
   /** More lines at once make the window slow. */
@@ -235,31 +237,14 @@
     if (command === "next") jump(1);
     else if (command === "previous") jump(-1);
     else if (command === "save") save();
-    else if (command === "copy") copy();
+    else if (command === "copy") entryMenu.copy(marked?.message);
     else if (markedJson) opened = marked;
   }
 
-  /** What the user had selected before the click that opens the menu. WebKit then selects a word itself. */
-  let selection = "";
-
-  function rememberSelection(e: MouseEvent & { currentTarget: HTMLElement }) {
-    if (e.button !== 2 && !e.ctrlKey) return;
-    const selected = getSelection();
-    // Something may still be selected elsewhere in the window.
-    selection = selected?.containsNode(e.currentTarget, true) ? selected.toString() : "";
-  }
-
-  /** Marks a line and chooses the menu that Wails opens for it. */
+  /** Marks a line and chooses the menu for it. */
   function prepareMenu(e: MouseEvent & { currentTarget: HTMLElement }, line: LogLine) {
     current = line.id;
-    if (!selection) getSelection()?.removeAllRanges();
-    e.currentTarget.style.setProperty("--custom-contextmenu", findJson(line.message) ? "log-entry-json" : "log-entry");
-  }
-
-  /** Copies the selected text, or the marked entry. */
-  function copy() {
-    const text = selection || marked?.message;
-    if (text) Clipboard.SetText(text);
+    entryMenu.prepare(e, line.message);
   }
 
   /** What to save: the chosen source, or all of them, even those that are not followed. */
@@ -356,7 +341,7 @@
       <div
         class={["line", line.level, { current: line.id === current }]}
         onclick={() => (current = line.id)}
-        onmousedown={rememberSelection}
+        onmousedown={(e) => entryMenu.rememberSelection(e)}
         oncontextmenu={(e) => prepareMenu(e, line)}
       >
         <time title={new Date(line.time).toLocaleString(language)}>{time(line)}</time>

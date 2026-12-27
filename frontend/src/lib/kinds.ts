@@ -20,6 +20,8 @@ export function kindOfResource({ kind, parent }: Resource): string {
       return t("kind.instance");
     case Kind.Queue:
       return t("kind.queue");
+    case Kind.Dashboard:
+      return t("kind.dashboard");
     default:
       return t("kind.stateMachine");
   }
@@ -29,6 +31,7 @@ export function kindOfResource({ kind, parent }: Resource): string {
 export function kindOf(route: Route): string {
   if (route.view === "execution") return t("kind.execution");
   if (route.view === "logs") return "Logs";
+  if (route.view === "ownDashboard") return t("own.title");
   const resource = resourceOf(route);
   return resource ? kindOfResource(resource) : "";
 }

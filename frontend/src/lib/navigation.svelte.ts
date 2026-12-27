@@ -16,7 +16,7 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "functions" | "repositories" | "instances" | "queues" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "functions" | "repositories" | "instances" | "queues" | "dashboards" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /**
    * With data, it shows what went into that step and what came out; "" stands for the whole execution.
@@ -34,6 +34,10 @@ export type Route = { stageId: string } & (
   | { view: "instance"; instance: string; name: string }
   /** By its URL. */
   | { view: "queue"; queue: string }
+  /** A dashboard of CloudWatch, by its name. */
+  | { view: "dashboard"; dashboard: string }
+  /** A dashboard of the user, by its ID. It belongs to no stage, so stageId is empty. */
+  | { view: "ownDashboard"; dashboard: string }
   | { view: "logs"; target: LogTarget }
   /** Without a stream, it shows the latest one. */
   | { view: "logGroup"; group: string; stream?: string }

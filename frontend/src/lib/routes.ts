@@ -2,9 +2,10 @@ import { Kind, type Resource } from "../../bindings/github.com/aluedtke7/cloudCo
 import { executionName, nameOf, path, repositoryName } from "./format";
 import type { IconName } from "./Icon.svelte";
 import type { Route } from "./navigation.svelte";
+import { ownNames } from "./ownNames.svelte";
 
 /** The services with views of their own, in the order in which the search shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sqs", "logs"] as const;
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sqs", "dashboards", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -31,6 +32,9 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "queues":
     case "queue":
       return "sqs";
+    case "dashboards":
+    case "dashboard":
+      return "dashboards";
     case "logGroups":
     case "logGroup":
       return "logs";
@@ -55,6 +59,8 @@ export function titleOf(route: Route): string {
       return "EC2";
     case "queues":
       return "SQS";
+    case "dashboards":
+      return "Dashboards";
     case "logGroups":
       return "CloudWatch Logs";
     case "executions":
@@ -74,6 +80,10 @@ export function titleOf(route: Route): string {
       return route.name;
     case "queue":
       return nameOf(route.queue);
+    case "dashboard":
+      return route.dashboard;
+    case "ownDashboard":
+      return ownNames.all[route.dashboard]?.name ?? "Dashboard";
     case "logs":
       return path(route.target.path);
     case "logGroup":
@@ -83,7 +93,8 @@ export function titleOf(route: Route): string {
 
 export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sqs: "queue", logs: "lines" } as const;
+  if (route.view === "ownDashboard") return "dashboard";
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sqs: "queue", dashboards: "dashboard", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
@@ -103,6 +114,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "instance", instance: id, name };
     case Kind.Queue:
       return { stageId, view: "queue", queue: id };
+    case Kind.Dashboard:
+      return { stageId, view: "dashboard", dashboard: id };
     case Kind.LogGroup:
       return { stageId, view: "logGroup", group: id };
     default:
@@ -127,6 +140,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Instance, id: route.instance, name: route.name, parent: "" };
     case "queue":
       return { kind: Kind.Queue, id: route.queue, name: nameOf(route.queue), parent: "" };
+    case "dashboard":
+      return { kind: Kind.Dashboard, id: route.dashboard, name: route.dashboard, parent: "" };
     case "logGroup":
       return { kind: Kind.LogGroup, id: route.group, name: route.group, parent: "" };
   }
@@ -142,6 +157,7 @@ const fields: Record<Route["view"], string[]> = {
   repositories: [],
   instances: [],
   queues: [],
+  dashboards: [],
   logGroups: [],
   executions: ["stateMachine"],
   execution: ["execution"],
@@ -152,6 +168,8 @@ const fields: Record<Route["view"], string[]> = {
   repository: ["repository"],
   instance: ["instance", "name"],
   queue: ["queue"],
+  dashboard: ["dashboard"],
+  ownDashboard: ["dashboard"],
   logs: ["target"],
   logGroup: ["group"],
 };

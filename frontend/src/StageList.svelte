@@ -14,6 +14,7 @@
   import StageStatus from "./lib/StageStatus.svelte";
   import StageTag from "./lib/StageTag.svelte";
   import { describeRoute } from "./lib/tabs";
+  import OwnList from "./OwnList.svelte";
   import { workspace } from "./lib/workspace.svelte";
 
   const press = (route: Route, e: PointerEvent) => drag.press(() => ({ views: { view: route }, description: describeRoute(route) }), e);
@@ -54,6 +55,7 @@
     </button>
   {/each}
 {/if}
+<OwnList {current} />
 <h2>{t("shell.stages")}</h2>
 {#each stages.views as { stage, status } (stage.id)}
   {const here = $derived(stage.id === current?.stageId)}

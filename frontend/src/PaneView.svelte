@@ -14,6 +14,10 @@
   import { providePane, type Pane } from "./lib/workspace.svelte";
   import Instances from "./ec2/Instances.svelte";
   import InstanceView from "./ec2/InstanceView.svelte";
+  import DashboardView from "./dashboards/DashboardView.svelte";
+  import Dashboards from "./dashboards/Dashboards.svelte";
+  import OwnDashboard from "./dashboards/OwnDashboard.svelte";
+  import { stagesWithDashboard } from "./dashboards/ranges.svelte";
   import Queues from "./sqs/Queues.svelte";
   import QueueView from "./sqs/QueueView.svelte";
   import Repositories from "./ecr/Repositories.svelte";
@@ -40,6 +44,9 @@
   const { tab } = $derived(pane);
 
   const follows = $derived(tab.panes.some((p) => p.follower === pane));
+
+  /** Dashboards next to each other always show the same time. */
+  const coupled = $derived(route?.view === "dashboard" && stagesWithDashboard(tab).length > 1);
 
   /** The header is the handle to move the view. */
   function grab(e: PointerEvent) {
@@ -74,17 +81,24 @@
     <header class={{ active: tab.pane === pane, handle: tab.split }} title={tab.split ? t("move.hint") : undefined} onpointerdown={grab}>
       <strong>{t("chooser.view")}</strong><span></span>{@render tools()}
     </header>
+  {:else if tab.split && route?.view === "ownDashboard"}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <header class={["handle", { active: tab.pane === pane }]} title={t("move.hint")} onpointerdown={grab}>
+      <strong>{t("own.title")}</strong><span></span>{@render tools()}
+    </header>
   {:else if tab.split && view}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <header class={["handle", "stage-" + view.stage.color, { active: tab.pane === pane }]} title={t("move.hint")} onpointerdown={grab}>
       <strong>{view.stage.name}</strong>
       <span>{accountId(view.stage.accountId)} · {view.stage.region}</span>
-      {#if follows}<small title={t("shell.follows.note")}><Icon name="swap" size={12} />{t("shell.follows")}</small>{/if}
+      {#if follows}<small title={t("shell.follows.note")}><Icon name="swap" size={12} />{t("shell.follows")}</small>{:else if coupled}<small title={t("dashboard.coupled.note")}><Icon name="swap" size={12} />{t("dashboard.coupled")}</small>{/if}
       {@render tools()}
     </header>
   {/if}
   {#if pane.asking}
     <Chooser {pane} />
+  {:else if route?.view === "ownDashboard"}
+    {#key place}<OwnDashboard id={route.dashboard} />{/key}
   {:else if !view || !route}
     <Welcome />
   {:else}
@@ -121,6 +135,10 @@
         <Queues stage={view.stage} />
       {:else if route.view === "queue"}
         <QueueView stage={view.stage} url={route.queue} />
+      {:else if route.view === "dashboards"}
+        <Dashboards stage={view.stage} />
+      {:else if route.view === "dashboard"}
+        <DashboardView stage={view.stage} name={route.dashboard} />
       {:else if route.view === "logs"}
         <LogPage stage={view.stage} target={route.target} />
       {:else if route.view === "logGroups"}

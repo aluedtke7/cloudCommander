@@ -41,12 +41,16 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Aktionen für Queues | DLQ zurückspielen, Nachricht senden, einzelne Nachrichten löschen und Queue leeren. Alle mit Rückfrage nach der Schutzstufe der Stage |
 | Dashboards | Beides: die Dashboards aus CloudWatch, nur lesend, und eigene, in der App zusammengestellte über mehrere Stages |
 | Entwürfe für Queues und Dashboards | Am 27.12.2026 freigegeben. Zuerst werden die Queues gebaut, danach die Dashboards |
+| Dashboards nebeneinander | Zeigen immer denselben Zeitraum und markieren denselben Zeitpunkt |
+| Zeitraum der Dashboards | 1 Stunde bis 1 Woche oder selbst gewählt von – bis, je Stage gemerkt. Eigene Dashboards merken ihren selbst und bieten nur die festen Zeiträume |
+| Logs-Insights-Widgets | Laufen nur auf Klick, weil AWS die durchsuchten Daten berechnet. Je Abfrage und Stage lässt sich „Beim Öffnen ausführen“ einschalten. Ändert jemand die Abfrage in AWS, gilt das nicht mehr |
+| Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
 | Lambda, EC2, ECR und SQS in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues und Log-Gruppen aller Stages und Executions über ihre ID |
+| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -54,6 +58,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
 | Ressourcen in der Seitenleiste | Unter „Step Functions“ stehen eingerückt die State Machines der Stage, unter „ECS“ die Cluster. Ein Klick öffnet sie direkt. Neue erscheinen nach einigen Minuten. Jede Liste lässt sich einklappen, das gilt je Fenster und Stage und übersteht einen Neustart |
 | Reihenfolge der Tasks | Nach dem Namen der Task-Definition ohne Revision, bei gleichem Namen die neuesten zuerst |
+| Breite der Seitenleiste | Am Rand ziehbar oder mit ← und →, 200 bis 480 Pixel und höchstens das halbe Fenster. Wird gemerkt, ein Doppelklick stellt die Voreinstellung wieder her |
 | Reihenfolge unter den Stages | Dienste und ihre Ressourcen alphabetisch, in der Seitenleiste und auf der Seite einer Stage |
 | Gruppen in der Seitenleiste | Zuerst der Name der Stage, dahinter kleiner die Account-Nummer in Klammern |
 | Map States | Meistens „Distributed“, darauf ist die Anzeige ausgelegt |
@@ -64,7 +69,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Live-Logs | Alle 3 Sekunden abfragen statt Live Tail, das AWS pro Minute abrechnet. Bleibt ein Log 2 Minuten still, nur alle 15 Sekunden. Höchstens 10 Streams gleichzeitig, weil AWS in manchen Regionen nur 10 Abfragen pro Sekunde erlaubt |
 | Fehler in Logs anspringen | macOS: ⌘G und ⇧⌘G, Apples Kürzel für die nächste und vorherige Fundstelle. Windows und Linux: F8 und Umschalt+F8. Beide stehen im Menü „Logs“ |
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
-| Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
+| Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
 | Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
@@ -243,6 +248,30 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 - **Senden, Leeren und Zurückspielen** laufen ohne automatische Wiederholungen des SDK, sonst könnte eine Nachricht doppelt ankommen.
 - **Mögliche Ursache:** Die Lambda-Funktionen, die aus den Quellen einer DLQ lesen, mit ihren Fehlern der letzten 24 Stunden.
 - **Name zum Bestätigen:** Der Name der Queue.
+
+### Dashboards aus CloudWatch
+
+- **Quelle:** `GetDashboard` liefert den Aufbau als JSON. `internal/dashboards/body.go` löst die Kurzschreibweise der Metriken (`"."` und
+  `"..."`) auf. Ein Widget, das die App nicht versteht, sagt das und verlinkt auf die Konsole, die anderen bleiben lesbar.
+- **Was die App zeigt:** Metriken samt Ausdrücken und Suchen, Alarme, Text und Logs Insights. Kreise, Balken und Tachos werden zu Balken mit
+  Zahl. Hat ein Diagramm zwei Achsen, werden daraus zwei Diagramme, weil zwei Skalen in einem täuschen. Eigene Widgets führen eine
+  Lambda-Funktion aus, die App zeigt sie nicht.
+- **Regionen:** Dashboards gehören zum Account, ihre Widgets dürfen verschiedene Regionen nutzen. Die App fragt jede Region einzeln.
+- **Schrittweite:** Die des Autors. Ergäbe das mehr als 400 Werte je Linie oder hat AWS die feinen Werte schon verworfen, wird sie größer.
+- **Kosten:** AWS berechnet jede abgefragte Kennzahl. Ein Widget fragt erst, wenn es auf dem Bildschirm erscheint, danach alle 5 Minuten.
+- **Variablen:** Die App zeigt das Dashboard mit den gespeicherten Werten und sagt das.
+- **Alarme:** AWS nennt ohne Angabe der Art nur einfache Alarme. Die App fragt deshalb ausdrücklich nach allen.
+- **Noch mit echten Daten zu prüfen:** Suchausdrücke, Dashboards mit Metriken aus anderen Accounts und Logs-Insights-Abfragen in SQL oder PPL.
+
+### Eigene Dashboards
+
+- **Kacheln:** Queue, Lambda-Funktion, ECS-Service, Alarme, fehlgeschlagene Executions, Fehler im Log und Widgets aus CloudWatch. Eine Kachel
+  zeigt eine oder mehrere Stages und sucht dort die Ressource mit demselben Namen, wie der Vergleich. Fehlt sie, sagt die Kachel das.
+- **Widgets aus CloudWatch** sind eine Kopie. Spätere Änderungen am Dashboard in AWS übernimmt die Kachel nicht.
+- **Laufende Tasks** kennt nur ECS, nicht CloudWatch. Dafür gibt es deshalb keinen Verlauf.
+- **Fehler im Log:** `FilterLogEvents` sucht nach Wörtern wie ERROR, WARN oder Exception und liefert die neuesten 50 Zeilen. Das kostet nichts,
+  findet aber nur, was eines dieser Wörter enthält.
+- **Bearbeiten:** Änderungen gelten erst mit „Fertig“ und bleiben bis dahin erhalten, auch wenn man zwischendurch etwas anderes ansieht. Kacheln lassen sich mit der Maus oder den Pfeiltasten verschieben.
 
 ## Meilensteine
 

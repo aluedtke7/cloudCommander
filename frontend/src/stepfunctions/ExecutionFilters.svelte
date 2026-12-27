@@ -2,10 +2,10 @@
   import { Presence } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import { ExecutionStatus } from "../../bindings/github.com/aws/aws-sdk-go-v2/service/sfn/types";
   import Button from "../lib/Button.svelte";
-  import { localInput } from "../lib/format";
   import type { Key } from "../lib/i18n";
   import Icon from "../lib/Icon.svelte";
   import { period as periodText } from "../lib/localized";
+  import PeriodForm from "../lib/PeriodForm.svelte";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import { period } from "./filter";
@@ -24,10 +24,9 @@
   const day = 24;
   const ranges = [1, 3, 6, 12, day, 2 * day, 3 * day, 7 * day, 14 * day, 30 * day, 60 * day, 90 * day];
 
-  /** The period the user is choosing, as values of the inputs. */
+  /** Where the period begins that the user is choosing. */
   // svelte-ignore state_referenced_locally
   let draft = $state(list.filter.from ? currentPeriod() : undefined);
-  const valid = $derived(!!draft && new Date(draft.from) <= new Date(draft.to));
 
   function chooseRange(value: string) {
     if (value !== "custom") {
@@ -41,12 +40,7 @@
   /** What the list shows at the moment. */
   function currentPeriod() {
     const { since, until = Date.now() } = period(list.filter, Date.now());
-    return { from: localInput(new Date(since)), to: localInput(new Date(until)) };
-  }
-
-  function applyRange() {
-    if (!draft || !valid) return;
-    list.setFilter({ from: new Date(draft.from).toISOString(), to: new Date(draft.to).toISOString() });
+    return { from: new Date(since), to: new Date(until) };
   }
 
   const chosen = $derived(list.filter.statuses ?? []);
@@ -101,23 +95,4 @@
     oninput={(e) => list.search(e.currentTarget.value)}
   />
 </div>
-{#if draft}
-  <form
-    class="bar"
-    onsubmit={(e) => {
-      e.preventDefault();
-      applyRange();
-    }}
-  >
-    <label>{t("filter.from")} <input class="control" type="datetime-local" bind:value={draft.from} /></label>
-    <label>{t("filter.to")} <input class="control" type="datetime-local" bind:value={draft.to} /></label>
-    <Button type="submit" primary disabled={!valid}>{t("filter.apply")}</Button>
-    {#if !valid}<span class="invalid">{t("filter.invalid")}</span>{/if}
-  </form>
-{/if}
-
-<style>
-  .invalid {
-    color: var(--bad);
-  }
-</style>
+{#if draft}<PeriodForm {...draft} onapply={(from, to) => list.setFilter({ from, to })} />{/if}

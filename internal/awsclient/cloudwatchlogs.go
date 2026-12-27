@@ -13,6 +13,9 @@ type Logs struct {
 	getLogEvents       call[cloudwatchlogs.GetLogEventsInput, cloudwatchlogs.GetLogEventsOutput, cloudwatchlogs.Options]
 	describeLogGroups  call[cloudwatchlogs.DescribeLogGroupsInput, cloudwatchlogs.DescribeLogGroupsOutput, cloudwatchlogs.Options]
 	describeLogStreams call[cloudwatchlogs.DescribeLogStreamsInput, cloudwatchlogs.DescribeLogStreamsOutput, cloudwatchlogs.Options]
+	startQuery         call[cloudwatchlogs.StartQueryInput, cloudwatchlogs.StartQueryOutput, cloudwatchlogs.Options]
+	getQueryResults    call[cloudwatchlogs.GetQueryResultsInput, cloudwatchlogs.GetQueryResultsOutput, cloudwatchlogs.Options]
+	stopQuery          call[cloudwatchlogs.StopQueryInput, cloudwatchlogs.StopQueryOutput, cloudwatchlogs.Options]
 }
 
 // NewLogs returns a client that gets its credentials from config.
@@ -23,6 +26,9 @@ func NewLogs(config aws.Config) Logs {
 		getLogEvents:       client.GetLogEvents,
 		describeLogGroups:  client.DescribeLogGroups,
 		describeLogStreams: client.DescribeLogStreams,
+		startQuery:         client.StartQuery,
+		getQueryResults:    client.GetQueryResults,
+		stopQuery:          client.StopQuery,
 	}
 }
 
@@ -40,4 +46,16 @@ func (c Logs) DescribeLogGroups(ctx context.Context, in *cloudwatchlogs.Describe
 
 func (c Logs) DescribeLogStreams(ctx context.Context, in *cloudwatchlogs.DescribeLogStreamsInput, options ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.DescribeLogStreamsOutput, error) {
 	return c.describeLogStreams(ctx, in, options...)
+}
+
+func (c Logs) StartQuery(ctx context.Context, in *cloudwatchlogs.StartQueryInput, options ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.StartQueryOutput, error) {
+	return c.startQuery(ctx, in, options...)
+}
+
+func (c Logs) GetQueryResults(ctx context.Context, in *cloudwatchlogs.GetQueryResultsInput, options ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.GetQueryResultsOutput, error) {
+	return c.getQueryResults(ctx, in, options...)
+}
+
+func (c Logs) StopQuery(ctx context.Context, in *cloudwatchlogs.StopQueryInput, options ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.StopQueryOutput, error) {
+	return c.stopQuery(ctx, in, options...)
 }

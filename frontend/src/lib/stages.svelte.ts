@@ -26,6 +26,7 @@ export function signedInStages(): Stage[] {
 
 /** Returns a route the window can show, as its stage may have been removed since. */
 export function shownRoute(route: Route | undefined): Route | undefined {
+  if (route?.view === "ownDashboard") return route;
   if (route && stages.views.some((v) => v.stage.id === route.stageId)) return route;
   const [first] = stages.views;
   return first && { stageId: first.stage.id, view: "stage" };

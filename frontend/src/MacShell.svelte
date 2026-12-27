@@ -6,10 +6,14 @@
   import Icon from "./lib/Icon.svelte";
   import type { Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { SidebarWidth } from "./lib/sidebarWidth.svelte";
   import { workspace } from "./lib/workspace.svelte";
+  import SidebarEdge from "./SidebarEdge.svelte";
   import TabBar from "./TabBar.svelte";
 
   let { children, route }: { children: Snippet; route: Route | undefined } = $props();
+  const sidebar = new SidebarWidth();
+  const usualWidth = 232;
   const navigation = $derived(workspace.tab.pane.navigation);
   const tools = $derived([
     { command: "splitRight", icon: "split", label: t("menu.splitRight"), disabled: workspace.tab.full },
@@ -33,12 +37,13 @@
 
 <div class={["shell", { native: System.IsMac() }]}>
   {#if workspace.sidebar}
-    <nav aria-label={t("shell.navigation")}>
+    <nav aria-label={t("shell.navigation")} style:width="{sidebar.value ?? usualWidth}px">
       <div class="titlebar leading">{@render leading()}</div>
       <div class="stages"><StageList current={route} /></div>
       <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
       <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
     </nav>
+    <SidebarEdge {sidebar} usual={usualWidth} />
   {/if}
   <div class="main">
     <header class={["titlebar", { leading: !workspace.sidebar }]}>
@@ -63,7 +68,7 @@
     background: transparent;
   }
   nav {
-    width: 232px;
+    max-width: 50vw; /* the window may have become smaller */
     flex: none;
     box-sizing: border-box;
     padding: 0 10px 10px;
