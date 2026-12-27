@@ -31,6 +31,8 @@
   const route = $derived(shownRoute(pane.navigation.current));
   const { tab } = $derived(pane);
 
+  const follows = $derived(tab.panes.some((p) => p.follower === pane));
+
   /** The header is the handle to move the view. */
   function grab(e: PointerEvent) {
     if (tab.split && !(e.target as Element).closest("button")) drag.press(() => ({ pane, description: describePane(pane) }), e);
@@ -69,6 +71,7 @@
     <header class={["handle", "stage-" + view.stage.color, { active: tab.pane === pane }]} title={t("move.hint")} onpointerdown={grab}>
       <strong>{view.stage.name}</strong>
       <span>{accountId(view.stage.accountId)} · {view.stage.region}</span>
+      {#if follows}<small title={t("shell.follows.note")}><Icon name="swap" size={12} />{t("shell.follows")}</small>{/if}
       {@render tools()}
     </header>
   {/if}
@@ -126,6 +129,11 @@
     border-bottom: 2px solid transparent;
     background: var(--stage-bg, var(--panel));
     white-space: nowrap;
+  }
+  small {
+    display: flex;
+    align-items: center;
+    gap: 4px;
   }
   .handle {
     cursor: grab;

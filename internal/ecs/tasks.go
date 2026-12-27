@@ -1,6 +1,7 @@
 package ecs
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -155,8 +156,16 @@ func tasks(ctx context.Context, client ecsAPI, input ecs.ListTasksInput) (TaskLi
 		return TaskList{}, err
 	}
 	list := TaskList{Tasks: append([]Task{}, slices.Concat(results...)...), Limited: limited}
-	slices.SortStableFunc(list.Tasks, func(a, b Task) int { return b.Created.Compare(a.Created) })
+	slices.SortStableFunc(list.Tasks, func(a, b Task) int {
+		return cmp.Or(compareNames(a.family(), b.family()), b.Created.Compare(a.Created))
+	})
 	return list, nil
+}
+
+// family returns the name of the task definition, without its revision.
+func (t Task) family() string {
+	name, _, _ := strings.Cut(t.Definition, ":")
+	return name
 }
 
 func listTasks(ctx context.Context, client ecsAPI, input ecs.ListTasksInput) (arns []string, more bool, err error) {

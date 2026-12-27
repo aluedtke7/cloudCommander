@@ -24,6 +24,7 @@
     execution,
     updated,
     onopen,
+    onbeside,
     onclose,
   }: {
     stage: Stage;
@@ -31,6 +32,8 @@
     /** When the list was read last. */
     updated: Date | undefined;
     onopen: () => void;
+    /** Opens it next to the list, if there is room. */
+    onbeside?: () => void;
     onclose: () => void;
   } = $props();
 
@@ -83,6 +86,7 @@
     {/if}
     <span class="end"></span>
     <Button onclick={onopen}><Icon name="flow" />{t("preview.open")}</Button>
+    <Button disabled={!onbeside} title={t("preview.beside.note")} onclick={onbeside}><Icon name="split" />{t("preview.beside")}</Button>
     <Button onclick={onclose} aria-label={t("preview.close")} title={t("preview.close")}><Icon name="cross" /></Button>
   </div>
   <div class="scroll">

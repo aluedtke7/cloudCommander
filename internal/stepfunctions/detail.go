@@ -112,7 +112,7 @@ func (s *Service) Execution(ctx context.Context, stageID, arn string) (Detail, e
 		Redrivable: out.RedriveStatus == types.ExecutionRedriveStatusRedrivable,
 		Error:      aws.ToString(out.Error), Cause: aws.ToString(out.Cause), Flow: flow,
 	}
-	if detail.Summary, err = s.summarise(ctx, client, stageID, visits, func() (Flow, error) { return flow, nil }, 1); err != nil {
+	if detail.Summary, err = summarise(ctx, client, visits, func() (Flow, error) { return flow, nil }); err != nil {
 		return Detail{}, err
 	}
 	if detail.Steps, err = steps(ctx, client, flow, visits); err != nil {

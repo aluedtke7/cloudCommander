@@ -95,7 +95,6 @@
   </label>
   {@render presence("tasks", t("filter.tasks"))}
   {@render presence("subs", t("subs.column"), t("subs.note"))}
-  <span class="muted" title={t("filter.kept.note")}><Icon name="pin" size={12} />{t("filter.kept")}</span>
   <input
     class="control search"
     type="search"
@@ -123,11 +122,6 @@
 {/if}
 
 <style>
-  .muted {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
   .invalid {
     color: var(--bad);
   }

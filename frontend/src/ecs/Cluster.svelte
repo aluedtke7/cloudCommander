@@ -16,14 +16,14 @@
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { resourceOf } from "../lib/routes";
-  import { useNavigation } from "../lib/workspace.svelte";
+  import { usePane, workspace } from "../lib/workspace.svelte";
   import { Origins } from "./origins.svelte";
   import { ChosenTask } from "./chosenTask.svelte";
   import TaskPanel from "./TaskPanel.svelte";
   import { changing, matches, serviceState } from "./tasks";
   import TaskTable from "./TaskTable.svelte";
 
-  const navigation = useNavigation();
+  const pane = usePane();
   let { stage, cluster: arn }: { stage: Stage; cluster: string } = $props();
   const routeOf = (s: ServiceInfo): Route => ({ stageId: stage.id, view: "service", cluster: arn, service: s.arn });
 
@@ -56,6 +56,11 @@
       .filter(({ state, count }) => count || filter?.states?.includes(state)),
   );
   const chosen = $derived(selection.in(tasks));
+  /** The ARN of the service that is shown next to the list. */
+  const shownService = $derived.by(() => {
+    const route = pane.follower?.navigation.current;
+    return route && "service" in route ? route.service : "";
+  });
 
   $effect(() => {
     const current = tasks;
@@ -105,8 +110,12 @@
             </thead>
             <tbody>
               {#each services as s (s.arn)}
-                <tr onclick={() => navigation.go(routeOf(s))} oncontextmenu={(e) => offerPlaces(e, routeOf(s))}>
-                  <td><button type="button"><Icon name="box" size={13} />{s.name}</button></td>
+                <tr
+                  class={{ selected: s.arn === shownService }}
+                  onclick={() => workspace.showBeside(routeOf(s), pane)}
+                  oncontextmenu={(e) => offerPlaces(e, routeOf(s))}
+                >
+                  <td><button type="button" aria-pressed={s.arn === shownService}><Icon name="box" size={13} />{s.name}</button></td>
                   <td><StatusLabel status={serviceState(s)} /></td>
                   <td>{number(s.running)} / {number(s.desired)}</td>
                   <td>{s.definition}</td>
@@ -170,6 +179,9 @@
   /* Half a window is too narrow for all columns. */
   .services table {
     min-width: 640px;
+  }
+  tr.selected {
+    background: var(--selected);
   }
   .state {
     width: 220px;

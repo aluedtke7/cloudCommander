@@ -53,7 +53,11 @@
   /** The ARN of the task whose logs are shown. */
   let logTask = $state("");
   let logsOpen = $state(true);
-  let whole = $state(false);
+  /** Remembers the size of the graph, for all state machines. */
+  const graphSize = "execution.graphSize";
+  /** Whether the graph fits into its area as a whole. */
+  let whole = $state(localStorage.getItem(graphSize) === "whole");
+  $effect(() => localStorage.setItem(graphSize, whole ? "whole" : "readable"));
   let call: CancellablePromise<Detail> | undefined;
   let cancelNext = () => {};
   const settling = new Settling();

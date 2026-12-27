@@ -1,3 +1,4 @@
+import { SvelteSet } from "svelte/reactivity";
 import { usePane, type Pane } from "../lib/workspace.svelte";
 
 const commands = ["next", "previous", "json", "copy", "save"] as const;
@@ -21,19 +22,21 @@ class MenuLog {
 }
 
 class LogMenu {
-  #logs = $state.raw<MenuLog[]>([]);
+  // Not a list in $state: while Svelte removes a view, that would still be without the logs that replace it.
+  #logs = new SvelteSet<MenuLog>();
 
   /** The logs in the half the user works in, or else those in the other one. */
   get current(): MenuLog | undefined {
-    return this.#logs.find((l) => l.pane.active) ?? this.#logs.find((l) => l.pane.visible);
+    const logs = [...this.#logs];
+    return logs.find((l) => l.pane.active) ?? logs.find((l) => l.pane.visible);
   }
 
   add(log: MenuLog) {
-    this.#logs = [...this.#logs, log];
+    this.#logs.add(log);
   }
 
   remove(log: MenuLog) {
-    this.#logs = this.#logs.filter((l) => l !== log);
+    this.#logs.delete(log);
   }
 }
 

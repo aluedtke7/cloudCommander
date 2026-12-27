@@ -259,4 +259,26 @@
     display: flex;
     flex-direction: column;
   }
+  .view {
+    container-type: inline-size;
+  }
+  /* Next to the list there is no room for pairs. The tasks and their logs come first. */
+  @container (width < 640px) {
+    .pair {
+      display: contents;
+    }
+    .pair > .panel {
+      flex: none;
+      height: 210px;
+      order: 2;
+    }
+    .pair > .wide {
+      order: 1;
+    }
+    .logs {
+      flex: none;
+      height: 340px;
+      order: 1;
+    }
+  }
 </style>

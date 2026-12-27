@@ -16,3 +16,26 @@ test("applies to the logs the user works with", () => {
   expect(logMenu.current).toBeUndefined();
   first.leave();
 });
+
+// Svelte builds the new view first. While it removes the old one, state has its former value.
+test("applies to the logs that replace others", async () => {
+  const pane = { visible: true, active: true };
+  const [runOld, runNew] = [vi.fn(), vi.fn()];
+  const old = useLogMenu(runOld, pane);
+  let replaced = $state(false);
+  const stop = $effect.root(() => {
+    $effect(() => {
+      // Like a component, it does not run again when the logs change.
+      if (replaced) return $effect.root(() => useLogMenu(runNew, pane).leave);
+    });
+    $effect(() => {
+      if (!replaced) return old.leave;
+    });
+  });
+  await Promise.resolve(); // effects run
+  replaced = true;
+  await Promise.resolve(); // effects run
+  expect(logMenu.current?.run).toBe(runNew);
+  stop();
+  expect(logMenu.current).toBeUndefined();
+});

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
+  import { Kind } from "../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import Icon from "./lib/Icon.svelte";
   import { favourites } from "./lib/favourites.svelte";
@@ -7,6 +9,7 @@
   import { offerPlaces } from "./lib/placeMenu";
   import { t } from "./lib/preferences.svelte";
   import { iconOf, resourceOf, routeTo, serviceOf } from "./lib/routes";
+  import { SidebarResources } from "./lib/sidebarResources.svelte";
   import { stages } from "./lib/stages.svelte";
   import StageStatus from "./lib/StageStatus.svelte";
   import StageTag from "./lib/StageTag.svelte";
@@ -19,9 +22,9 @@
 
   const go = (route: Route) => workspace.tab.pane.navigation.go(route);
   const services = [
-    { service: "stepfunctions", view: "stateMachines", label: "Step Functions" },
-    { service: "ecs", view: "clusters", label: "ECS" },
-    { service: "logs", view: "logGroups", label: "CloudWatch Logs" },
+    { service: "stepfunctions", view: "stateMachines", label: "Step Functions", kind: Kind.StateMachine },
+    { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster },
+    { service: "logs", view: "logGroups", label: "CloudWatch Logs", kind: undefined },
   ] as const;
   /** Stages may have been removed since. */
   const known = $derived(
@@ -32,8 +35,20 @@
   );
   const resource = $derived(resourceOf(current));
   const isCurrent = (route: Route) => route.stageId === current?.stageId && !!resource && resource.id === resourceOf(route)?.id;
-  /** Marks one place only: the favourite, or else the service. */
+  /** Marks one place only: the favourite, or else the resource, or else its service. */
   const atFavourite = $derived(known.some(({ route }) => isCurrent(route)));
+
+  const resources = new SidebarResources();
+  $effect(() => {
+    const signedIn = stages.views.filter((v) => v.status.state === State.StateSignedIn).map((v) => v.stage);
+    untrack(() => resources.show(signedIn));
+  });
+  // Go keeps the names for 5 minutes, asking more often would not find new ones.
+  const refreshing = setInterval(() => document.hidden || resources.refresh(), 6 * 60_000);
+  onDestroy(() => {
+    clearInterval(refreshing);
+    resources.show([]);
+  });
 </script>
 
 {#if known.length}
@@ -58,16 +73,42 @@
     {#if status.state !== State.StateSignedIn}<StageStatus {status} />{/if}
   </button>
   <div class="services">
-    {#each services as { service, view, label } (view)}
-      <button
-        type="button"
-        aria-current={here && !atFavourite && serviceOf(current?.view) === service && "page"}
-        onclick={() => go({ stageId: stage.id, view })}
-        oncontextmenu={(e) => offerPlaces(e, { stageId: stage.id, view })}
-        onpointerdown={(e) => press({ stageId: stage.id, view }, e)}
-      >
-        <Icon name={iconOf({ stageId: stage.id, view })} />{label}
-      </button>
+    {#each services as { service, view, label, kind } (view)}
+      {const list = $derived(resources.of(stage, kind))}
+      {const place = $derived(`${stage.id}|${service}`)}
+      {const open = $derived(!workspace.folded.includes(place))}
+      {const children = $derived(((open && list?.value) || []).map((r) => ({ name: r.name, route: routeTo(stage.id, r) })))}
+      <div class="service">
+        <button
+          type="button"
+          aria-current={here && !atFavourite && serviceOf(current?.view) === service && !children.some(({ route }) => isCurrent(route)) && "page"}
+          onclick={() => go({ stageId: stage.id, view })}
+          oncontextmenu={(e) => offerPlaces(e, { stageId: stage.id, view })}
+          onpointerdown={(e) => press({ stageId: stage.id, view }, e)}
+        >
+          <Icon name={iconOf({ stageId: stage.id, view })} />{label}
+        </button>
+        {#if list?.value?.length}
+          {const action = $derived(t(open ? "shell.fold" : "shell.unfold", { name: label }))}
+          <button type="button" class="fold" aria-expanded={open} aria-label={action} title={action} onclick={() => workspace.toggleFolded(place)}>
+            <Icon name={open ? "down" : "right"} size={11} />
+          </button>
+        {/if}
+      </div>
+      {#each children as { name, route } (name)}
+        <button
+          type="button"
+          class="resource"
+          title={name}
+          aria-current={!atFavourite && isCurrent(route) && "page"}
+          onclick={() => go(route)}
+          oncontextmenu={(e) => offerPlaces(e, route)}
+          onpointerdown={(e) => press(route, e)}
+        >
+          <span>{name}</span>
+        </button>
+      {/each}
+      {#if list?.error && !list.value}<p class="resource" title={list.error}>{t("shell.unreadable")}</p>{/if}
     {/each}
   </div>
 {:else}
@@ -115,6 +156,24 @@
     align-items: center;
     gap: 9px;
   }
+  .service {
+    position: relative;
+  }
+  /* Over the end of the entry, so that this is as wide as all others. */
+  .service .fold {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+    color: var(--muted);
+  }
+  /* Below the name of the service, next to its icon. */
+  .services .resource {
+    padding: 4px 10px 4px 34px;
+    font-size: 12px;
+  }
+  .resource span,
   .favourite span {
     flex: 1;
     min-width: 0;

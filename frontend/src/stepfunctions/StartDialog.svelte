@@ -7,25 +7,25 @@
   import { Loader } from "../lib/loader.svelte";
   import { t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
-  import { useNavigation } from "../lib/workspace.svelte";
   import { pretty } from "./compare";
   import { isJson } from "./json";
 
-  /** Asks for the input of a new execution, starts it, and shows it. */
+  /** Asks for the input of a new execution and starts it. */
   let {
     stage,
     stateMachine,
     source,
+    onstarted,
     onclose,
   }: {
     stage: Stage;
     stateMachine: string;
     /** The ARN of an execution whose input to begin with. */
     source?: string;
+    onstarted: (execution: string) => void;
     onclose: () => void;
   } = $props();
 
-  const navigation = useNavigation();
   const id = $props.id();
   const name = $derived(nameOf(stateMachine));
   let input = $state("{}");
@@ -44,8 +44,7 @@
   const valid = $derived(isJson(input));
 
   async function run(typed: string) {
-    const execution = await Service.Start(stage.id, stateMachine, input, typed);
-    navigation.go({ stageId: stage.id, view: "execution", execution });
+    onstarted(await Service.Start(stage.id, stateMachine, input, typed));
   }
 </script>
 

@@ -13,10 +13,7 @@
   const icons: Record<string, IconName> = { failed: "cross", running: "refresh", aborted: "stop", succeeded: "ok", started: "ok" };
   const steps = $derived([
     ...(summary.steps ?? []).map((s) => ({ ...s, kind: "tasks" })),
-    // A step whose state machines ran tasks is there already.
-    ...(summary.executions ?? [])
-      .filter((e) => !summary.steps?.some((s) => s.step === e.step))
-      .map((s) => ({ ...s, kind: "executions" })),
+    ...(summary.executions ?? []).map((s) => ({ ...s, kind: "executions" })),
   ]);
   const shown = $derived(important(steps, count));
 </script>

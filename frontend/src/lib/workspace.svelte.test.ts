@@ -48,7 +48,7 @@ test("begins with an empty tab if nothing usable was saved", () => {
     expect(stagesOf(w)).toEqual([""]);
   }
   w.restore('{"tabs":[{"routes":[{"stageId":"dev","view":"executions"}]},{"routes":[{"stageId":"dev","view":"clusters"}],"active":1,"ratio":9}],"current":7}');
-  expect(w.saved).toEqual({ tabs: [{ layout: { view: { stageId: "dev", view: "clusters" } }, active: 0 }], current: 0, sidebar: true });
+  expect(w.saved).toEqual({ tabs: [{ layout: { view: { stageId: "dev", view: "clusters" } }, active: 0 }], current: 0, sidebar: true, folded: [] });
 });
 
 test("closes tabs and turns to the neighbour", () => {
@@ -133,6 +133,85 @@ test("moves a view within its tab and keeps what it shows", () => {
   w.tab.move(a, "right", c);
   expect([stagesOf(w)[1], w.tab.pane, w.tab.panes[2]]).toEqual(["b+c+a", a, a]);
   expect(w.tabs).toHaveLength(2);
+});
+
+const executions: Route = { stageId: "dev", view: "executions", stateMachine: "m" };
+const execution = (id: string): Route => ({ stageId: "dev", view: "execution", execution: id });
+
+test("a pane follows the list next to it", () => {
+  const w = new Workspace();
+  w.tab.pane.navigation.go(executions);
+  const [source] = w.tabs;
+  w.openFollower(execution("1"), source.pane);
+  const [list, detail] = w.tab.panes;
+  expect([source.pane.follower, list.follower, w.tab.pane]).toEqual([undefined, detail, detail]);
+  detail.navigation.replace(execution("2"));
+  expect([detail.navigation.current, detail.navigation.canGoBack]).toEqual([execution("2"), false]);
+
+  detail.navigation.go(machines("dev"));
+  expect(list.follower).toBeUndefined();
+  detail.navigation.back();
+  expect(list.follower).toBe(detail);
+  w.tab.move(detail, "left", list);
+  expect(list.follower).toBe(detail);
+  w.closePane(detail);
+  expect([list.follower, w.tab]).toEqual([undefined, source]);
+});
+
+test("remembers which lists of the sidebar are closed", () => {
+  const w = new Workspace();
+  w.toggleFolded("dev|ecs");
+  w.toggleFolded("prod|ecs");
+  w.toggleFolded("dev|ecs");
+  const again = new Workspace();
+  again.restore(JSON.stringify(w.saved));
+  expect(again.folded).toEqual(["prod|ecs"]);
+  again.restore(JSON.stringify({ folded: [7, "dev|ecs"] }));
+  expect(again.folded).toEqual(["dev|ecs"]);
+  again.restore(JSON.stringify({ folded: "x" }));
+  expect(again.folded).toEqual([]);
+});
+
+test("shows the entries of a list next to it", () => {
+  const service = (id: string): Route => ({ stageId: "dev", view: "service", cluster: "c", service: id });
+  const w = new Workspace();
+  w.tab.pane.navigation.go({ stageId: "dev", view: "cluster", cluster: "c" });
+  w.showBeside(service("1"), w.tab.pane);
+  const [list, detail] = w.tab.panes;
+  expect([w.tabs.length, list.follower, detail.navigation.current]).toEqual([2, detail, service("1")]);
+  detail.navigation.go({ stageId: "dev", view: "revisions", cluster: "c", service: "1", deployed: [] });
+  w.showBeside(service("2"), list);
+  expect([w.tab.panes.length, detail.navigation.current]).toEqual([2, service("2")]);
+
+  vi.stubGlobal("window", { event: { type: "click", metaKey: true } });
+  w.showBeside(service("3"), list);
+  expect([w.tabs.length, detail.navigation.current, w.tab.pane.navigation.current]).toEqual([3, service("2"), service("3")]);
+});
+
+test("shows an entry in place of the list if there is no room", () => {
+  const w = new Workspace();
+  for (let i = 0; i < 3; i++) w.run("splitRight");
+  const { pane } = w.tab;
+  w.showBeside(execution("1"), pane);
+  expect([w.tab.panes.length, pane.navigation.current]).toEqual([4, execution("1")]);
+});
+
+test("restores which pane follows another one", () => {
+  const w = new Workspace();
+  w.tab.pane.navigation.go(executions);
+  w.openFollower(execution("1"), w.tab.pane);
+  w.split("left", w.tab.panes[0]); // shows nothing yet, so it is not saved
+  w.tab.activate(w.tab.panes[2]);
+  const again = new Workspace();
+  again.restore(JSON.stringify(w.saved));
+  const [list, detail] = again.tab.panes;
+  expect([again.tab.panes.length, list.follower, again.tab.pane]).toEqual([2, detail, detail]);
+
+  const { layout } = again.tab.saved;
+  for (const links of [7, [[0, 5]], [[0]], [[1, 1]], ["x"]]) {
+    again.restore(JSON.stringify({ tabs: [{ layout, links }] }));
+    expect(again.tab.panes[0].follower).toBeUndefined();
+  }
 });
 
 test("has four views in a tab at most", () => {

@@ -3,12 +3,18 @@ import { getContext, setContext } from "svelte";
 import { Windows } from "../../bindings/github.com/aluedtke7/cloudCommander";
 import { favourites } from "./favourites.svelte";
 import { convert, filter, insert, move, readLayout, resize, sideBySide, viewsOf, type Layout, type Side } from "./layout";
-import { Navigation, type Route } from "./navigation.svelte";
+import { asksForTab, Navigation, type Route } from "./navigation.svelte";
 import { isRoute, resourceOf } from "./routes";
 
-/** What is saved of a tab: its routes with their places, and the number of the active one. */
-type SavedTab = { layout: Layout<Route | undefined>; active: number };
-type SavedWindow = { tabs: SavedTab[]; current: number; sidebar: boolean };
+/**
+ * What is saved of a tab: its routes with their places, and the number of the
+ * active one. The links are pairs of numbers, of a pane and its follower.
+ */
+type SavedTab = { layout: Layout<Route | undefined>; active: number; links?: [number, number][] };
+type SavedWindow = { tabs: SavedTab[]; current: number; sidebar: boolean; folded?: string[] };
+
+/** What a pane that follows a list may show: an entry, or what the user opens from there. */
+const followingViews: (Route["view"] | undefined)[] = ["execution", "service", "revisions", "logs"];
 
 /** More views in a tab would be too small, and each of them asks AWS for news. */
 const mostPanes = 4;
@@ -20,6 +26,7 @@ export class Pane {
   readonly id = ++lastId;
   readonly navigation: Navigation;
   #waiting = new Set<() => void>();
+  #follower = $state.raw<Pane>();
 
   constructor(
     readonly tab: Tab,
@@ -33,6 +40,19 @@ export class Pane {
   /** Whether the user still has to choose what it shows. */
   get asking(): boolean {
     return !!this.origin && !this.navigation.current;
+  }
+
+  /**
+   * The pane that shows what the user selects in the list of this one. It no
+   * longer follows once it is closed or the user shows something else there.
+   */
+  get follower(): Pane | undefined {
+    const follower = this.#follower;
+    return follower && this.tab.panes.includes(follower) && followingViews.includes(follower.navigation.current?.view) ? follower : undefined;
+  }
+
+  set follower(pane: Pane) {
+    this.#follower = pane;
   }
 
   get visible(): boolean {
@@ -76,12 +96,14 @@ export class Tab {
 
   constructor(
     readonly owner: Workspace,
-    { layout, active }: SavedTab,
+    { layout, active, links = [] }: SavedTab,
     /** The tab whose view was the first one here. */
     readonly source?: Tab,
   ) {
     this.layout = convert(layout, (route) => new Pane(this, route));
-    this.#active = this.panes[active] ?? this.panes[0];
+    const { panes } = this;
+    this.#active = panes[active] ?? panes[0];
+    for (const [leader, follower] of links) panes[leader].follower = panes[follower];
   }
 
   get panes(): Pane[] {
@@ -134,7 +156,14 @@ export class Tab {
   }
 
   get saved(): SavedTab {
-    return { layout: convert(this.layout, (p) => p.navigation.current), active: this.panes.indexOf(this.pane) };
+    // Panes that show nothing yet are not restored, so they do not count.
+    const kept = this.panes.filter((p) => p.navigation.current);
+    const links = kept.flatMap((p, i): [number, number][] => (p.follower ? [[i, kept.indexOf(p.follower)]] : []));
+    return {
+      layout: convert(this.layout, (p) => p.navigation.current),
+      active: Math.max(0, kept.indexOf(this.pane)),
+      ...(links.length && { links }),
+    };
   }
 }
 
@@ -143,6 +172,8 @@ export class Workspace {
   id = "";
   tabs = $state.raw<Tab[]>([]);
   sidebar = $state(true);
+  /** The lists in the sidebar that the user has closed. */
+  folded = $state.raw<string[]>([]);
   searching = $state(false);
   /** The tab whose context menu is open. */
   menuTab: Tab | undefined;
@@ -166,13 +197,14 @@ export class Workspace {
   }
 
   get saved(): SavedWindow {
-    return { tabs: this.tabs.map((t) => t.saved), current: this.tabs.indexOf(this.tab), sidebar: this.sidebar };
+    return { tabs: this.tabs.map((t) => t.saved), current: this.tabs.indexOf(this.tab), sidebar: this.sidebar, folded: this.folded };
   }
 
   restore(text: string) {
-    const { tabs, current, sidebar } = readWindow(text);
+    const { tabs, current, sidebar, folded = [] } = readWindow(text);
     this.tabs = tabs.map((tab) => new Tab(this, tab));
     this.sidebar = sidebar;
+    this.folded = folded;
     this.select(this.tabs[current]);
   }
 
@@ -206,18 +238,40 @@ export class Workspace {
 
   /**
    * Puts views next to a pane. Only a split tab changes. Any other one stays as
-   * it is, and a new tab shows its view together with the others.
+   * it is, and a new tab shows its view together with the others. Returns the
+   * pane they are next to now, if there was room.
    */
-  arrange(views: Layout<Route | undefined>, side: Side, beside: Pane) {
+  arrange(views: Layout<Route | undefined>, side: Side, beside: Pane): Pane | undefined {
     const { tab } = beside;
-    if (!tab.takes(viewsOf(views).length)) return;
+    if (!tab.takes(viewsOf(views).length)) return undefined;
     if (tab.split || beside.asking) {
       tab.insert(views, side, beside);
-      return;
+      return beside;
     }
     const split = new Tab(this, tab.saved, tab);
-    split.insert(views, side, split.pane);
+    const { pane } = split;
+    split.insert(views, side, pane);
     this.#add(split, tab);
+    return pane;
+  }
+
+  /** Shows an entry of a list next to it. From then on, that pane shows what the user selects in the list. */
+  openFollower(route: Route, list: Pane) {
+    const leader = this.arrange({ view: route }, "right", list);
+    if (leader) leader.follower = leader.tab.pane;
+  }
+
+  /** Shows the entry of a list that the user has clicked on: next to the list, or in its place if there is no room. */
+  showBeside(route: Route, list: Pane) {
+    if (asksForTab(window.event)) this.open([route]);
+    else if (list.follower) list.follower.navigation.replace(route);
+    else if (list.tab.full) list.navigation.go(route);
+    else this.openFollower(route, list);
+  }
+
+  /** Closes a list in the sidebar, or opens it again. */
+  toggleFolded(list: string) {
+    this.folded = this.folded.includes(list) ? this.folded.filter((l) => l !== list) : [...this.folded, list];
   }
 
   /** Splits a pane and lets the user choose what to show there. */
@@ -306,10 +360,17 @@ function readWindow(text: string): SavedWindow {
     const layout = readLayout(tab?.layout ?? tab, isRoute);
     if (!layout) return [];
     const last = viewsOf(layout).length - 1;
-    return [{ layout, active: numberUpTo(last, tab.active) }];
+    return [{ layout, active: numberUpTo(last, tab.active), links: readLinks(tab.links, last) }];
   });
-  if (!tabs.length) return { tabs: [{ layout: { view: undefined }, active: 0 }], current: 0, sidebar: saved?.sidebar !== false };
-  return { tabs, current: numberUpTo(tabs.length - 1, saved?.current), sidebar: saved?.sidebar !== false };
+  const sidebar = saved?.sidebar !== false;
+  const folded = (Array.isArray(saved?.folded) ? saved.folded : []).filter((list) => typeof list === "string");
+  if (!tabs.length) return { tabs: [{ layout: { view: undefined }, active: 0 }], current: 0, sidebar, folded };
+  return { tabs, current: numberUpTo(tabs.length - 1, saved?.current), sidebar, folded };
+}
+
+function readLinks(saved: unknown, last: number): [number, number][] {
+  const isNumber = (value: unknown) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= last;
+  return (Array.isArray(saved) ? saved : []).filter((link) => Array.isArray(link) && link.length === 2 && link.every(isNumber) && link[0] !== link[1]);
 }
 
 function numberUpTo(last: number, value: unknown): number {

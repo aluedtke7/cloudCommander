@@ -36,8 +36,6 @@ const (
 	// parallelSummaries limits the histories read at the same time per stage.
 	// AWS throttles per account, other tools need their share.
 	parallelSummaries = 4
-	// maxDepth limits how far started executions are followed.
-	maxDepth = 3
 	// flowLifetime is how long the definition of a state machine is reused.
 	flowLifetime = 5 * time.Minute
 	maxCached    = 5000

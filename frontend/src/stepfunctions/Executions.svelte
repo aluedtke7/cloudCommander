@@ -13,7 +13,7 @@
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { resourceOf } from "../lib/routes";
-  import { usePane } from "../lib/workspace.svelte";
+  import { usePane, workspace } from "../lib/workspace.svelte";
   import ExecutionFilters from "./ExecutionFilters.svelte";
   import { Hover } from "./hover.svelte";
   import InputPopover from "./InputPopover.svelte";
@@ -57,8 +57,16 @@
   let scroll = $state<HTMLElement>();
   let observer: IntersectionObserver | undefined;
   onMount(() => {
-    list.start(pane).then(() => {
+    // The list and the pane that follows it may be new, or restored.
+    const followed = pane.follower?.navigation.current;
+    if (followed?.view === "execution") {
+      list.selected = followed.execution;
+      preview = true; // for the time after that pane is closed
+    }
+    list.start(pane).then(async () => {
       if (scroll) scroll.scrollTop = list.scrollTop;
+      await tick();
+      if (pane.follower) showSelected();
     });
   });
   onDestroy(() => {
@@ -98,6 +106,7 @@
     if (!selected) preview = false;
     list.selected = e.arn;
     clearTimeout(timer);
+    if (pane.follower) return pane.follower.navigation.replace(routeOf(e));
     if (preview) return;
     // The preview may cover the row. Wait, in case this is a double click. The
     // keyboard reports no clicks.
@@ -105,10 +114,14 @@
       async () => {
         preview = true;
         await tick();
-        scroll?.querySelector("tr.selected")?.scrollIntoView({ block: "nearest" });
+        showSelected();
       },
       clicks ? 300 : 0,
     );
+  }
+
+  function showSelected() {
+    scroll?.querySelector("tr.selected")?.scrollIntoView({ block: "nearest" });
   }
 
   /** The ARN of the execution whose input is shown beside the pointer. */
@@ -122,8 +135,20 @@
     else hover.over(e.arn, { x: event.clientX, y: event.clientY });
   }
 
-  const routeOf = (e: Execution): Route => ({ stageId: stage.id, view: "execution", execution: e.arn });
-  const open = (e: Execution) => pane.navigation.go(routeOf(e));
+  const routeTo = (execution: string): Route => ({ stageId: stage.id, view: "execution", execution });
+  const routeOf = (e: Execution) => routeTo(e.arn);
+
+  function onstarted(execution: string) {
+    if (!pane.follower) return pane.navigation.go(routeTo(execution));
+    list.selected = execution;
+    pane.follower.navigation.replace(routeTo(execution));
+    list.refresh();
+  }
+
+  function open(e: Execution) {
+    // The clicks have selected it, so it is next to the list already.
+    if (!pane.follower) pane.navigation.go(routeOf(e));
+  }
 </script>
 
 <div class="view">
@@ -217,13 +242,14 @@
       {/if}
     </div>
   </div>
-  {#if selected && preview}
+  {#if selected && preview && !pane.follower}
     {#key selected.arn}
       <Preview
         {stage}
         execution={selected}
         updated={list.updated}
         onopen={() => open(selected)}
+        onbeside={pane.tab.full ? undefined : () => workspace.openFollower(routeOf(selected), pane)}
         onclose={() => (list.selected = "")}
       />
     {/key}
@@ -238,7 +264,7 @@
     {hover}
   />
 {/if}
-{#if starting}<StartDialog {stage} {stateMachine} onclose={() => (starting = false)} />{/if}
+{#if starting}<StartDialog {stage} {stateMachine} {onstarted} onclose={() => (starting = false)} />{/if}
 
 <style>
   tbody tr.selected {

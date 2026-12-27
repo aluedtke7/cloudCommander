@@ -24,12 +24,14 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Aktualisierung | Alle 10 Sekunden, solange eine Execution läuft, sonst jede Minute. Ein Knopf aktualisiert sofort |
 | Zeitraum der Executions | 1 Stunde bis 90 Tage oder selbst gewählt von – bis. Voreinstellung 24 Stunden, danach gilt der gemerkte Filter |
 | Sub-Executions | Gezählt werden Executions anderer State Machines, die ein Schritt startet. Unter-Executions einer Distributed Map zählen nicht |
-| Gestartete State Machines | Ihre ECS-Tasks zählen beim Schritt mit, der sie gestartet hat |
+| Gestartete State Machines | Ihre ECS-Tasks zählen nicht mit. Die Zahl der Tasks gilt nur für die State Machine selbst, samt Unter-Executions einer Distributed Map |
 | MFA | Ein Code gilt 12 Stunden, auch nach einem Neustart. Gespeichert wird die befristete Sitzung, nicht der Code |
 | Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt. Alle Fenster sind gleichwertig, das letzte beendet die App |
 | Neue Tabs | Ein Klick öffnet im aktuellen Tab, mit ⌘ oder Strg in einem neuen |
 | Verdeckte Tabs | Behalten ihren Zustand, fragen AWS aber nicht mehr ab. Wiederhergestellte Tabs laden erst, wenn man sie ansieht |
 | Geteilte Ansicht | Bis zu vier Bereiche je Tab, nach rechts und nach unten frei geteilt und einzeln navigierbar. Ein neuer Bereich fragt, was er zeigen soll. Teilen öffnet einen eigenen Tab „Geteilte Ansicht“, die ursprünglichen Tabs bleiben unverändert. Tabs und Einträge der Seitenleiste lassen sich an den Rand eines Bereichs ziehen oder über das Kontextmenü daneben öffnen. An seiner Titelleiste lässt sich ein Bereich verschieben, in der Mitte eines anderen tauschen beide die Plätze. Seitenleiste und Menüs gelten für den zuletzt benutzten Bereich |
+| Execution neben der Liste | „Neben der Liste öffnen“ in der Vorschau. Der Bereich folgt der Auswahl in der Liste, bis er geschlossen wird oder etwas anderes zeigt. Die Vorschau unter der Liste entfällt so lange |
+| Service neben der Liste | Ein Klick auf einen Service öffnet ihn neben dem Cluster. Der Bereich folgt der Auswahl wie bei den Executions. Sind schon vier Bereiche offen, ersetzt der Service die Liste |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
 | Favoriten | State Machines, Cluster, Services und Log-Gruppen, je Stage, oben in der Seitenleiste |
 | Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services und Log-Gruppen aller Stages und Executions über ihre ID |
@@ -38,6 +40,8 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
 | Eingabe beim Starten | Leeres JSON `{}`. „Neu starten“ in einer Execution übernimmt deren Eingabe, änderbar |
 | Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
+| Ressourcen in der Seitenleiste | Unter „Step Functions“ stehen eingerückt die State Machines der Stage, unter „ECS“ die Cluster. Ein Klick öffnet sie direkt. Neue erscheinen nach einigen Minuten. Jede Liste lässt sich einklappen, das gilt je Fenster und Stage und übersteht einen Neustart |
+| Reihenfolge der Tasks | Nach dem Namen der Task-Definition ohne Revision, bei gleichem Namen die neuesten zuerst |
 | Gruppen in der Seitenleiste | Zuerst der Name der Stage, dahinter kleiner die Account-Nummer in Klammern |
 | Map States | Meistens „Distributed“, darauf ist die Anzeige ausgelegt |
 | Größe der State Machines | Bis etwa 30 Schritte: Der Ablauf fasst unauffällige Schritte zusammen, daneben steht eine filterbare Schrittliste |

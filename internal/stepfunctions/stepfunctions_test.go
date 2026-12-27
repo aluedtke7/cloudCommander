@@ -332,14 +332,14 @@ func TestPerRun(t *testing.T) {
 		"no task":   {`"A":{"Type":"Pass","End":true}`, nil, true},
 		"retry":     {`"A":{` + ecsTaskState + `,"Retry":[{}],"End":true}`, []string{"A"}, false},
 		"catch":     {`"A":{` + ecsTaskState + `,"Next":"B","Catch":[{"Next":"C"}]},"B":{"Type":"Pass"},"C":{"Type":"Pass"}`, []string{"A"}, false},
-		"execution": {`"A":{"Type":"Task","Resource":"arn:aws:states:::states:startExecution.sync:2","End":true}`, nil, false},
+		"execution": {`"A":{"Type":"Task","Resource":"arn:aws:states:::states:startExecution.sync:2","End":true}`, nil, true},
 		"inner map": {`"A":{"Type":"Map","End":true,"Iterator":{"StartAt":"B","States":{"B":{` + ecsTaskState + `}}}}`, []string{"B"}, false},
 	} {
 		flow, err := parseFlow(`{"StartAt":"A","States":{` + test.states + `}}`)
 		if err != nil {
 			t.Fatal(err)
 		}
-		states, exact := flow.perRun(State.startsTasks, State.startsExecution)
+		states, exact := flow.perRun(State.startsTasks)
 		var steps []string
 		for _, s := range states {
 			steps = append(steps, s.Name)
@@ -540,8 +540,7 @@ func TestDistributedMapStartsExecutions(t *testing.T) {
 		})
 		e := f.run(runARN+"1", types.ExecutionStatusFailed, l)
 		t.Run(name, func(t *testing.T) {
-			// Whether the started state machines run tasks is unknown.
-			want(t, f.tasks(t, e), TaskSummary{Approximate: true, ExecutionTotal: 50, ExecutionsApproximate: test.approx,
+			want(t, f.tasks(t, e), TaskSummary{ExecutionTotal: 50, ExecutionsApproximate: test.approx,
 				Executions: []StepTasks{{"Update", test.counts}}})
 			if _, steps := f.detail(t, e); steps["Update"].ExecutionCounts != test.counts {
 				t.Errorf("Update = %+v", steps["Update"])
@@ -550,6 +549,7 @@ func TestDistributedMapStartsExecutions(t *testing.T) {
 	}
 }
 
+// The tasks of a started execution belong to that execution only.
 func TestStartedExecutionsCount(t *testing.T) {
 	f := newFixture(t)
 	inner := &log{}
@@ -561,11 +561,11 @@ func TestStartedExecutionsCount(t *testing.T) {
 	id := outer.submit(outer.schedule(outer.enter(0, "Task", "Export"), "states", "startExecution.sync:2"), `{"ExecutionArn":"`+childRun+`"}`)
 	outer.exit(outer.succeed(id, `{"ExecutionArn":"`+childRun+`","Status":"SUCCEEDED"}`), "Task", "Export")
 	want(t, f.tasks(t, f.run(runARN+"1", types.ExecutionStatusSucceeded, outer)),
-		TaskSummary{Total: 2, Steps: []StepTasks{{"Export", TaskCounts{Succeeded: 2}}}, ExecutionTotal: 1, Executions: []StepTasks{{"Export", TaskCounts{Succeeded: 1}}}})
+		TaskSummary{ExecutionTotal: 1, Executions: []StepTasks{{"Export", TaskCounts{Succeeded: 1}}}})
 
 	delete(f.aws.executions, childRun) // too old
 	want(t, f.tasks(t, f.run(runARN+"2", types.ExecutionStatusSucceeded, outer)),
-		TaskSummary{Approximate: true, ExecutionTotal: 1, Executions: []StepTasks{{"Export", TaskCounts{Started: 1}}}})
+		TaskSummary{ExecutionTotal: 1, Executions: []StepTasks{{"Export", TaskCounts{Started: 1}}}})
 }
 
 // The first execution is over, but the one it started is not.
@@ -578,20 +578,11 @@ func TestStartedExecutionStillRuns(t *testing.T) {
 	outer := &log{}
 	outer.exit(outer.succeed(outer.schedule(outer.enter(0, "Task", "Fire"), "states", "startExecution"), `{"ExecutionArn":"`+childRun+`"}`), "Task", "Fire")
 	e := f.run(runARN+"1", types.ExecutionStatusSucceeded, outer)
-	want(t, f.tasks(t, e), TaskSummary{Total: 1, Steps: []StepTasks{{"Fire", TaskCounts{Running: 1}}}, ExecutionTotal: 1, Executions: []StepTasks{{"Fire", TaskCounts{Running: 1}}}})
+	want(t, f.tasks(t, e), TaskSummary{ExecutionTotal: 1, Executions: []StepTasks{{"Fire", TaskCounts{Running: 1}}}})
 
 	inner.exit(inner.succeed(id, ""), "Task", "A")
 	f.run(childRun, types.ExecutionStatusSucceeded, inner)
-	want(t, f.tasks(t, e), TaskSummary{Total: 1, Steps: []StepTasks{{"Fire", TaskCounts{Succeeded: 1}}}, ExecutionTotal: 1, Executions: []StepTasks{{"Fire", TaskCounts{Succeeded: 1}}}})
-}
-
-func TestStartedExecutionsMayFormALoop(t *testing.T) {
-	f := newFixture(t)
-	l := &log{}
-	l.succeed(l.schedule(l.enter(0, "Task", "Again"), "states", "startExecution"), `{"ExecutionArn":"`+runARN+`1"}`)
-	if got := f.tasks(t, f.run(runARN+"1", types.ExecutionStatusSucceeded, l)); !got.Approximate {
-		t.Errorf("summary = %+v", got)
-	}
+	want(t, f.tasks(t, e), TaskSummary{ExecutionTotal: 1, Executions: []StepTasks{{"Fire", TaskCounts{Succeeded: 1}}}})
 }
 
 func TestSummariesOfFinishedExecutionsAreKept(t *testing.T) {

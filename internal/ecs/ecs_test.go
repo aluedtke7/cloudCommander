@@ -266,6 +266,28 @@ func TestCluster(t *testing.T) {
 	}
 }
 
+func TestTasksAreSortedByDefinition(t *testing.T) {
+	s, f := newFixture(t)
+	of := func(definition string) func(*types.Task) {
+		return func(t *types.Task) { t.TaskDefinitionArn = aws.String(arnPrefix + "task-definition/" + definition) }
+	}
+	f.running = []types.Task{
+		task("a", time.Minute, of("web:1")), task("b", 2*time.Hour, of("Api:10")),
+		task("c", time.Hour, of("api:9")), task("d", time.Second, of("api-jobs:2")),
+	}
+	got, err := s.Cluster(t.Context(), "dev", clusterARN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tasks []string
+	for _, task := range got.Tasks.Tasks {
+		tasks = append(tasks, afterSlash(task.ARN))
+	}
+	if want := []string{"c", "b", "d", "a"}; !slices.Equal(tasks, want) {
+		t.Errorf("tasks %q, want %q: by name, then the newest first", tasks, want)
+	}
+}
+
 func TestManyTasksAreLimited(t *testing.T) {
 	s, f := newFixture(t)
 	for i := range maxTasks + 50 {

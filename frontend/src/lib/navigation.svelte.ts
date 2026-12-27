@@ -52,6 +52,12 @@ export class Navigation {
     else this.#show(route);
   }
 
+  /** Shows a route in place of the current one, which is no longer on the way back. */
+  replace(route: Route) {
+    visited.add(route);
+    this.#routes = this.#routes.with(this.#index, route);
+  }
+
   #show(route: Route) {
     visited.add(route);
     if (JSON.stringify(route) === JSON.stringify(this.#routes[this.#index])) return;
@@ -68,7 +74,7 @@ export class Navigation {
   }
 }
 
-/** On macOS, Ctrl with a click opens the context menu instead. */
-function asksForTab(event: Event | undefined): boolean {
+/** Whether the user holds ⌘ or Ctrl during a click. On macOS, Ctrl with a click opens the context menu instead. */
+export function asksForTab(event: Event | undefined): boolean {
   return !!event && "metaKey" in event && event.type.includes("click") && (!!event.metaKey || !!(event as MouseEvent).ctrlKey);
 }

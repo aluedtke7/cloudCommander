@@ -223,13 +223,12 @@ func (s State) waits() bool { return strings.Contains(s.Action, ".") }
 
 // perRun returns the states for which starts is true, as they do their job each
 // time the flow runs. It is exact if every run does so once in each of them.
-// States for which unknown is true may do the job too, but nobody can tell.
-func (f Flow) perRun(starts, unknown func(State) bool) (states []State, exact bool) {
+func (f Flow) perRun(starts func(State) bool) (states []State, exact bool) {
 	exact = true
 	for _, s := range f.States {
 		inner, innerExact := []State(nil), true
 		for _, flow := range s.Flows {
-			found, ok := flow.perRun(starts, unknown)
+			found, ok := flow.perRun(starts)
 			inner = append(inner, found...)
 			innerExact = innerExact && ok
 		}
@@ -238,7 +237,7 @@ func (f Flow) perRun(starts, unknown func(State) bool) (states []State, exact bo
 			states = append(states, s)
 			exact = exact && !s.retries
 		}
-		if !innerExact || unknown(s) || (len(inner) > 0 && s.Type == "Map") {
+		if !innerExact || (len(inner) > 0 && s.Type == "Map") {
 			exact = false
 		}
 		// Somewhere the flow may take another path.
@@ -246,14 +245,8 @@ func (f Flow) perRun(starts, unknown func(State) bool) (states []State, exact bo
 			exact = false
 		}
 	}
-	if len(states) == 0 && !f.any(unknown) {
+	if len(states) == 0 {
 		return nil, true
 	}
 	return states, exact
-}
-
-func (f Flow) any(is func(State) bool) bool {
-	return slices.ContainsFunc(f.States, func(s State) bool {
-		return is(s) || slices.ContainsFunc(s.Flows, func(inner Flow) bool { return inner.any(is) })
-	})
 }

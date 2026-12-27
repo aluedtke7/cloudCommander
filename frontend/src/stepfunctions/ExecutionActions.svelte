@@ -6,17 +6,21 @@
   import { nameOf, shortName } from "../lib/format";
   import { lasted } from "../lib/localized";
   import { t } from "../lib/preferences.svelte";
+  import { useNavigation } from "../lib/workspace.svelte";
   import StartDialog from "./StartDialog.svelte";
 
   /** What the user can do with an execution, depending on how it is doing. */
   let { stage, detail, onchange }: { stage: Stage; detail: Detail; onchange: () => void } = $props();
 
+  const navigation = useNavigation();
   const { execution, stateMachine } = $derived(detail);
   const machine = $derived(nameOf(stateMachine));
   const name = $derived(shortName(execution.name));
   const running = $derived(execution.status === "RUNNING");
   let asking = $state<"stop" | "redrive" | "restart">();
   const close = () => (asking = undefined);
+
+  const onstarted = (started: string) => navigation.go({ stageId: stage.id, view: "execution", execution: started });
 
   async function stop(typed: string) {
     await Service.Stop(stage.id, execution.arn, typed);
@@ -44,7 +48,7 @@
 {/if}
 
 {#if asking === "restart"}
-  <StartDialog {stage} {stateMachine} source={execution.arn} onclose={close} />
+  <StartDialog {stage} {stateMachine} source={execution.arn} {onstarted} onclose={close} />
 {:else if asking === "stop"}
   <ConfirmDialog
     {stage}

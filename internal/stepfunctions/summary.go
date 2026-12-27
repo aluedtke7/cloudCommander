@@ -46,8 +46,8 @@ func (c *TaskCounts) count(state TaskState) {
 
 func (c TaskCounts) total() int { return c.Succeeded + c.Failed + c.Aborted + c.Running + c.Started }
 
-// StepTasks are the ECS tasks a step has started, itself or through the
-// executions it has started. It is also used to count these executions.
+// StepTasks are the ECS tasks a step has started. It is also used to count the
+// executions it has started, whose own tasks do not count.
 type StepTasks struct {
 	Step   string     `json:"step"`
 	Counts TaskCounts `json:"counts"`
@@ -112,7 +112,7 @@ func (s *Service) Tasks(ctx context.Context, stageID string, execution Execution
 	case <-ctx.Done():
 		return TaskSummary{}, ctx.Err()
 	}
-	return s.tasks(ctx, client, stageID, execution, 1)
+	return s.tasks(ctx, client, stageID, execution)
 }
 
 func (s *Service) slotsOf(stageID string) chan struct{} {
@@ -128,7 +128,7 @@ func finished(status types.ExecutionStatus) bool {
 	return status != types.ExecutionStatusRunning && status != types.ExecutionStatusPendingRedrive
 }
 
-func (s *Service) tasks(ctx context.Context, client api, stageID string, execution Execution, depth int) (TaskSummary, error) {
+func (s *Service) tasks(ctx context.Context, client api, stageID string, execution Execution) (TaskSummary, error) {
 	// A redrive continues a finished execution.
 	key := fmt.Sprint(execution.ARN, "|", execution.Redrives)
 	done := finished(execution.Status)
@@ -146,9 +146,9 @@ func (s *Service) tasks(ctx context.Context, client api, stageID string, executi
 	}
 	visits := analyse(events, done)
 	s.learnOrigins(stageID, execution.ARN, visits)
-	summary, err := s.summarise(ctx, client, stageID, visits, func() (Flow, error) {
+	summary, err := summarise(ctx, client, visits, func() (Flow, error) {
 		return s.currentFlow(ctx, client, stateMachineOf(execution.ARN))
-	}, depth)
+	})
 	if err != nil {
 		return TaskSummary{}, err
 	}
@@ -165,7 +165,7 @@ func (s *Service) tasks(ctx context.Context, client api, stageID string, executi
 
 // summarise counts the tasks and executions of all visits. It asks for the
 // definition only if there is a distributed Map.
-func (s *Service) summarise(ctx context.Context, client api, stageID string, visits []*visit, flow func() (Flow, error), depth int) (TaskSummary, error) {
+func summarise(ctx context.Context, client api, visits []*visit, flow func() (Flow, error)) (TaskSummary, error) {
 	summary := TaskSummary{Steps: []StepTasks{}, Executions: []StepTasks{}}
 	for _, v := range visits {
 		var tasks, executions TaskCounts
@@ -174,13 +174,11 @@ func (s *Service) summarise(ctx context.Context, client api, stageID string, vis
 				tasks.count(t.State)
 			}
 			for _, arn := range c.executions {
-				inner, state, exact, err := s.startedTasks(ctx, client, stageID, arn, depth)
+				state, err := executionState(ctx, client, arn)
 				if err != nil {
 					return TaskSummary{}, err
 				}
-				tasks.add(inner)
 				executions.count(state)
-				summary.Approximate = summary.Approximate || !exact
 			}
 		}
 		summary.addTasks(v.state, tasks)
@@ -207,8 +205,8 @@ func (s *Service) summarise(ctx context.Context, client api, stageID string, vis
 // addMapRun derives the numbers of a distributed Map from the results of its
 // child executions and what each of them does according to the definition.
 func (t *TaskSummary) addMapRun(ctx context.Context, client api, arn string, flow Flow) error {
-	tasks, tasksExact := flow.perRun(State.startsTasks, State.startsExecution)
-	executions, executionsExact := flow.perRun(State.startsExecution, func(State) bool { return false })
+	tasks, tasksExact := flow.perRun(State.startsTasks)
+	executions, executionsExact := flow.perRun(State.startsExecution)
 	t.Approximate = t.Approximate || !tasksExact
 	t.ExecutionsApproximate = t.ExecutionsApproximate || !executionsExact
 	if len(tasks)+len(executions) == 0 {
@@ -241,28 +239,20 @@ func (c TaskCounts) of(state State) TaskCounts {
 	return c
 }
 
-// startedTasks counts the tasks of an execution that a step has started, and
-// returns the state of that execution.
-func (s *Service) startedTasks(ctx context.Context, client api, stageID, arn string, depth int) (counts TaskCounts, state TaskState, exact bool, err error) {
-	if depth >= maxDepth || !strings.Contains(arn, ":execution:") {
-		return TaskCounts{}, TaskStarted, false, nil // too deep, or an Express workflow
+// executionState returns the state of an execution that a step has started.
+func executionState(ctx context.Context, client api, arn string) (TaskState, error) {
+	if !strings.Contains(arn, ":execution:") {
+		return TaskStarted, nil // an Express workflow
 	}
 	out, err := client.DescribeExecution(ctx, &sfn.DescribeExecutionInput{ExecutionArn: &arn})
 	if err != nil {
 		var missing *types.ExecutionDoesNotExist
 		if errors.As(err, &missing) { // AWS keeps executions for 90 days
-			return TaskCounts{}, TaskStarted, false, nil
+			return TaskStarted, nil
 		}
-		return TaskCounts{}, "", false, err
+		return "", err
 	}
-	summary, err := s.tasks(ctx, client, stageID, described(out), depth+1)
-	if err != nil {
-		return TaskCounts{}, "", false, err
-	}
-	for _, step := range summary.Steps {
-		counts.add(step.Counts)
-	}
-	return counts, stateOf(out.Status), !summary.Approximate, nil
+	return stateOf(out.Status), nil
 }
 
 func stateOf(status types.ExecutionStatus) TaskState {
