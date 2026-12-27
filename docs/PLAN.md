@@ -32,9 +32,15 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Geteilte Ansicht | Bis zu vier Bereiche je Tab, nach rechts und nach unten frei geteilt und einzeln navigierbar. Ein neuer Bereich fragt, was er zeigen soll. Teilen öffnet einen eigenen Tab „Geteilte Ansicht“, die ursprünglichen Tabs bleiben unverändert. Tabs und Einträge der Seitenleiste lassen sich an den Rand eines Bereichs ziehen oder über das Kontextmenü daneben öffnen. An seiner Titelleiste lässt sich ein Bereich verschieben, in der Mitte eines anderen tauschen beide die Plätze. Seitenleiste und Menüs gelten für den zuletzt benutzten Bereich |
 | Execution neben der Liste | „Neben der Liste öffnen“ in der Vorschau. Der Bereich folgt der Auswahl in der Liste, bis er geschlossen wird oder etwas anderes zeigt. Die Vorschau unter der Liste entfällt so lange |
 | Service neben der Liste | Ein Klick auf einen Service öffnet ihn neben dem Cluster. Der Bereich folgt der Auswahl wie bei den Executions. Sind schon vier Bereiche offen, ersetzt der Service die Liste |
+| Lambda, EC2 und ECR neben der Liste | Ein Klick auf eine Funktion, eine Instanz oder ein Repository öffnet die Details neben der Liste. Der Bereich folgt der Auswahl wie bei den Services |
+| Kennzahlen einer EC2-Instanz | CPU und Speicher als Verlauf, kein Netzwerk. Den Speicher kennt AWS nur, wenn auf der Instanz der CloudWatch Agent läuft. Fehlt er, steht das statt der Kurve da |
+| Entwürfe für Lambda, EC2 und ECR | Am 27.12.2026 freigegeben. Gebaut wird in der Reihenfolge Lambda, ECR, EC2 |
+| Registry | Beides kommt vor: eine gemeinsame Registry für DEV und PROD und eine je Account. Die App erkennt den Fall je Repository |
+| Aktionen für Lambda, EC2 und ECR | Funktion aufrufen, Instanz starten, stoppen und neu starten, Images löschen. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Lambda, EC2 und ECR in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services und Log-Gruppen aller Stages und Executions über ihre ID |
+| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen und Log-Gruppen aller Stages und Executions über ihre ID |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -52,6 +58,8 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Fehler in Logs anspringen | macOS: ⌘G und ⇧⌘G, Apples Kürzel für die nächste und vorherige Fundstelle. Windows und Linux: F8 und Umschalt+F8. Beide stehen im Menü „Logs“ |
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
+| Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen und Lambda-Aufrufe und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -125,6 +133,64 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
   Secrets sind dabei nach Namen geordnet. Angaben, die sich in jeder Revision unterscheiden, sind ausgelassen.
 - **ECS-Service:** Frühere Deployments kommen aus `ListServiceDeployments`, CPU und Speicher aus CloudWatch-Metriken.
 
+### Lambda
+
+- **Kennzahlen:** `GetMetricData` liefert Aufrufe, Fehler, Dauer und Drosselung für alle Funktionen einer Liste in wenigen
+  Abfragen. Den belegten Speicher kennt CloudWatch ohne Lambda Insights nicht, er kommt aus den `REPORT`-Zeilen der Logs. In der
+  Liste lädt ihn die App deshalb nur für sichtbare Zeilen.
+- **Aufrufe:** AWS führt keine Liste davon. Die App sucht mit `FilterLogEvents` die `REPORT`-Zeilen, die neuesten zuerst,
+  und lädt schrittweise nach. Solange Seiten fehlen, sagt die Ansicht das.
+- **Fehler eines Aufrufs:** Sicher erkennt die App Timeouts, Abstürze und Fehler in Python, Node.js und Go. Java und andere Runtimes
+  schreiben einen zurückgegebenen Fehler nicht immer ins Log. Solche Aufrufe heißen „Beendet“ statt „Erfolgreich“, die genaue Zahl
+  der Fehler kommt aus CloudWatch. Zählt CloudWatch mehr, als im Log zu erkennen sind, sagt die Ansicht das.
+- **Filter der Aufrufe:** Bei „Fehler“, „Kaltstarts“ oder einer Request-ID lädt die App ältere Aufrufe von selbst nach, bis 50 weitere
+  Treffer da sind, 20.000 Aufrufe durchsucht sind oder der Zeitraum zu Ende ist. Die Suche lässt sich anhalten und fortsetzen.
+- **Kosten:** CloudWatch berechnet jede abgefragte Kennzahl, vier je Funktion. Die App fragt sie deshalb nur alle 5 Minuten ab, den Rest
+  jede Minute.
+- **Zeitraum:** 1 Stunde bis 7 Tage. Er gilt je Stage für die Liste und die Funktion daneben und wird gemerkt.
+- **Spalten der Liste:** Auslöser und Speicher brauchen je Funktion mehrere Abfragen. Die App lädt sie nur für sichtbare Zeilen, und die Suche
+  findet Auslöser nur dort, wo sie schon geladen sind.
+- **Gemeinsame Log-Gruppen:** Mehrere Funktionen können in dieselbe Log-Gruppe schreiben. Der Name im Log-Stream trennt sie.
+- **Noch mit echten Daten zu prüfen:** ob CloudWatch einen Zeitraum von einem Tag ab der angefragten Startzeit rechnet, wie in den
+  Beispielen von AWS, oder ab Mitternacht UTC. Dann würden Median und p95 einen Teil der 24 Stunden auslassen.
+- **Veraltete Runtimes:** AWS liefert das nicht über die API. Die Daten stehen in `internal/lambda/runtimes.go` und sind aus der
+  Dokumentation übernommen, neue Runtimes müssen dort ergänzt werden.
+- **Log eines Aufrufs:** Die Zeilen seines Log-Streams zwischen `START` und `REPORT`. Nach der Request-ID zu suchen reicht nicht,
+  weil eigene Ausgaben sie oft nicht enthalten.
+- **Von der Execution zum Log:** Der Verlauf nennt meistens die Request-ID, wenn der Schritt `lambda:invoke` nutzt. Fehlt sie, zum
+  Beispiel bei Fehlern in Node.js oder wenn die State Machine die Funktion direkt über ihren ARN aufruft, sucht die App über Funktion
+  und Zeit. Sie zeigt das Log nur, wenn genau ein Aufruf passt, sonst sagt sie, dass es nicht eindeutig ist.
+- **Vom Aufruf zur Execution:** Lambda vermerkt das nicht. Die App merkt sich die Request-IDs aus allen Verläufen, die sie gelesen hat,
+  und bietet sonst „Execution suchen“ an, wie bei den ECS-Tasks. Ohne Request-ID im Verlauf findet auch die Suche nichts.
+- **Auslöser:** Aus `ListEventSourceMappings` (SQS, DynamoDB, Kinesis), der Policy der Funktion (S3, SNS, API Gateway,
+  EventBridge) und den Definitionen der State Machines. Nicht zu erkennen sind Zeitpläne des EventBridge Scheduler und State Machines, die
+  den Namen der Funktion erst aus der Eingabe lesen.
+- **Andere Accounts und Regionen:** Ruft eine State Machine dort eine Funktion auf, zeigt die App nur den Schritt, nicht die Funktion.
+- **Aufrufen:** `Invoke` wartet auf die Antwort, bis zu 15 Minuten. Automatische Wiederholungen des SDK sind dafür aus, sonst könnte die
+  Funktion zweimal laufen. Der Aufruf läuft in Go weiter, auch wenn man die Ansicht oder das Fenster wechselt. Die Oberfläche fragt alle
+  20 Sekunden neu nach der Antwort, statt eine Anfrage so lange offen zu halten. Aufgerufen wird immer `$LATEST`. Das Event bleibt für den
+  nächsten Aufruf im Speicher, aber nicht auf der Platte, weil es Geheimnisse enthalten kann.
+
+### ECR
+
+- **Läuft in:** ECS meldet je Container den Digest des Images, Lambda die aufgelöste Adresse. Die App sammelt beides aus allen
+  angemeldeten Stages. Vor dem Bau ist zu prüfen, welchen Digest ECS bei Images für mehrere Plattformen meldet.
+- **Vergleich der Stages:** Die Adresse des Images nennt Account und Repository.
+  Laden beide Stages aus derselben Registry, zählt die App die Images, die dazwischen hochgeladen wurden. Hat jede Stage ihre
+  eigene, sucht sie den Digest aus PROD im gleichnamigen Repository von DEV, danach den Tag. Findet sie beides nicht, steht dort
+  „nicht vergleichbar“ statt einer geratenen Zahl.
+- **Löschen:** Einzelne Images über ihren Digest, zu bestätigen mit dem Namen des Repositorys. Go prüft direkt vorher noch einmal, ob das
+  Image in einer angemeldeten Stage läuft.
+
+### EC2
+
+- **Prüfungen und CPU:** `DescribeInstanceStatus` und CloudWatch. Der Speicher steht im Namespace `CWAgent`. Seine Dimensionen
+  hängen von der Einrichtung des Agents ab, deshalb sucht die App sie mit `ListMetrics`.
+- **Systemprotokoll:** `GetConsoleOutput`. AWS liefert höchstens die letzten 64 KB und nicht immer den neuesten Stand, daher steht die
+  Uhrzeit daneben.
+- **Stoppen:** Die Rückfrage warnt bei einer Auto Scaling Group und bei einem Instance Store, dessen Daten verloren gehen.
+- **Name zum Bestätigen:** Der Tag `Name`, ohne ihn die letzten 8 Zeichen der Instanz-ID.
+
 ## Meilensteine
 
 | # | Inhalt | Fertig, wenn |
@@ -138,6 +204,20 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 | 6 | Tabs, eigene Fenster, geteilte Ansicht, Wiederherstellung, Suche | Nach einem Neustart ist alles wieder offen wie zuvor |
 | 7 | Aktionen: Execution starten, mit gleicher Eingabe neu starten, stoppen, ab Fehler wiederholen; Service deployen, skalieren und auf eine frühere Revision zurücksetzen; Task stoppen | Jede Aktion fragt mit Stage und Ressource nach |
 | 8 | Version 1.0 | Fehler aus dem Alltagstest sind behoben |
+| 9 | Lambda: Liste, Funktion neben der Liste, Aufrufe mit Log, Verbindung zur Execution, Aufrufen | Ein Klick auf einen Lambda-Schritt einer Execution zeigt das Log genau dieses Aufrufs |
+| 10 | ECR: Repositories, Images, Schwachstellen, „Läuft in“, Löschen | Für jedes Repository ist sichtbar, wie weit PROD zurückliegt, bei gemeinsamer und getrennter Registry |
+| 11 | EC2: Instanzen, Prüfungen, CPU und Speicher, Systemprotokoll, Starten, Stoppen, Neu starten | Eine Instanz mit fehlgeschlagener Prüfung ist in der Liste erkennbar, ihr Systemprotokoll steht daneben |
+
+Die Meilensteine 9 bis 11 laufen in denselben Schritten ab, jeder Schritt ergibt einen eigenen Commit:
+
+1. Go-Paket mit Liste und Details, zuerst die Tests mit nachgebautem AWS. Prüfung: Seiten, Drosselung, fehlende Rechte und
+   abgelaufene Anmeldung sind abgedeckt.
+2. Liste und Details in der Oberfläche, samt Seitenleiste, Suche, Favoriten, Vergleich und gemerkten Filtern. Prüfung: Nach einem
+   Neustart ist alles wieder da, in beiden Stilen, hell und dunkel, auf Deutsch und Englisch.
+3. Verbindungen zu den anderen Diensten. Prüfung: der Satz unter „Fertig, wenn“.
+4. Aktionen mit Rückfrage. Prüfung: Go lehnt sie bei „nur lesen“ und bei falschem Namen ab.
+
+Jeder Schritt endet mit Code-Review. Neue Rechte kommen in die Liste im README.
 
 Release und Update kommen bewusst früh, damit jede weitere Version schon über diesen Weg verteilt wird. Nach
 jeder Code-Änderung folgt ein Code-Review.
@@ -208,4 +288,6 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 
 ## Offene Fragen
 
-Derzeit keine.
+- **Laufende Images löschen:** Soll die App das ganz verweigern oder nur warnen? Vorschlag: verweigern, weil neue Tasks sonst nicht
+  mehr starten. Die Rückfrage zum Löschen ist noch nicht entworfen.
+- **Version 1.0:** Erscheint sie vor Lambda, ECR und EC2 oder erst mit ihnen?

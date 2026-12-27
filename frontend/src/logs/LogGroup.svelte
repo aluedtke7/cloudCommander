@@ -13,6 +13,7 @@
   import { resourceOf } from "../lib/routes";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { useNavigation } from "../lib/workspace.svelte";
+  import { LogLines } from "./logLines.svelte";
   import LogView from "./LogView.svelte";
 
   /** The streams of a log group, and the lines of one of them. */
@@ -84,7 +85,7 @@
       {#key shown}
         <div class="panel lines">
           <div class="bar"><strong>Log</strong><code>{shown}</code></div>
-          <LogView {stage} findSources={findSources(shown)} name={fileName} ended={undefined} />
+          <LogView {stage} open={(pane) => new LogLines(stage.id, findSources(shown), () => undefined, pane)} name={fileName} />
         </div>
       {/key}
     {/if}

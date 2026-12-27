@@ -19,6 +19,14 @@ const maxLines = 50_000;
 
 type Cursor = { index: number; stream: Stream; older: string; newer: string; oldest: number; complete: boolean };
 
+/** What reads the lines that a LogView shows. */
+export type LogReader = Pick<
+  LogLines,
+  | "sources" | "lines" | "error" | "loading" | "loadingOlder" | "live" | "trimmed"
+  | "readable" | "followed" | "following" | "savable"
+  | "start" | "stop" | "retry" | "setLive" | "loadOlder" | "hasOlder"
+>;
+
 /** The lines of one or more log streams, which it follows while something may still write to them. */
 export class LogLines {
   sources = $state.raw<LogSource[]>([]);
@@ -31,6 +39,8 @@ export class LogLines {
   live = $state(true);
   /** Whether old lines were dropped to save memory. */
   trimmed = $state(false);
+  /** Whether the streams can be saved as a whole. */
+  readonly savable: boolean = true;
   /** The indexes of the sources that have older lines. */
   #older = $state.raw<number[]>([]);
   #cursors: Cursor[] = [];

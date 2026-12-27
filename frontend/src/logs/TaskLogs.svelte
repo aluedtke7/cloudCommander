@@ -2,6 +2,7 @@
   import { Service, type TaskRef } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import { nameOf } from "../lib/format";
+  import { LogLines } from "./logLines.svelte";
   import LogView from "./LogView.svelte";
 
   /** Shows what the containers of ECS tasks write, and follows them while they run. */
@@ -24,4 +25,4 @@
   );
 </script>
 
-<LogView {stage} findSources={() => Service.LogSources(stage.id, tasks)} {name} {ended} {stateMachine} />
+<LogView {stage} open={(pane) => new LogLines(stage.id, () => Service.LogSources(stage.id, tasks), () => ended, pane)} {name} {stateMachine} />

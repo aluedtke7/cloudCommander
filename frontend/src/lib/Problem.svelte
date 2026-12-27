@@ -2,12 +2,12 @@
   import Button from "./Button.svelte";
   import { t } from "./preferences.svelte";
 
-  /** Something that could not be loaded. */
-  let { error, retry }: { error: string; retry: () => void } = $props();
+  /** Something that has failed. Unless the title says otherwise, it could not be loaded. */
+  let { error, title = t("problem.title"), retry }: { error: string; title?: string; retry: () => void } = $props();
 </script>
 
 <div role="alert">
-  <p><strong>{t("problem.title")}</strong><br />{error}</p>
+  <p><strong>{title}</strong><br />{error}</p>
   <Button onclick={retry}>{t("problem.retry")}</Button>
 </div>
 

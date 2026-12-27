@@ -11,6 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.1
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.109.2
 	github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2 v1.68.3
+	github.com/aws/aws-sdk-go-v2/service/lambda v1.122.2
 	github.com/aws/aws-sdk-go-v2/service/sfn v1.55.3
 	github.com/aws/aws-sdk-go-v2/service/sso v1.41.3
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.3

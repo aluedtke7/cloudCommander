@@ -165,7 +165,7 @@
       <div class="panel wide">
         <div class="bar"><strong>Tasks</strong></div>
         <div class="scroll">
-          <TaskTable {tasks} bind:selected={selection.arn} />
+          <TaskTable name={arn} {stage} {tasks} bind:selected={selection.arn} />
           {#if !tasks.length}<p>{t("tasks.noneInCluster")}</p>{/if}
         </div>
       </div>

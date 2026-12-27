@@ -10,6 +10,7 @@
   import { offerPlaces } from "../lib/placeMenu";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
+  import { follow, neighbour, RowCursor, rowKeys } from "../lib/rowKeys.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { resourceOf } from "../lib/routes";
@@ -103,6 +104,7 @@
   onDestroy(() => clearTimeout(timer));
 
   function select(e: Execution, clicks: number) {
+    cursor.stop();
     if (!selected) preview = false;
     list.selected = e.arn;
     clearTimeout(timer);
@@ -118,6 +120,18 @@
       },
       clicks ? 300 : 0,
     );
+  }
+
+  const cursor = new RowCursor();
+  onDestroy(() => cursor.stop());
+  /** The ARN of the marked execution. It is shown once the key rests. */
+  const marked = $derived(cursor.pending || list.selected);
+
+  function step(direction: 1 | -1) {
+    const next = neighbour(executions, executions.find((e) => e.arn === marked), direction);
+    if (!next) return;
+    hover.close();
+    cursor.moveTo(next.arn, () => select(next, 0));
   }
 
   function showSelected() {
@@ -172,7 +186,7 @@
   {#if list.error}<Problem error={list.error} retry={() => list.refresh()} />{/if}
   <div class="panel">
     {#if list.filter}<ExecutionFilters {list} />{/if}
-    <div class="scroll" bind:this={scroll} bind:clientWidth={width} {onscroll}>
+    <div class="scroll" bind:this={scroll} bind:clientWidth={width} {onscroll} {@attach rowKeys(`executions|${stage.id}|${stateMachine}`, step)}>
       <table class={{ compact }} style:min-width="{compact ? 400 : nameWidth + otherColumns}px">
         <thead>
           <tr>
@@ -194,7 +208,7 @@
         <tbody>
           {#each executions as e (e.arn)}
             <tr
-              class={{ selected: e === selected }}
+              class={{ selected: e.arn === marked }}
               onclick={(event) => select(e, event.detail)}
               ondblclick={() => open(e)}
               oncontextmenu={(event) => offerPlaces(event, routeOf(e))}
@@ -202,10 +216,11 @@
               onmouseleave={() => hover.leave()}
               onmousedown={() => hover.dismiss(e.arn)}
               {@attach visible(e)}
+              {@attach e.arn === cursor.pending && follow}
             >
               <td><StatusLabel status={e.status} />{#if compact}<small>{lasted(e)}</small>{/if}</td>
               <td class="name">
-                <button type="button" aria-pressed={e === selected}>
+                <button type="button" aria-pressed={e.arn === marked}>
                   {shortName(e.name)}
                 </button>
                 {#if compact}<small>{dateTime(new Date(e.started), language)}</small>{/if}

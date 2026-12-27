@@ -1,18 +1,26 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import type { Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
+  import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import { dateTime, nameOf } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { lasted } from "../lib/localized";
   import { preferences, t } from "../lib/preferences.svelte";
+  import { follow, neighbour, RowCursor, rowKeys } from "../lib/rowKeys.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import type { Origins } from "./origins.svelte";
   import { size, starter } from "./tasks";
 
   let {
+    stage,
+    name,
     tasks,
     selected = $bindable(),
     origins,
   }: {
+    stage: Stage;
+    /** The ARN of the cluster or service the tasks belong to. */
+    name: string;
     tasks: Task[];
     /** The ARN of a task. */
     selected: string;
@@ -20,10 +28,25 @@
     origins?: Origins;
   } = $props();
 
+  const cursor = new RowCursor();
+  onDestroy(() => cursor.stop());
+  /** The ARN of the marked task. Its logs are shown once the key rests. */
+  const marked = $derived(cursor.pending || selected);
+
+  function step(direction: 1 | -1) {
+    const next = neighbour(tasks, tasks.find((task) => task.arn === marked), direction);
+    if (next) cursor.moveTo(next.arn, () => (selected = next.arn));
+  }
+
+  function choose(task: Task) {
+    cursor.stop();
+    selected = task.arn;
+  }
+
   const language = $derived(preferences.view.activeLanguage);
 </script>
 
-<table>
+<table {@attach rowKeys(`tasks|${stage.id}|${name}`, step)}>
   <thead>
     <tr>
       <th class="id">Task</th>
@@ -37,9 +60,9 @@
   </thead>
   <tbody>
     {#each tasks as task (task.arn)}
-      <tr class={{ selected: task.arn === selected }} onclick={() => (selected = task.arn)}>
+      <tr class={{ selected: task.arn === marked }} onclick={() => choose(task)} {@attach task.arn === marked && follow}>
         <td class="mono">
-          <button type="button" title={task.arn} aria-pressed={task.arn === selected}>{nameOf(task.arn).slice(0, 8)}</button>
+          <button type="button" title={task.arn} aria-pressed={task.arn === marked}>{nameOf(task.arn).slice(0, 8)}</button>
         </td>
         <td><StatusLabel status={task.state} title={task.reason} /></td>
         <td title={task.definition}>{task.definition}</td>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Clipboard, System, type CancellablePromise } from "@wailsio/runtime";
+  import { Clipboard, System } from "@wailsio/runtime";
   import { onDestroy, tick, untrack } from "svelte";
   import type { LogSource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import { Service as Logs } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/logs";
@@ -12,37 +12,36 @@
   import Pill from "../lib/Pill.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
+  import { rowKeys } from "../lib/rowKeys.svelte";
   import { stages } from "../lib/stages.svelte";
-  import { usePane } from "../lib/workspace.svelte";
+  import { usePane, type Pane } from "../lib/workspace.svelte";
   import { findJson } from "./entryJson";
   import JsonDialog from "./JsonDialog.svelte";
   import { findLevel, type Level, type LogLine } from "./lines";
-  import { LogLines, maxStreams } from "./logLines.svelte";
+  import { maxStreams, type LogReader } from "./logLines.svelte";
   import { logSaving } from "./logSaving.svelte";
   import { useLogMenu, type LogCommand } from "./menu.svelte";
   import SaveLog from "./SaveLog.svelte";
 
-  /** Shows log streams, and follows them while something may still write to them. */
+  /** Shows log lines, and new ones while something may still write them. */
   let {
     stage,
-    findSources,
+    open,
     name,
-    ended,
     stateMachine,
   }: {
     stage: Stage;
-    findSources: () => CancellablePromise<LogSource[] | null>;
+    /** Creates what reads the lines. */
+    open: (pane: Pane) => LogReader;
     /** How to name a file with these logs. */
     name: string;
-    /** When the last source ended, or undefined while one may still write. */
-    ended: Date | undefined;
     /** The ARN of the state machine that remembers which container the user has chosen. */
     stateMachine?: string;
   } = $props();
 
   // The parent creates a new view for other sources.
   // svelte-ignore state_referenced_locally
-  const logs = new LogLines(stage.id, findSources, () => ended, usePane());
+  const logs = open(usePane());
   untrack(() => logs.start());
   onDestroy(() => {
     logs.stop();
@@ -211,14 +210,16 @@
     if (index >= 0) goTo(index, "center");
   }
 
-  /** Shows the previous or next line in the dialog. */
-  async function stepOpened(direction: 1 | -1) {
+  /** Goes to the previous or next line. Without a marked one, it begins with those on the screen. */
+  async function stepLine(direction: 1 | -1) {
     if (logs.loadingOlder) return; // a held key repeats faster than lines are loaded
-    const from = found.findIndex((l) => l.id === opened?.id);
-    // The line may have left at the top, and everything before it.
-    if (from < 0 && direction < 0) return;
+    const at = found.findIndex((l) => l.id === current);
+    // The line in the dialog may have left at the top, and everything before it.
+    if (at < 0 && opened && direction < 0) return;
+    const wasOpen = !!opened;
+    const from = at < 0 && !opened ? origin(direction) : at;
     const index = await seek(from, direction, (from) => (found[from + direction] ? from + direction : -1));
-    if (index >= 0 && opened) goTo(index, "nearest");
+    if (index >= 0 && wasOpen === !!opened) goTo(index, "nearest");
   }
 
   const marked = $derived(found.find((l) => l.id === current));
@@ -318,7 +319,7 @@
     <span class="muted" role="status">
       {t(query || only !== undefined ? "logs.countOf" : "logs.count", { count: number(found.length), total: number(logs.lines.length) })}
     </span>
-    <SaveLog disabled={!savable.length} onsave={save} />
+    {#if logs.savable}<SaveLog disabled={!savable.length} onsave={save} />{/if}
     {#if !logs.live}
       <Button onclick={() => logs.setLive(true)}>{t("logs.resume")}</Button>
     {:else if following}
@@ -332,13 +333,14 @@
   <div
     class="lines"
     bind:this={scroll}
-    onscroll={() => (atEnd = !jumping && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 30)}
+    {@attach rowKeys(`log|${name}`, stepLine)}
+    onscroll={({ currentTarget: c }) => (atEnd = !jumping && c.scrollHeight - c.scrollTop - c.clientHeight < 30)}
   >
     {#each problems as p (p.task + p.container)}
       <p>{t(`logs.problem.${p.problem}` as Key, { container: p.container })}</p>
     {/each}
     {#if logs.readable.length > maxStreams}<p>{t("logs.limited", { count: String(maxStreams) })}</p>{/if}
-    {#if logs.trimmed}
+    {#if logs.trimmed && found.length <= limit}
       <p>{t("logs.trimmed")}</p>
     {:else if logs.lines.some((l) => only === undefined || l.source === only)}
       {const atStart = $derived(found.length <= limit && !logs.hasOlder(only))}
@@ -373,7 +375,7 @@
 </div>
 
 {#if opened}
-  <JsonDialog line={opened} time={new Date(opened.time).toLocaleString(language)} onstep={stepOpened} onclose={() => (opened = undefined)} />
+  <JsonDialog line={opened} time={new Date(opened.time).toLocaleString(language)} onstep={stepLine} onclose={() => (opened = undefined)} />
 {/if}
 
 <style>

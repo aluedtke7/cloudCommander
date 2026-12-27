@@ -26,6 +26,8 @@
     sidebar: "M2.2 3.2h11.6v9.6H2.2zM6.2 3.2v9.6",
     lines: "M2.6 4h10.8M2.6 8h10.8M2.6 12h7",
     star: "M8 2l1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.2l-3.7 2.1.8-4.1L2 6.3l4.2-.5z",
+    lambda: "M4 2.6h1.5c.6 0 1 .3 1.2.9l3.2 9c.2.6.6.9 1.2.9H12M7.3 6.4L4 13.4",
+    bolt: "M9 1.8L3.6 9H8l-1 5.2L12.4 7H8z",
     download: "M8 2.2v7.6M4.8 6.8L8 10l3.2-3.2M2.6 13.4h10.8",
   };
   export type IconName = keyof typeof paths;

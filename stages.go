@@ -8,6 +8,7 @@ import (
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
+	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/secret"
 	"github.com/aluedtke7/cloudCommander/internal/signin"
@@ -74,7 +75,11 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without chosen containers", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs), filepath.Join(configDir, "favourites.json"),
+	functions, err := lambda.New(service.Config, service.Allow, filepath.Join(configDir, "lambda-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without Lambda filters", "error", err)
+	}
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -84,6 +89,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(stepFunctions))
 	app.RegisterService(application.NewService(containers))
 	app.RegisterService(application.NewService(containerLogs))
+	app.RegisterService(application.NewService(functions))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)
 	})

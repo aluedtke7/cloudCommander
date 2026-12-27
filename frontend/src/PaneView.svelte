@@ -12,6 +12,8 @@
   import { shownRoute, stages } from "./lib/stages.svelte";
   import { describePane } from "./lib/tabs";
   import { providePane, type Pane } from "./lib/workspace.svelte";
+  import Functions from "./lambda/Functions.svelte";
+  import FunctionView from "./lambda/FunctionView.svelte";
   import LogGroup from "./logs/LogGroup.svelte";
   import LogGroups from "./logs/LogGroups.svelte";
   import LogPage from "./logs/LogPage.svelte";
@@ -39,7 +41,7 @@
   }
   const view = $derived(stages.views.find((v) => v.stage.id === route?.stageId));
   // Looking at the data of a step does not leave the execution, nor does another stream leave the log group.
-  const place = $derived(JSON.stringify({ ...route, data: undefined, stream: undefined }));
+  const place = $derived(JSON.stringify({ ...route, data: undefined, step: undefined, invocation: undefined, stream: undefined }));
 </script>
 
 {#snippet tools()}
@@ -88,7 +90,7 @@
       {:else if route.view === "executions"}
         <Executions stage={view.stage} stateMachine={route.stateMachine} />
       {:else if route.view === "execution"}
-        <Execution stage={view.stage} execution={route.execution} data={route.data} />
+        <Execution stage={view.stage} execution={route.execution} data={route.data} step={route.step} invocation={route.invocation} />
       {:else if route.view === "clusters"}
         <Clusters stage={view.stage} />
       {:else if route.view === "cluster"}
@@ -97,6 +99,10 @@
         <ServiceView stage={view.stage} cluster={route.cluster} service={route.service} />
       {:else if route.view === "revisions"}
         <RevisionView stage={view.stage} cluster={route.cluster} service={route.service} deployed={route.deployed} />
+      {:else if route.view === "functions"}
+        <Functions stage={view.stage} />
+      {:else if route.view === "function"}
+        <FunctionView stage={view.stage} function={route.function} />
       {:else if route.view === "logs"}
         <LogPage stage={view.stage} target={route.target} />
       {:else if route.view === "logGroups"}

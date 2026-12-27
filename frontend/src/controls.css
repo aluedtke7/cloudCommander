@@ -124,6 +124,11 @@ select.control:has(option[value=""]:checked) {
   white-space: nowrap;
 }
 
+/* The header of the table covers what scrolls below it. */
+.panel tbody tr {
+  scroll-margin-top: 32px;
+}
+
 .panel tbody tr:hover {
   background: var(--selected);
 }

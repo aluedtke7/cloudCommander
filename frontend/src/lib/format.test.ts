@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bytes, roleOf, accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName } from "./format";
+import { bytes, roleOf, accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName, milliseconds } from "./format";
 import { regionOptions } from "./regions";
 
 test("groups account IDs", () => {
@@ -65,4 +65,8 @@ test("names who is signed in", () => {
   expect(roleOf(`${session}deploy_team/anna`)).toBe("deploy_team");
   expect(roleOf("arn:aws:iam::111122223333:user/anna")).toBe("anna");
   expect(roleOf("arn:aws:iam::111122223333:root")).toBe("arn:aws:iam::111122223333:root");
+});
+
+test("writes very short durations in milliseconds", () => {
+  expect([0.4, 9.84, 198.4, 999.4, 999.6, 11_400].map((ms) => milliseconds(ms, "de"))).toEqual(["0,4 ms", "9,8 ms", "198 ms", "999 ms", "1,0 s", "11 s"]);
 });

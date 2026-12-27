@@ -17,6 +17,7 @@
   import ExecutionActions from "./ExecutionActions.svelte";
   import { allStates, countStates, layout } from "./flow";
   import FlowView from "./FlowView.svelte";
+  import InvocationLogs from "./InvocationLogs.svelte";
   import { forgetList } from "./list.svelte";
   import { Settling } from "./settling";
   import StepData from "./StepData.svelte";
@@ -33,11 +34,17 @@
     stage,
     execution: arn,
     data,
+    step,
+    invocation,
   }: {
     stage: Stage;
     execution: string;
     /** The step whose input and output to show instead of the flow. */
     data: string | undefined;
+    /** The step to begin with. */
+    step?: string;
+    /** The number of its invocation whose log to show first. */
+    invocation?: number;
   } = $props();
 
   /** From this size on, the flow joins unremarkable steps. */
@@ -46,12 +53,19 @@
   let detail = $state.raw<Detail>();
   let error = $state("");
   let loading = $state(false);
-  let selected = $state("");
+  // svelte-ignore state_referenced_locally
+  let selected = $state(step ?? "");
+  $effect(() => {
+    if (step) selected = step;
+    if (step && invocation !== undefined) logInvocation = { step, index: invocation };
+  });
   let mode = $state<"graph" | "timeline" | "events">("graph");
   let open = $state.raw(new Set<string>());
   let expanded = $state(false);
   /** The ARN of the task whose logs are shown. */
   let logTask = $state("");
+  /** The number of the invocation whose log is shown, or undefined for the most relevant one. */
+  let logInvocation = $state.raw<{ step: string; index: number }>();
   let logsOpen = $state(true);
   /** Remembers the size of the graph, for all state machines. */
   const graphSize = "execution.graphSize";
@@ -71,12 +85,18 @@
   const chosen = $derived(states.find((s) => s.state.name === selected)?.state);
   const chosenTasks = $derived(steps.get(selected)?.tasks ?? []);
   const shownTask = $derived(chosenTasks.find((task) => task.arn === logTask) ?? mostRelevant(chosenTasks));
+  const invocations = $derived(steps.get(selected)?.invocations ?? []);
+  const shownInvocation = $derived.by(() => {
+    if (logInvocation?.step === selected && invocations[logInvocation.index]) return logInvocation.index;
+    return invocations.indexOf(mostRelevant(invocations)!);
+  });
   const graph = $derived(
     detail && layout(detail.flow, { steps, open, group: !expanded && countStates(detail.flow) > large, selected }),
   );
-  // Another task may become more relevant while the user reads.
+  // Another one may become more relevant while the user reads.
   $effect(() => {
     if (shownTask) logTask = shownTask.arn;
+    if (shownInvocation >= 0) logInvocation = { step: selected, index: shownInvocation };
   });
 
   async function load() {
@@ -125,6 +145,11 @@
     call = undefined;
     request?.cancel();
   });
+
+  function showInvocation(index: number) {
+    logInvocation = { step: selected, index };
+    logsOpen = true;
+  }
 
   function showLogs(task: string) {
     logTask = task;
@@ -217,6 +242,7 @@
               {detail}
               ondata={() => showData(selected)}
               onlogs={(task) => showLogs(task.arn)}
+              oninvocation={showInvocation}
             />
           {/key}
         {/if}
@@ -225,6 +251,12 @@
         <div class="logs">
           <StepLogs {stage} {detail} step={steps.get(selected)!} task={shownTask} onchoose={showLogs} onclose={() => (logsOpen = false)} />
         </div>
+      {:else if shownInvocation >= 0 && logsOpen && mode !== "events"}
+        {#key `${selected}|${shownInvocation}`}
+          <div class="logs">
+            <InvocationLogs {stage} {detail} step={steps.get(selected)!} index={shownInvocation} onchoose={showInvocation} onclose={() => (logsOpen = false)} />
+          </div>
+        {/key}
       {/if}
     {/if}
   {:else if !error}

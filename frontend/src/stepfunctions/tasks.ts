@@ -1,4 +1,4 @@
-import type { Detail, State, Step, Task, TaskCounts } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
+import type { Detail, Invocation, State, Step, Task, TaskCounts } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
 import { executionName, taskName } from "../lib/format";
 import type { LogTarget } from "../lib/navigation.svelte";
 
@@ -41,8 +41,8 @@ export function runsInMapRun(states: Listed[], name: string): boolean {
   return false;
 }
 
-/** The task whose logs most likely matter. */
-export function mostRelevant(tasks: Task[]): Task | undefined {
+/** The task or invocation whose logs most likely matter. */
+export function mostRelevant<T extends { state: string }>(tasks: T[]): T | undefined {
   return tasks.find((t) => t.state === "failed") ?? tasks.find((t) => t.state === "running") ?? tasks.at(-1);
 }
 
@@ -55,4 +55,26 @@ export function logTarget({ stateMachine, execution }: Detail, step: string, tas
     stateMachine,
     ...(task.stopped && { ended: task.stopped }),
   };
+}
+
+/** Names an invocation as briefly as possible. The history does not always tell its ID. */
+export function invocationName({ requestId }: Invocation, index: number): string {
+  return requestId ? requestId.slice(0, 8) : `#${index + 1}`;
+}
+
+/**
+ * Returns the ARN of a function that a state machine calls by its name or ARN.
+ * It is empty if the function belongs to another account or region, where the
+ * app cannot look.
+ */
+export function functionArn(name: string, execution: string): string {
+  const [, partition, , region, account] = execution.split(":");
+  const home = `arn:${partition}:lambda:${region}:${account}:function:`;
+  if (!name) return "";
+  return name.includes(":") ? (name.startsWith(home) ? name : "") : home + name;
+}
+
+/** Whether the log of an invocation may still arrive in CloudWatch. */
+export function mayStillAppear({ state, stopped, started }: Pick<Invocation, "stopped" | "started"> & { state: string }, now: number): boolean {
+  return state === "running" || now - new Date(stopped ?? started).getTime() < 120_000;
 }

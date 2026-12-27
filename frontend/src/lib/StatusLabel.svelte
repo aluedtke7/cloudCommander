@@ -35,6 +35,16 @@
     ROLLBACK_IN_PROGRESS: ["refresh", "bad"],
     ROLLBACK_SUCCESSFUL: ["cross", "bad"],
     ROLLBACK_FAILED: ["cross", "bad"],
+    // Lambda functions and their invocations.
+    active: ["ok", "ok"],
+    creating: ["clock", "run"],
+    updating: ["refresh", "run"],
+    inactive: ["dashed", "idle"],
+    functionFailed: ["cross", "bad"],
+    updateFailed: ["cross", "bad"],
+    "invocation.ended": ["ok", "idle"],
+    "invocation.failed": ["cross", "bad"],
+    "invocation.timeout": ["clock", "bad"],
   };
 </script>
 

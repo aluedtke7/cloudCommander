@@ -23,6 +23,12 @@ export function duration(milliseconds: number, language: string): string {
   return `${s} s`;
 }
 
+/** Writes a duration that may be very short, such as "198 ms". */
+export function milliseconds(value: number, language: string): string {
+  if (Math.round(value) >= 1000) return duration(value, language);
+  return `${value.toLocaleString(language, { maximumFractionDigits: value < 10 ? 1 : 0 })} ms`;
+}
+
 /** Writes a point in time in the zone of the computer. */
 export function dateTime(date: Date, language: string, seconds = false): string {
   return date.toLocaleString(language, {

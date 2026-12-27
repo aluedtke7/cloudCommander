@@ -5,6 +5,7 @@
   import { localInput } from "../lib/format";
   import type { Key } from "../lib/i18n";
   import Icon from "../lib/Icon.svelte";
+  import { period as periodText } from "../lib/localized";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import { period } from "./filter";
@@ -22,12 +23,6 @@
   ];
   const day = 24;
   const ranges = [1, 3, 6, 12, day, 2 * day, 3 * day, 7 * day, 14 * day, 30 * day, 60 * day, 90 * day];
-
-  function rangeText(hours: number): string {
-    if (hours === 1) return t("filter.hour");
-    if (hours <= day) return t("filter.hours", { count: String(hours) });
-    return t("filter.days", { count: String(hours / day) });
-  }
 
   /** The period the user is choosing, as values of the inputs. */
   // svelte-ignore state_referenced_locally
@@ -89,7 +84,7 @@
   <label class="chip on">
     {t("filter.range")}
     <select value={draft ? "custom" : String(list.filter.hours)} onchange={(e) => chooseRange(e.currentTarget.value)}>
-      {#each ranges as hours (hours)}<option value={String(hours)}>{rangeText(hours)}</option>{/each}
+      {#each ranges as hours (hours)}<option value={String(hours)}>{periodText(hours)}</option>{/each}
       <option value="custom">{t("filter.custom")}</option>
     </select>
   </label>

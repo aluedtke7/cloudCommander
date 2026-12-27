@@ -3,12 +3,13 @@ package stepfunctions
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/sfn/types"
 )
 
-// Origin says what started an ECS task.
+// Origin says what started an ECS task or a Lambda function.
 type Origin struct {
 	// Execution is an ARN. It is empty if the origin is unknown.
 	Execution string `json:"execution"`
@@ -28,8 +29,8 @@ const (
 
 func originKey(stageID, task string) string { return stageID + "|" + task }
 
-// learnOrigins remembers which tasks an execution has started. ECS does not
-// tell, and AWS has no way to ask for it.
+// learnOrigins remembers which tasks and functions an execution has started.
+// ECS and Lambda do not tell, and AWS has no way to ask for it.
 func (s *Service) learnOrigins(stageID, execution string, visits []*visit) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -41,11 +42,15 @@ func (s *Service) learnOrigins(stageID, execution string, visits []*visit) {
 			for _, t := range c.tasks {
 				s.origins[originKey(stageID, t.ARN)] = Origin{execution, v.state}
 			}
+			if c.invocation != nil && c.invocation.RequestID != "" {
+				s.origins[originKey(stageID, c.invocation.RequestID)] = Origin{execution, v.state}
+			}
 		}
 	}
 }
 
-// Origins returns what is already known about the origin of ECS tasks, by ARN.
+// Origins returns what is already known about the origin of ECS tasks, by ARN,
+// and of Lambda invocations, by request ID.
 func (s *Service) Origins(stageID string, tasks []string) map[string]Origin {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -66,8 +71,8 @@ type OriginSearch struct {
 	Complete bool `json:"complete"`
 }
 
-// FindOrigin looks for the execution that started a task at the given time. It
-// reads the histories of all executions that were running then.
+// FindOrigin looks for the execution that started a task or an invocation at the
+// given time. It reads the histories of all executions that were running then.
 func (s *Service) FindOrigin(ctx context.Context, stageID, task string, created time.Time) (OriginSearch, error) {
 	client, err := s.client(stageID)
 	if err != nil {
@@ -76,6 +81,10 @@ func (s *Service) FindOrigin(ctx context.Context, stageID, task string, created 
 	machines, err := s.StateMachines(ctx, stageID)
 	if err != nil {
 		return OriginSearch{}, err
+	}
+	starts := State.invokesFunction
+	if strings.HasPrefix(task, "arn:") {
+		starts = State.startsTasks
 	}
 	search := originSearch{service: s, client: client, stageID: stageID, task: task, created: created, complete: true}
 	for _, machine := range machines {
@@ -87,7 +96,7 @@ func (s *Service) FindOrigin(ctx context.Context, stageID, task string, created 
 			search.complete = false
 			continue
 		}
-		if !flow.contains(State.startsTasks) {
+		if !flow.contains(starts) {
 			continue
 		}
 		origin, err := search.in(ctx, machine.ARN)

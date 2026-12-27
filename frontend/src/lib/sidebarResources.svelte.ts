@@ -3,11 +3,11 @@ import { Kind, Service, type Resource } from "../../bindings/github.com/aluedtke
 import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
 import { Loader } from "./loader.svelte";
 
-const kinds = [Kind.StateMachine, Kind.Cluster];
+const kinds = [Kind.StateMachine, Kind.Cluster, Kind.Function];
 
 type List = { stageId: string; kind: Kind; loader: Loader<Resource[] | null> };
 
-/** The state machines and clusters that the sidebar lists below their services. */
+/** The resources that the sidebar lists below their services. */
 export class SidebarResources {
   #lists = new SvelteMap<string, List>();
 

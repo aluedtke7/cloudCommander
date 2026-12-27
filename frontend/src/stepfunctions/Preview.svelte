@@ -133,6 +133,7 @@
               step={steps.get(chosen.name)!}
               {detail}
               onlogs={(task) => navigation.go({ stageId: stage.id, view: "logs", target: logTarget(detail!, chosen.name, task) })}
+              oninvocation={(invocation) => navigation.go({ stageId: stage.id, view: "execution", execution: execution.arn, step: chosen.name, invocation })}
             />
           </div>
         {/key}

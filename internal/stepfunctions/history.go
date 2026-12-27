@@ -36,6 +36,7 @@ type call struct {
 	succeeded       bool
 	tasks           []Task
 	executions      []string // ARNs of started executions
+	invocation      *Invocation
 }
 
 // waits reports whether the call lasts as long as the job it has started.
@@ -199,10 +200,11 @@ func (v *visit) apply(event *types.HistoryEvent, at time.Time) {
 	}
 	switch event.Type {
 	case types.HistoryEventTypeTaskScheduled, types.HistoryEventTypeLambdaFunctionScheduled, types.HistoryEventTypeActivityScheduled:
-		v.schedule(event.TaskScheduledEventDetails, at)
+		v.schedule(event, at)
 	case types.HistoryEventTypeTaskSubmitted:
 		if d := event.TaskSubmittedEventDetails; d != nil && len(v.calls) > 0 {
 			v.lastCall().read(aws.ToString(d.Output))
+			v.lastCall().answered(aws.ToString(d.Output), at)
 		}
 	case types.HistoryEventTypeTaskSucceeded, types.HistoryEventTypeLambdaFunctionSucceeded, types.HistoryEventTypeActivitySucceeded:
 		v.succeed(event.TaskSucceededEventDetails, at)
@@ -220,9 +222,9 @@ func (v *visit) lastCall() *call { return v.calls[len(v.calls)-1] }
 
 // schedule begins an attempt. The details are missing for Lambda functions
 // called by their ARN, and for activities.
-func (v *visit) schedule(d *types.TaskScheduledEventDetails, at time.Time) {
-	c := &call{scheduled: at}
-	if d != nil {
+func (v *visit) schedule(event *types.HistoryEvent, at time.Time) {
+	c := &call{scheduled: at, invocation: newInvocation(event, at)}
+	if d := event.TaskScheduledEventDetails; d != nil {
 		c.service = strings.TrimPrefix(aws.ToString(d.ResourceType), "aws-sdk:")
 		c.action = aws.ToString(d.Resource)
 	}
@@ -236,8 +238,18 @@ func (v *visit) succeed(d *types.TaskSucceededEventDetails, at time.Time) {
 	}
 	c := v.lastCall()
 	c.succeeded, c.ended = true, at
+	output := ""
 	if d != nil {
-		c.read(aws.ToString(d.Output))
+		output = aws.ToString(d.Output)
+	}
+	c.read(output)
+	c.answered(output, at)
+}
+
+// answered passes on what a Lambda function has returned.
+func (c *call) answered(output string, at time.Time) {
+	if c.invocation != nil {
+		c.invocation.answered(output, at)
 	}
 }
 
@@ -252,6 +264,9 @@ func (v *visit) fail(message, cause string, at time.Time) {
 	c := v.lastCall()
 	c.failed, c.ended = true, at
 	c.read(cause)
+	if c.invocation != nil {
+		c.invocation.failed(cause, at)
+	}
 }
 
 // failure returns the error of an event that reports one. Failed iterations are
@@ -351,6 +366,9 @@ func (c *call) add(t ecsTask) {
 }
 
 func (c *call) setStates(aborted bool) {
+	if c.invocation != nil {
+		c.invocation.close(aborted)
+	}
 	for i := range c.tasks {
 		t := &c.tasks[i]
 		switch {

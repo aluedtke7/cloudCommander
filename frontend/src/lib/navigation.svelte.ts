@@ -16,14 +16,18 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "functions" | "logGroups" }
   | { view: "executions"; stateMachine: string }
-  /** With data, it shows what went into that step and what came out; "" stands for the whole execution. */
-  | { view: "execution"; execution: string; data?: string }
+  /**
+   * With data, it shows what went into that step and what came out; "" stands for the whole execution.
+   * With step, it begins with that step, and with the log of an invocation if that has a number.
+   */
+  | { view: "execution"; execution: string; data?: string; step?: string; invocation?: number }
   | { view: "cluster"; cluster: string }
   | { view: "service"; cluster: string; service: string }
   /** Compares the revisions a service has used, latest first. */
   | { view: "revisions"; cluster: string; service: string; deployed: string[] }
+  | { view: "function"; function: string }
   | { view: "logs"; target: LogTarget }
   /** Without a stream, it shows the latest one. */
   | { view: "logGroup"; group: string; stream?: string }

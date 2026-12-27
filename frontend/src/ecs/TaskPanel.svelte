@@ -1,13 +1,11 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
   import { Service as Containers, type Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
-  import { Service, type OriginSearch } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import ConfirmDialog from "../lib/ConfirmDialog.svelte";
   import { nameOf, taskName } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
-  import { Loader } from "../lib/loader.svelte";
+  import OriginSearch from "../lib/OriginSearch.svelte";
   import PathLabel from "../lib/PathLabel.svelte";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
@@ -36,9 +34,6 @@
     onclose: () => void;
   } = $props();
 
-  const search = new Loader<OriginSearch>();
-  onDestroy(() => search.cancel());
-
   const origin = $derived(origins?.of(task));
   const where = $derived(taskPath(task, origin));
   const refs = $derived([{ arn: task.arn, definition: task.definition }]);
@@ -53,11 +48,6 @@
       .filter(Boolean)
       .join(" · "),
   );
-
-  async function findOrigin() {
-    await search.load(Service.FindOrigin(stage.id, task.arn, task.created));
-    if (search.value?.origin.execution) origins?.remember(task, search.value.origin);
-  }
 
   /** Whether the user is asked about stopping the task. */
   let stopping = $state(false);
@@ -80,20 +70,8 @@
     {#if where.length}<PathLabel parts={where} />{/if}
     <code title={task.arn}>{taskName(task.arn)}</code>
     <StatusLabel status={task.state} />
-    {#if origin}
-      <Button onclick={() => navigation.go({ stageId: stage.id, view: "execution", execution: origin.execution })}>
-        <Icon name="flow" />{t("preview.open")}
-      </Button>
-    {:else if !task.service}
-      {#if search.loading}
-        <span class="muted" role="status">{t("tasks.searching")}</span>
-        <Button onclick={() => search.cancel()}>{t("button.cancel")}</Button>
-      {:else if search.value}
-        <span class="muted">{t(search.value.complete ? "tasks.noOrigin" : "tasks.noOriginYet")}</span>
-      {:else}
-        <Button onclick={findOrigin}>{t("tasks.findOrigin")}</Button>
-      {/if}
-      {#if search.error}<span class="bad" role="alert">{search.error}</span>{/if}
+    {#if origin || !task.service}
+      <OriginSearch stageId={stage.id} id={task.arn} started={task.created} {origin} onfound={(found) => origins?.remember(task, found)} />
     {/if}
     <span class="end"></span>
     {#if stoppable && stage.protection !== Protection.ProtectionReadOnly}
@@ -131,9 +109,6 @@
   }
   .end {
     flex: 1;
-  }
-  .bad {
-    color: var(--bad);
   }
   .reason {
     flex: none;

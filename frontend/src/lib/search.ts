@@ -1,6 +1,6 @@
 import type { Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
 import { nameOf } from "./format";
-import { routeTo, serviceOf } from "./routes";
+import { awsServices, routeTo, serviceOf, type AwsService } from "./routes";
 
 /** A resource with the stage it is in. */
 export type Found = { stageId: string; resource: Resource };
@@ -8,7 +8,7 @@ export type Found = { stageId: string; resource: Resource };
 /** Resources of the same kind and name, one for every stage that has it. */
 export type Hit = { key: string; name: string; places: Found[] };
 
-export type HitGroup = { service: "stepfunctions" | "ecs" | "logs"; hits: Hit[]; more: number };
+export type HitGroup = { service: AwsService; hits: Hit[]; more: number };
 
 /** More rows are no help, a longer query is. */
 const maxHits = 8;
@@ -39,7 +39,7 @@ export function findResources(all: Found[], query: string): HitGroup[] {
   }
   const whole = wanted.join(" ");
   const sorted = [...hits.values()].sort((a, b) => rank(a.name, whole) - rank(b.name, whole) || a.name.localeCompare(b.name));
-  return (["stepfunctions", "ecs", "logs"] as const).flatMap((service) => {
+  return awsServices.flatMap((service) => {
     const own = sorted.filter(({ places: [{ stageId, resource }] }) => serviceOf(routeTo(stageId, resource).view) === service);
     return own.length ? [{ service, hits: own.slice(0, maxHits), more: Math.max(0, own.length - maxHits) }] : [];
   });

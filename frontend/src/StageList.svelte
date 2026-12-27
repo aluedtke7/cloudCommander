@@ -22,9 +22,11 @@
 
   const go = (route: Route) => workspace.tab.pane.navigation.go(route);
   const services = [
-    { service: "stepfunctions", view: "stateMachines", label: "Step Functions", kind: Kind.StateMachine },
-    { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster },
-    { service: "logs", view: "logGroups", label: "CloudWatch Logs", kind: undefined },
+    { service: "stepfunctions", view: "stateMachines", label: "Step Functions", kind: Kind.StateMachine, closed: false },
+    { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster, closed: false },
+    // There are often very many functions.
+    { service: "lambda", view: "functions", label: "Lambda", kind: Kind.Function, closed: true },
+    { service: "logs", view: "logGroups", label: "CloudWatch Logs", kind: undefined, closed: false },
   ] as const;
   /** Stages may have been removed since. */
   const known = $derived(
@@ -73,10 +75,10 @@
     {#if status.state !== State.StateSignedIn}<StageStatus {status} />{/if}
   </button>
   <div class="services">
-    {#each services as { service, view, label, kind } (view)}
+    {#each services as { service, view, label, kind, closed } (view)}
       {const list = $derived(resources.of(stage, kind))}
       {const place = $derived(`${stage.id}|${service}`)}
-      {const open = $derived(!workspace.folded.includes(place))}
+      {const open = $derived(workspace.folded.includes(place) === closed)}
       {const children = $derived(((open && list?.value) || []).map((r) => ({ name: r.name, route: routeTo(stage.id, r) })))}
       <div class="service">
         <button

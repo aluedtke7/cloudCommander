@@ -4,6 +4,7 @@
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import ConfirmDialog from "../lib/ConfirmDialog.svelte";
   import { nameOf, shortName } from "../lib/format";
+  import JsonInput from "../lib/JsonInput.svelte";
   import { Loader } from "../lib/loader.svelte";
   import { t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
@@ -26,7 +27,6 @@
     onclose: () => void;
   } = $props();
 
-  const id = $props.id();
   const name = $derived(nameOf(stateMachine));
   let input = $state("{}");
   const old = new Loader<Data>();
@@ -63,48 +63,7 @@
     {#if old.error}
       <Problem error={old.error} retry={loadInput} />
     {:else}
-      <label for="{id}-input">{t("start.input")}</label>
-      <textarea
-        id="{id}-input"
-        rows="9"
-        spellcheck="false"
-        autocapitalize="off"
-        disabled={running || !ready}
-        aria-invalid={!valid}
-        aria-describedby="{id}-problem"
-        bind:value={input}
-      ></textarea>
-      <span id="{id}-problem" class={{ bad: !valid }} role="status">{t(!ready ? "list.loading" : valid ? "start.valid" : "start.invalid")}</span>
+      <JsonInput label={t("start.input")} disabled={running} loading={!ready} bind:value={input} />
     {/if}
   {/snippet}
 </ConfirmDialog>
-
-<style>
-  label {
-    margin-bottom: -6px;
-  }
-  textarea {
-    min-height: 80px;
-    max-height: 40vh;
-    padding: 8px 10px;
-    resize: vertical;
-    border: 1px solid var(--line);
-    border-radius: min(var(--radius), 8px);
-    background: var(--field);
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 12px;
-    line-height: 1.5;
-  }
-  textarea[aria-invalid="true"] {
-    border-color: var(--bad);
-  }
-  span {
-    margin-top: -6px;
-    color: var(--muted);
-    font-size: 11px;
-  }
-  .bad {
-    color: var(--bad);
-  }
-</style>

@@ -1,5 +1,5 @@
 import { duration } from "./format";
-import { preferences } from "./preferences.svelte";
+import { preferences, t } from "./preferences.svelte";
 import { stages } from "./stages.svelte";
 
 /** Writes a number in the active language. */
@@ -12,4 +12,13 @@ export function lasted({ started, stopped }: { started: string | null; stopped: 
   if (!started) return "";
   const end = stopped ? new Date(stopped).getTime() : stages.now;
   return duration(end - new Date(started).getTime(), preferences.view.activeLanguage);
+}
+
+const day = 24;
+
+/** Writes a period such as "12 hours" or "3 days". */
+export function period(hours: number): string {
+  if (hours === 1) return t("filter.hour");
+  if (hours <= day) return t("filter.hours", { count: String(hours) });
+  return t("filter.days", { count: String(hours / day) });
 }

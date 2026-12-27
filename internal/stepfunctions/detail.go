@@ -46,7 +46,9 @@ type Step struct {
 	// limited too.
 	Executions      []string   `json:"executions"`
 	ExecutionCounts TaskCounts `json:"executionCounts"`
-	MapRun          *MapRun    `json:"mapRun"`
+	// Invocations are the Lambda functions the step has invoked, limited as well.
+	Invocations []Invocation `json:"invocations"`
+	MapRun      *MapRun      `json:"mapRun"`
 }
 
 // MapRun is the run of a distributed Map.
@@ -194,7 +196,7 @@ func steps(ctx context.Context, client api, flow Flow, visits []*visit) ([]Step,
 func waitingSteps(flow Flow) []Step {
 	result := []Step{}
 	for _, state := range flow.States {
-		result = append(result, Step{Name: state.Name, Status: StepWaiting, Next: []string{}, Tasks: []Task{}, Executions: []string{}})
+		result = append(result, Step{Name: state.Name, Status: StepWaiting, Next: []string{}, Tasks: []Task{}, Executions: []string{}, Invocations: []Invocation{}})
 		for _, inner := range state.Flows {
 			result = append(result, waitingSteps(inner)...)
 		}
@@ -247,6 +249,11 @@ func (s *Step) add(v *visit) {
 				task.Output = preview(v.output)
 			}
 			s.Tasks = append(s.Tasks, task)
+		}
+		if c.invocation != nil && len(s.Invocations) < maxListed {
+			invocation := *c.invocation
+			invocation.Run = s.Runs - 1
+			s.Invocations = append(s.Invocations, invocation)
 		}
 		s.Executions = append(s.Executions, c.executions[:min(len(c.executions), maxListed-len(s.Executions))]...)
 	}

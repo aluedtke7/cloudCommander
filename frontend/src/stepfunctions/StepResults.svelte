@@ -1,25 +1,37 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { Detail, State, Step, Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
+  import type { Detail, Invocation, State, Step, Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import { nameOf, shortName } from "../lib/format";
+  import { lasted } from "../lib/localized";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import { useNavigation } from "../lib/workspace.svelte";
   import MapRunList from "./MapRunList.svelte";
   import TaskData from "./TaskData.svelte";
+  import { invocationName } from "./tasks";
 
   const navigation = useNavigation();
-  /** What came out of a step: its error, ECS tasks and executions. The children follow the error. */
+  /** What came out of a step: its error, ECS tasks, Lambda functions and executions. The children follow the error. */
   let {
     stage,
     state,
     step,
     detail,
     onlogs,
+    oninvocation,
     children,
-  }: { stage: Stage; state: State; step: Step; detail: Detail; onlogs: (task: Task) => void; children?: Snippet } = $props();
+  }: {
+    stage: Stage;
+    state: State;
+    step: Step;
+    detail: Detail;
+    onlogs: (task: Task) => void;
+    /** Shows the log of the invocation with this index. */
+    oninvocation: (index: number) => void;
+    children?: Snippet;
+  } = $props();
 
   /** A distributed Map around the step: its tasks are in other executions. */
   const outer = $derived(
@@ -41,6 +53,8 @@
       }
     }
   }
+
+  const tookOf = (i: Invocation) => (i.stopped ? lasted(i) : "");
 
   /** Explains why a task has ended, in the words of ECS. */
   function reason(task: Task): string {
@@ -77,6 +91,17 @@
         {#each ["input", "output"] as const as part (part)}
           <TaskData {stage} execution={detail.execution.arn} step={step.name} {task} {part} />
         {/each}
+      </li>
+    {/each}
+  </ul>
+{/if}
+{#if step.invocations?.length}
+  <h2>{t("function.calls")}</h2>
+  <ul>
+    {#each step.invocations as invocation, index (index)}
+      <li>
+        <div><code title={invocation.requestId}>{invocationName(invocation, index)}</code><StatusLabel status={invocation.state} /><Button onclick={() => oninvocation(index)}>Log</Button></div>
+        <small title={invocation.function}>{nameOf(invocation.function)}{#if tookOf(invocation)}&nbsp;· {tookOf(invocation)}{/if}</small>
       </li>
     {/each}
   </ul>

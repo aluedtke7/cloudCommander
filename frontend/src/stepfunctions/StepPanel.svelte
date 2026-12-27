@@ -2,7 +2,7 @@
   import type { Detail, State, Step, Task } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
-  import { dateTime } from "../lib/format";
+  import { dateTime, nameOf } from "../lib/format";
   import type { Key } from "../lib/i18n";
   import Icon from "../lib/Icon.svelte";
   import { lasted, number } from "../lib/localized";
@@ -18,7 +18,16 @@
     detail,
     ondata,
     onlogs,
-  }: { stage: Stage; state: State; step: Step; detail: Detail; ondata: () => void; onlogs: (task: Task) => void } = $props();
+    oninvocation,
+  }: {
+    stage: Stage;
+    state: State;
+    step: Step;
+    detail: Detail;
+    ondata: () => void;
+    onlogs: (task: Task) => void;
+    oninvocation: (index: number) => void;
+  } = $props();
 
   const language = $derived(preferences.view.activeLanguage);
 </script>
@@ -30,13 +39,17 @@
     <StatusLabel status={step.status} />
   </div>
   <div class="scroll">
-    <StepResults {stage} {state} {step} {detail} {onlogs}>
+    <StepResults {stage} {state} {step} {detail} {onlogs} {oninvocation}>
       <dl>
         <dt>{t("step.type")}</dt>
         <dd>{state.distributed ? "Distributed Map" : state.type}</dd>
         {#if state.service}
           <dt>{t("step.integration")}</dt>
           <dd>{state.service}{state.action && `:${state.action}`}</dd>
+        {/if}
+        {#if state.function}
+          <dt>{t("kind.function")}</dt>
+          <dd title={state.function}>{nameOf(state.function)}</dd>
         {/if}
         {#if step.started}
           <dt>{t("executions.started")}</dt>

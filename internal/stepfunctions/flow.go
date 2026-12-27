@@ -23,8 +23,10 @@ type State struct {
 	// Service is what a Task calls, such as "ecs" or "lambda".
 	Service string `json:"service"`
 	// Action is the called operation, such as "runTask.sync".
-	Action string       `json:"action"`
-	Next   []Transition `json:"next"`
+	Action string `json:"action"`
+	// Function is the Lambda function a Task invokes, if the definition names it.
+	Function string       `json:"function"`
+	Next     []Transition `json:"next"`
 	// Flows are the branches of a Parallel state or the body of a Map state.
 	Flows []Flow `json:"flows"`
 	// Distributed is true for a Map state with its own execution per item.
@@ -62,7 +64,10 @@ type stateDefinition struct {
 	Choices  []struct{ Next string }
 	Catch    []struct{ Next string }
 	Retry    []json.RawMessage
-	Branches []definition
+	// Parameters and Arguments are the same in the two query languages.
+	Parameters json.RawMessage
+	Arguments  json.RawMessage
+	Branches   []definition
 	// Iterator is the old name of ItemProcessor.
 	Iterator      *definition
 	ItemProcessor *struct {
@@ -90,8 +95,28 @@ func (d definition) flow() Flow {
 func (s stateDefinition) state(name string) State {
 	state := State{Name: name, Type: s.Type, Next: s.transitions(), Flows: s.flows(), retries: len(s.Retry) > 0}
 	state.Service, state.Action = parseResource(s.Resource)
+	state.Function = s.function(state)
 	state.Distributed = s.ItemProcessor != nil && s.ItemProcessor.ProcessorConfig.Mode == "DISTRIBUTED"
 	return state
+}
+
+// function returns the Lambda function a Task invokes. It is empty if the name
+// comes from the input.
+func (s stateDefinition) function(state State) string {
+	if !state.invokesFunction() {
+		return ""
+	}
+	if state.Action == "" {
+		return unqualified(s.Resource)
+	}
+	for _, values := range []json.RawMessage{s.Parameters, s.Arguments} {
+		var parameters struct{ FunctionName string }
+		// The arguments may be an expression instead of an object.
+		if json.Unmarshal(values, &parameters) == nil && isInvoke(state.Action) && !strings.HasPrefix(parameters.FunctionName, "{%") && parameters.FunctionName != "" {
+			return unqualified(parameters.FunctionName)
+		}
+	}
+	return ""
 }
 
 // transitions lists every state that can follow once, the usual one first.

@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { Service, TaskState, type Filter, type ServiceInfo } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { BesideList } from "../lib/besideList.svelte";
   import Button from "../lib/Button.svelte";
   import { errorText, nameOf } from "../lib/format";
   import type { Key } from "../lib/i18n";
@@ -13,10 +14,11 @@
   import { offerPlaces } from "../lib/placeMenu";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
+  import { follow, rowKeys } from "../lib/rowKeys.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { resourceOf } from "../lib/routes";
-  import { usePane, workspace } from "../lib/workspace.svelte";
+  import { usePane } from "../lib/workspace.svelte";
   import { Origins } from "./origins.svelte";
   import { ChosenTask } from "./chosenTask.svelte";
   import TaskPanel from "./TaskPanel.svelte";
@@ -39,6 +41,7 @@
   onDestroy(() => {
     cluster.stop();
     origins.stop();
+    beside.stop();
   });
 
   let filter = $state.raw<Filter>();
@@ -61,6 +64,7 @@
     const route = pane.follower?.navigation.current;
     return route && "service" in route ? route.service : "";
   });
+  const beside = new BesideList(pane, () => shownService, () => services, (s) => s.arn, routeOf);
 
   $effect(() => {
     const current = tasks;
@@ -98,7 +102,7 @@
     {#if services.length}
       <div class={["panel services", { small: chosen }]}>
         <div class="bar"><strong>Services</strong><span class="muted">{number(services.length)}</span></div>
-        <div class="scroll">
+        <div class="scroll" {@attach rowKeys(`services|${stage.id}|${arn}`, beside.step)}>
           <table>
             <thead>
               <tr>
@@ -111,11 +115,12 @@
             <tbody>
               {#each services as s (s.arn)}
                 <tr
-                  class={{ selected: s.arn === shownService }}
-                  onclick={() => workspace.showBeside(routeOf(s), pane)}
+                  class={{ selected: s.arn === beside.marked }}
+                  onclick={() => beside.choose(s)}
                   oncontextmenu={(e) => offerPlaces(e, routeOf(s))}
+                  {@attach s.arn === beside.marked && follow}
                 >
-                  <td><button type="button" aria-pressed={s.arn === shownService}><Icon name="box" size={13} />{s.name}</button></td>
+                  <td><button type="button" aria-pressed={s.arn === beside.marked}><Icon name="box" size={13} />{s.name}</button></td>
                   <td><StatusLabel status={serviceState(s)} /></td>
                   <td>{number(s.running)} / {number(s.desired)}</td>
                   <td>{s.definition}</td>
@@ -151,7 +156,7 @@
         {/if}
       </div>
       <div class="scroll">
-        <TaskTable tasks={visible} bind:selected={selection.arn} {origins} />
+        <TaskTable name={arn} {stage} tasks={visible} bind:selected={selection.arn} {origins} />
         {#if filter && !visible.length}<p>{t(tasks.length ? "list.noMatch" : "tasks.noneInCluster")}</p>{/if}
         <p class="note">{t(cluster.value.tasks.limited ? "tasks.limited" : "tasks.retention")}</p>
       </div>

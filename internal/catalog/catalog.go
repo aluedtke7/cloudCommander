@@ -19,6 +19,7 @@ const (
 	Cluster      Kind = "cluster"
 	ECSService   Kind = "service"
 	LogGroup     Kind = "logGroup"
+	Function     Kind = "function"
 )
 
 // lifetime is how long names are used before they are read again.

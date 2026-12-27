@@ -7,7 +7,16 @@ import { resourceOf } from "./routes";
 /** Says what a resource is. */
 export function kindOfResource({ kind, parent }: Resource): string {
   if (kind === Kind.ECSService) return t("kind.service", { cluster: nameOf(parent) });
-  return t(kind === Kind.Cluster ? "kind.cluster" : kind === Kind.LogGroup ? "kind.logGroup" : "kind.stateMachine");
+  switch (kind) {
+    case Kind.Cluster:
+      return t("kind.cluster");
+    case Kind.LogGroup:
+      return t("kind.logGroup");
+    case Kind.Function:
+      return t("kind.function");
+    default:
+      return t("kind.stateMachine");
+  }
 }
 
 /** Says what a view is about, or nothing if it is a list or an overview. */

@@ -16,11 +16,13 @@ The app needs these IAM permissions to read:
 |---|---|
 | Step Functions | `states:ListStateMachines`, `states:DescribeStateMachine`, `states:ListExecutions`, `states:DescribeExecution`, `states:DescribeStateMachineForExecution`, `states:GetExecutionHistory`, `states:DescribeMapRun` |
 | ECS | `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitions`, `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` |
+| Lambda | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListAliases`, `lambda:ListEventSourceMappings`, `lambda:GetPolicy`, `logs:FilterLogEvents`, `cloudwatch:GetMetricData` |
 | CloudWatch Logs | `logs:GetLogEvents`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams` |
 | Numbers of a service | `cloudwatch:GetMetricData`, `application-autoscaling:DescribeScalableTargets`, `elasticloadbalancing:DescribeTargetHealth` |
 
 Without `logs:DescribeLogGroups` and `logs:DescribeLogStreams`, only the list of log groups is missing. Without the last row, and without `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` and
 `ecs:ListTaskDefinitions`, only these parts are missing in the view of a service.
+Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPolicy`, a function has no aliases or triggers, and without `logs:FilterLogEvents` no invocations.
 
 Actions that change something always ask first, and a stage can be set to read-only. They need these permissions:
 
@@ -29,6 +31,7 @@ Actions that change something always ask first, and a stage can be set to read-o
 | Step Functions, start, stop and redrive an execution | `states:StartExecution`, `states:StopExecution`, `states:RedriveExecution` |
 | ECS, stop a task | `ecs:StopTask` |
 | ECS, scale and redeploy a service | `ecs:UpdateService`. AWS may also ask for `iam:PassRole` for the roles of the task definition |
+| Lambda, invoke a function | `lambda:InvokeFunction` |
 
 If the data of a state machine is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
 
