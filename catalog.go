@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
@@ -11,7 +12,7 @@ import (
 )
 
 // resourceSources lets the catalog list what the AWS services know.
-func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service) map[catalog.Kind]catalog.Source {
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service) map[catalog.Kind]catalog.Source {
 	return map[catalog.Kind]catalog.Source{
 		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
 			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
@@ -27,6 +28,9 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		}),
 		catalog.Function: source(functions.Functions, func(f lambda.Function) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Function, ID: f.ARN, Name: f.Name}
+		}),
+		catalog.Repository: source(images.Repositories, func(r ecr.Repository) catalog.Resource {
+			return catalog.Resource{Kind: catalog.Repository, ID: r.ARN, Name: r.Name}
 		}),
 	}
 }

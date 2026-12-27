@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
@@ -43,6 +44,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 		app.Logger.Error("start without stages", "error", err)
 	}
 	var names *catalog.Service
+	var images *ecr.Service
 	service := signin.New(signin.Options{
 		Stages:      stages,
 		Secrets:     secret.NewVault(secret.Keychain{Service: keychainEntry}),
@@ -57,6 +59,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 		Changed: func(views []signin.View) {
 			if names != nil {
 				names.Forget()
+				images.Forget()
 			}
 			app.Event.Emit(stagesChangedEvent, views)
 		},
@@ -79,7 +82,13 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without Lambda filters", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions), filepath.Join(configDir, "favourites.json"),
+	images, err = ecr.New(ecr.Options{
+		Config: service.Config, Allow: service.Allow, SignedIn: service.SignedIn, Sources: imageUses(containers, functions),
+	}, filepath.Join(configDir, "ecr-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without ECR filters", "error", err)
+	}
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -90,6 +99,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(containers))
 	app.RegisterService(application.NewService(containerLogs))
 	app.RegisterService(application.NewService(functions))
+	app.RegisterService(application.NewService(images))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)
 	})

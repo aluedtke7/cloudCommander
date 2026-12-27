@@ -1,5 +1,6 @@
 import { Events } from "@wailsio/runtime";
-import { Service, type View } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
+import { Service, State, type View } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
+import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
 import type { Route } from "./navigation.svelte";
 
 /** The stages with their sign-in states, as Go reports them. */
@@ -17,6 +18,11 @@ class Stages {
 }
 
 export const stages = new Stages();
+
+/** The stages whose resources can be read. */
+export function signedInStages(): Stage[] {
+  return stages.views.filter((v) => v.status.state === State.StateSignedIn).map((v) => v.stage);
+}
 
 /** Returns a route the window can show, as its stage may have been removed since. */
 export function shownRoute(route: Route | undefined): Route | undefined {

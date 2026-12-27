@@ -24,8 +24,9 @@
   const services = [
     { service: "stepfunctions", view: "stateMachines", label: "Step Functions", kind: Kind.StateMachine, closed: false },
     { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster, closed: false },
-    // There are often very many functions.
+    // There are often very many functions and repositories.
     { service: "lambda", view: "functions", label: "Lambda", kind: Kind.Function, closed: true },
+    { service: "ecr", view: "repositories", label: "ECR", kind: Kind.Repository, closed: true },
     { service: "logs", view: "logGroups", label: "CloudWatch Logs", kind: undefined, closed: false },
   ] as const;
   /** Stages may have been removed since. */

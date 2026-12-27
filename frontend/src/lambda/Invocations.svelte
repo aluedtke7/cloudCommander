@@ -13,7 +13,7 @@
   import StatusLabel from "../lib/StatusLabel.svelte";
   import { follow, neighbour, RowCursor, rowKeys } from "../lib/rowKeys.svelte";
   import { useNavigation } from "../lib/workspace.svelte";
-  import type { StageFilter } from "./filter.svelte";
+  import type { FunctionFilter } from "./filter";
   import { isKind, keyOf, type InvocationList } from "./invocationList.svelte";
   import PeriodChip from "./PeriodChip.svelte";
 
@@ -29,7 +29,7 @@
   }: {
     stage: Stage;
     list: InvocationList;
-    filter: StageFilter;
+    filter: FunctionFilter;
     /** The executions that are known to have started them, by request ID. */
     origins: { [id: string]: Origin | undefined };
     /** What CloudWatch has counted in the same period, if known. */

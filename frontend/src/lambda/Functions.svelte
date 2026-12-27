@@ -17,8 +17,9 @@
   import Sparkline from "../lib/Sparkline.svelte";
   import { follow, rowKeys } from "../lib/rowKeys.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import { VisibleRows } from "../lib/visibleRows";
   import { usePane } from "../lib/workspace.svelte";
-  import { filterOf } from "./filter.svelte";
+  import { filterOf } from "./filter";
   import { callersOf, callerText, hasTrait, matches, needsNumbers, runtimeName, share, triggerText } from "./functions";
   import PeriodChip from "./PeriodChip.svelte";
   import { Usages } from "./usages.svelte";
@@ -34,6 +35,7 @@
   const filter = filterOf(stage.id);
   // svelte-ignore state_referenced_locally
   const usages = new Usages(stage.id);
+  const rows = new VisibleRows(usages);
   const functions = new Polled(() => Service.Functions(stage.id), () => pause);
   const measured = new Polled(
     () => {
@@ -54,7 +56,7 @@
     callers.stop();
     usages.stop();
     beside.stop();
-    observer?.disconnect();
+    rows.stop();
   });
 
   const language = $derived(preferences.view.activeLanguage);
@@ -101,25 +103,6 @@
   const routeOf = (f: Function): Route => ({ stageId: stage.id, view: "function", function: f.arn });
 
   const beside = new BesideList(pane, () => shown, () => visible, (f) => f.arn, routeOf);
-
-  let scroll = $state<HTMLElement>();
-  let observer: IntersectionObserver | undefined;
-  const rows = new WeakMap<Element, Function>();
-  /** Asks for the triggers and the memory of a row while it is visible. */
-  const observed = (f: Function) => (row: HTMLElement) => {
-    observer ??= new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) usages[e.isIntersecting ? "show" : "hide"](rows.get(e.target)!);
-      },
-      { root: scroll, rootMargin: "120px" },
-    );
-    rows.set(row, f);
-    observer.observe(row);
-    return () => {
-      observer?.unobserve(row);
-      usages.hide(f);
-    };
-  };
 </script>
 
 <div class="view">
@@ -161,7 +144,7 @@
           oninput={(e) => filter.change({ search: e.currentTarget.value })}
         />
       </div>
-      <div class="scroll" bind:this={scroll} {@attach rowKeys(`functions|${stage.id}`, beside.step)}>
+      <div class="scroll" {@attach rowKeys(`functions|${stage.id}`, beside.step)}>
         <table>
           <thead>
             <tr>
@@ -185,7 +168,7 @@
                 class={{ selected: f.arn === beside.marked }}
                 onclick={() => beside.choose(f)}
                 oncontextmenu={(e) => offerPlaces(e, routeOf(f))}
-                {@attach observed(f)}
+                {@attach rows.watch(f)}
                 {@attach f.arn === beside.marked && follow}
               >
                 <td title={f.name}><button type="button" aria-pressed={f.arn === beside.marked}><Icon name="lambda" size={13} /><span>{f.name}</span></button></td>

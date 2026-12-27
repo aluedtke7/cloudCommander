@@ -1,10 +1,10 @@
 <script lang="ts">
   import { period } from "../lib/localized";
   import { t } from "../lib/preferences.svelte";
-  import type { StageFilter } from "./filter.svelte";
+  import type { FunctionFilter } from "./filter";
 
   /** How far the numbers and invocations of a stage go back. */
-  let { filter }: { filter: StageFilter } = $props();
+  let { filter }: { filter: FunctionFilter } = $props();
 
   const day = 24;
   const ranges = [1, 3, 6, 12, day, 3 * day, 7 * day];

@@ -14,7 +14,7 @@ type SavedTab = { layout: Layout<Route | undefined>; active: number; links?: [nu
 type SavedWindow = { tabs: SavedTab[]; current: number; sidebar: boolean; folded?: string[] };
 
 /** What a pane that follows a list may show: an entry, or what the user opens from there. */
-const followingViews: (Route["view"] | undefined)[] = ["execution", "service", "revisions", "function", "logs", "logGroup"];
+const followingViews: (Route["view"] | undefined)[] = ["execution", "service", "revisions", "function", "repository", "logs", "logGroup"];
 
 /** More views in a tab would be too small, and each of them asks AWS for news. */
 const mostPanes = 4;

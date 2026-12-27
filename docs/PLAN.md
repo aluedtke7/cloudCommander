@@ -37,10 +37,11 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Entwürfe für Lambda, EC2 und ECR | Am 27.12.2026 freigegeben. Gebaut wird in der Reihenfolge Lambda, ECR, EC2 |
 | Registry | Beides kommt vor: eine gemeinsame Registry für DEV und PROD und eine je Account. Die App erkennt den Fall je Repository |
 | Aktionen für Lambda, EC2 und ECR | Funktion aufrufen, Instanz starten, stoppen und neu starten, Images löschen. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Laufende Images löschen | Die App lehnt das ganz ab, eine Warnung reicht nicht. Neue Tasks könnten sonst nicht mehr starten |
 | Lambda, EC2 und ECR in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen und Log-Gruppen aller Stages und Executions über ihre ID |
+| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories und Log-Gruppen aller Stages und Executions über ihre ID |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -59,7 +60,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen und Lambda-Aufrufe und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories und Images und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -173,14 +174,32 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 
 ### ECR
 
-- **Läuft in:** ECS meldet je Container den Digest des Images, Lambda die aufgelöste Adresse. Die App sammelt beides aus allen
-  angemeldeten Stages. Vor dem Bau ist zu prüfen, welchen Digest ECS bei Images für mehrere Plattformen meldet.
-- **Vergleich der Stages:** Die Adresse des Images nennt Account und Repository.
-  Laden beide Stages aus derselben Registry, zählt die App die Images, die dazwischen hochgeladen wurden. Hat jede Stage ihre
-  eigene, sucht sie den Digest aus PROD im gleichnamigen Repository von DEV, danach den Tag. Findet sie beides nicht, steht dort
-  „nicht vergleichbar“ statt einer geratenen Zahl.
-- **Löschen:** Einzelne Images über ihren Digest, zu bestätigen mit dem Namen des Repositorys. Go prüft direkt vorher noch einmal, ob das
-  Image in einer angemeldeten Stage läuft.
+- **Images:** Die Liste nennt alle Images mit Status ACTIVE, das Archiv fehlt. „Neuestes Image“ ist das zuletzt hochgeladene mit Tag.
+  Signaturen und Ähnliches zählen nicht als Image. Bei Images für mehrere Plattformen stehen der Index und seine Teile einzeln in der
+  Liste, die Teile meist ohne Tag. Die Größe eines Repositorys ist die Summe der Images. AWS speichert gemeinsame Layer nur einmal und
+  berechnet deshalb weniger.
+- **Kein `BatchGetImage`:** Docker ruft es bei jedem Pull auf, um das Manifest zu lesen. Liest die App damit Manifeste, könnte das als
+  Pull zählen und Images vor Lifecycle-Regeln schützen, die nach dem letzten Pull gehen. Welche Teile zu einem Index gehören, weiß die
+  App deshalb nicht.
+- **Schwachstellen:** Die Zahlen kommen je Image aus `DescribeImageScanFindings`. Die Zusammenfassung in `DescribeImages` füllt die
+  aktuelle Basisprüfung von ECR nicht. Bei der Basisprüfung zeigt die App keine Version, in der etwas behoben ist, bei Amazon
+  Inspector schon. Was ECR für einen Index meldet, ist nicht dokumentiert und mit einem echten Account zu prüfen.
+- **Laden der Liste:** Je Repository sind zwei bis drei Abfragen nötig. Bis zu 100 Repositories liest die App alle, darüber nur die
+  sichtbaren, außer ein Filter oder die Suche braucht alle. Go merkt sich eine Übersicht fünf Minuten, „Aktualisieren“ liest neu.
+- **Läuft in:** ECS meldet je Container den Digest des Images, Lambda die aufgelöste Adresse (`GetFunction`), auch für Versionen hinter
+  einem Alias. Die App sammelt beides aus allen angemeldeten Stages, höchstens alle fünf Minuten oder bei „Aktualisieren“. Es zählen nur
+  laufende Tasks. Ein nächtlicher Job, den eine State Machine startet, fehlt dazwischen. Fehlt ein Recht, steht dort „Unvollständig“, und
+  das Repository gilt nicht als unbenutzt.
+- **Vergleich der Stages:** Die Adresse des Images nennt Account und Repository. Gemessen wird am neuesten Image, das in einer der Stages
+  läuft: Der Rückstand ist die Zahl der Images, die nach dem eigenen bis zu diesem hochgeladen wurden. Hat jede Stage ihre eigene
+  Registry, sucht die App den Digest im gleichnamigen Repository, danach den Tag, aber nie `latest`. Findet sie beides nicht, oder ist das
+  Image gelöscht, steht dort „nicht vergleichbar“ statt einer geratenen Zahl.
+- **Mehrere Plattformen:** AWS dokumentiert nicht, ob ECS den Digest des Index oder den des Teils meldet. Die App rechnet mit beidem: Ein
+  Image ohne Tag ordnet sie dem Index zu, der bis zu zehn Minuten danach hochgeladen wurde, am liebsten dem mit dem Tag aus der Adresse.
+- **Löschen:** Einzelne Images über ihren Digest, zu bestätigen mit dem Namen des Repositorys. Go liest direkt vorher alle angemeldeten
+  Stages neu und lehnt ab, wenn eine das Image benutzt, ihr Task über den Tag dieses Image laden würde oder es Teil eines benutzten
+  Index ist. Lässt sich eine angemeldete Stage nicht lesen, löscht die App nichts. Nicht angemeldete Stages nennt der Dialog nur.
+  Services ohne laufende Tasks und Jobs, die nur ab und zu laufen, erkennt die App nicht und sagt das im Dialog.
 
 ### EC2
 
@@ -288,6 +307,4 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 
 ## Offene Fragen
 
-- **Laufende Images löschen:** Soll die App das ganz verweigern oder nur warnen? Vorschlag: verweigern, weil neue Tasks sonst nicht
-  mehr starten. Die Rückfrage zum Löschen ist noch nicht entworfen.
 - **Version 1.0:** Erscheint sie vor Lambda, ECR und EC2 oder erst mit ihnen?

@@ -87,6 +87,11 @@ export function nameOf(arn: string): string {
   return arn.slice(Math.max(arn.lastIndexOf(":"), arn.lastIndexOf("/")) + 1);
 }
 
+/** Returns the name of a repository in ECR. It may contain slashes. */
+export function repositoryName(arn: string): string {
+  return arn.slice(arn.indexOf(":repository/") + ":repository/".length);
+}
+
 /** Returns the message of anything that was thrown. */
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

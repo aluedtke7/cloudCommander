@@ -9,6 +9,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/applicationautoscaling v1.53.3
 	github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.79.3
 	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.1
+	github.com/aws/aws-sdk-go-v2/service/ecr v1.72.3
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.109.2
 	github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2 v1.68.3
 	github.com/aws/aws-sdk-go-v2/service/lambda v1.122.2

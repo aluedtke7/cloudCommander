@@ -17,12 +17,15 @@ The app needs these IAM permissions to read:
 | Step Functions | `states:ListStateMachines`, `states:DescribeStateMachine`, `states:ListExecutions`, `states:DescribeExecution`, `states:DescribeStateMachineForExecution`, `states:GetExecutionHistory`, `states:DescribeMapRun` |
 | ECS | `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitions`, `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` |
 | Lambda | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListAliases`, `lambda:ListEventSourceMappings`, `lambda:GetPolicy`, `logs:FilterLogEvents`, `cloudwatch:GetMetricData` |
+| ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | CloudWatch Logs | `logs:GetLogEvents`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams` |
 | Numbers of a service | `cloudwatch:GetMetricData`, `application-autoscaling:DescribeScalableTargets`, `elasticloadbalancing:DescribeTargetHealth` |
 
 Without `logs:DescribeLogGroups` and `logs:DescribeLogStreams`, only the list of log groups is missing. Without the last row, and without `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` and
 `ecs:ListTaskDefinitions`, only these parts are missing in the view of a service.
 Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPolicy`, a function has no aliases or triggers, and without `logs:FilterLogEvents` no invocations.
+Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
+To tell which stage runs an image, the app also needs `lambda:GetFunction` for functions made of a container image, and the permissions for ECS. The answer to `lambda:GetFunction` includes the environment variables of a function. The app does not use or store them.
 
 Actions that change something always ask first, and a stage can be set to read-only. They need these permissions:
 
@@ -32,6 +35,7 @@ Actions that change something always ask first, and a stage can be set to read-o
 | ECS, stop a task | `ecs:StopTask` |
 | ECS, scale and redeploy a service | `ecs:UpdateService`. AWS may also ask for `iam:PassRole` for the roles of the task definition |
 | Lambda, invoke a function | `lambda:InvokeFunction` |
+| ECR, delete an image | `ecr:BatchDeleteImage`. The app only deletes after it has read what runs in all stages that are signed in, so it needs the permissions for that as well |
 
 If the data of a state machine is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
 

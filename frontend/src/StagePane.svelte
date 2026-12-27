@@ -32,6 +32,7 @@
       </Button>
       <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "clusters" })}><Icon name="box" />ECS</Button>
       <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "functions" })}><Icon name="lambda" />Lambda</Button>
+      <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "repositories" })}><Icon name="layers" />ECR</Button>
       <Button primary onclick={() => navigation.go({ stageId: stage.id, view: "logGroups" })}><Icon name="lines" />CloudWatch Logs</Button>
     {:else}
       <span class="icon"><Icon name={status.state === State.StateFailed ? "cross" : "key"} size={22} /></span>

@@ -188,6 +188,21 @@ test("shows the entries of a list next to it", () => {
   expect([w.tabs.length, detail.navigation.current, w.tab.pane.navigation.current]).toEqual([3, service("2"), service("3")]);
 });
 
+test("the entry of every list follows it", () => {
+  const lists: [Route, Route][] = [
+    [executions, execution("1")],
+    [{ stageId: "dev", view: "cluster", cluster: "c" }, { stageId: "dev", view: "service", cluster: "c", service: "s" }],
+    [{ stageId: "dev", view: "functions" }, { stageId: "dev", view: "function", function: "f" }],
+    [{ stageId: "dev", view: "repositories" }, { stageId: "dev", view: "repository", repository: "r" }],
+  ];
+  for (const [list, entry] of lists) {
+    const w = new Workspace();
+    w.tab.pane.navigation.go(list);
+    w.showBeside(entry, w.tab.pane);
+    expect(w.tab.panes[0].follower?.navigation.current).toEqual(entry);
+  }
+});
+
 test("shows an entry in place of the list if there is no room", () => {
   const w = new Workspace();
   for (let i = 0; i < 3; i++) w.run("splitRight");

@@ -21,7 +21,7 @@
   import LogView from "../logs/LogView.svelte";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { callOf } from "./calls.svelte";
-  import { filterOf } from "./filter.svelte";
+  import { filterOf } from "./filter";
   import { callersOf, functionState, runtimeName, share, triggerText } from "./functions";
   import { InvocationLines } from "./invocationLog.svelte";
   import { InvocationList, keyOf } from "./invocationList.svelte";

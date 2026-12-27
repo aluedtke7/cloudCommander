@@ -674,11 +674,21 @@ func TestConfig(t *testing.T) {
 	if c, err := cfg.Credentials.Retrieve(t.Context()); err != nil || c.AccessKeyID != "key-"+devAccount {
 		t.Errorf("credentials = %+v, %v", c, err)
 	}
+	if got := f.SignedIn(); !slices.Equal(got, []string{st.ID}) {
+		t.Errorf("SignedIn = %v, want %v", got, st.ID)
+	}
+	f.setStatus(f.entry(st), Status{State: StateChecking})
+	if got := f.SignedIn(); len(got) != 1 {
+		t.Error("a stage is forgotten while it is checked")
+	}
 	f.write(t, "credentials", "")
 	if err := f.SignIn(t.Context(), st.ID, ""); err == nil {
 		t.Error("signed in without a profile")
 	}
 	f.check(t.Context(), st, true)
+	if got := f.SignedIn(); len(got) != 0 {
+		t.Errorf("SignedIn = %v after the profile is gone", got)
+	}
 	if _, err := f.Config(st.ID); !errors.Is(err, ErrNotSignedIn) {
 		t.Errorf("Config = %v after the profile is gone, want ErrNotSignedIn", err)
 	}

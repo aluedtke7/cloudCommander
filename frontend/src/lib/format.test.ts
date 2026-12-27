@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bytes, roleOf, accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName, milliseconds } from "./format";
+import { bytes, roleOf, accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName, milliseconds, repositoryName } from "./format";
 import { regionOptions } from "./regions";
 
 test("groups account IDs", () => {
@@ -69,4 +69,8 @@ test("names who is signed in", () => {
 
 test("writes very short durations in milliseconds", () => {
   expect([0.4, 9.84, 198.4, 999.4, 999.6, 11_400].map((ms) => milliseconds(ms, "de"))).toEqual(["0,4 ms", "9,8 ms", "198 ms", "999 ms", "1,0 s", "11 s"]);
+});
+
+test("keeps the slashes in the name of a repository", () => {
+  expect(repositoryName("arn:aws:ecr:eu-central-1:111122223333:repository/base/python")).toBe("base/python");
 });

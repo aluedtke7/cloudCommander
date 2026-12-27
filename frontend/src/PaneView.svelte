@@ -12,6 +12,8 @@
   import { shownRoute, stages } from "./lib/stages.svelte";
   import { describePane } from "./lib/tabs";
   import { providePane, type Pane } from "./lib/workspace.svelte";
+  import Repositories from "./ecr/Repositories.svelte";
+  import RepositoryView from "./ecr/RepositoryView.svelte";
   import Functions from "./lambda/Functions.svelte";
   import FunctionView from "./lambda/FunctionView.svelte";
   import LogGroup from "./logs/LogGroup.svelte";
@@ -103,6 +105,10 @@
         <Functions stage={view.stage} />
       {:else if route.view === "function"}
         <FunctionView stage={view.stage} function={route.function} />
+      {:else if route.view === "repositories"}
+        <Repositories stage={view.stage} />
+      {:else if route.view === "repository"}
+        <RepositoryView stage={view.stage} repository={route.repository} />
       {:else if route.view === "logs"}
         <LogPage stage={view.stage} target={route.target} />
       {:else if route.view === "logGroups"}

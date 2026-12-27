@@ -171,6 +171,20 @@ func (s *Service) List() []View {
 	return views
 }
 
+// SignedIn returns the IDs of the stages that are signed in, or that probably are
+// because their check has not finished yet.
+//
+//wails:ignore
+func (s *Service) SignedIn() []string {
+	var ids []string
+	for _, view := range s.List() {
+		if view.Status.State == StateSignedIn || view.Status.State == StateChecking {
+			ids = append(ids, view.Stage.ID)
+		}
+	}
+	return ids
+}
+
 func (s *Service) statusOf(e *entry) Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -137,29 +137,35 @@ func tasks(ctx context.Context, client ecsAPI, input ecs.ListTasksInput) (TaskLi
 		arns, limited = append(arns, found...), limited || more
 	}
 	slices.Sort(arns) // a task may stop between the two calls
-	batches := slices.Collect(slices.Chunk(slices.Compact(arns), taskBatch))
-	results := make([][]Task, len(batches))
-	jobs := make([]func(context.Context) error, len(batches))
-	for i, batch := range batches {
-		jobs[i] = func(ctx context.Context) error {
-			out, err := client.DescribeTasks(ctx, &ecs.DescribeTasksInput{Cluster: input.Cluster, Tasks: batch})
-			if err != nil {
-				return err
-			}
-			for _, t := range out.Tasks {
-				results[i] = append(results[i], newTask(t))
-			}
-			return nil
-		}
-	}
-	if err := together(ctx, jobs...); err != nil {
+	described, err := describeTasks(ctx, client, *input.Cluster, slices.Compact(arns))
+	if err != nil {
 		return TaskList{}, err
 	}
-	list := TaskList{Tasks: append([]Task{}, slices.Concat(results...)...), Limited: limited}
+	list := TaskList{Tasks: []Task{}, Limited: limited}
+	for _, t := range described {
+		list.Tasks = append(list.Tasks, newTask(t))
+	}
 	slices.SortStableFunc(list.Tasks, func(a, b Task) int {
 		return cmp.Or(compareNames(a.family(), b.family()), b.Created.Compare(a.Created))
 	})
 	return list, nil
+}
+
+func describeTasks(ctx context.Context, client ecsAPI, cluster string, arns []string) ([]types.Task, error) {
+	batches := slices.Collect(slices.Chunk(arns, taskBatch))
+	results := make([][]types.Task, len(batches))
+	jobs := make([]func(context.Context) error, len(batches))
+	for i, batch := range batches {
+		jobs[i] = func(ctx context.Context) error {
+			out, err := client.DescribeTasks(ctx, &ecs.DescribeTasksInput{Cluster: &cluster, Tasks: batch})
+			if err == nil {
+				results[i] = out.Tasks
+			}
+			return err
+		}
+	}
+	err := together(ctx, jobs...)
+	return slices.Concat(results...), err
 }
 
 // family returns the name of the task definition, without its revision.

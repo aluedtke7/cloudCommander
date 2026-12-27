@@ -20,6 +20,7 @@ const (
 	ECSService   Kind = "service"
 	LogGroup     Kind = "logGroup"
 	Function     Kind = "function"
+	Repository   Kind = "repository"
 )
 
 // lifetime is how long names are used before they are read again.
