@@ -308,6 +308,7 @@ jeder Code-Änderung folgt ein Code-Review.
 
 ## Release und Update
 
+`./release.sh` prüft den Stand, setzt den Tag und veröffentlicht den Entwurf, jeweils nach Rückfrage.
 Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner pro System und Architektur.
 
 | System | Dateien |

@@ -19,12 +19,12 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sso v1.41.3
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.3
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.3
-	github.com/aws/smithy-go v1.32.0
+	github.com/aws/smithy-go v1.33.0
 	github.com/keybase/go-keychain v0.0.1
 	github.com/wailsapp/wails/v3 v3.2.0
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/mod v0.44.0
-	golang.org/x/sys v0.48.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/time v0.16.0
 )
 

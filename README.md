@@ -65,6 +65,8 @@ Linux also needs `libgtk-4-dev` and `libwebkitgtk-6.0-dev`.
 | `wails3 build` | Build into `bin/` |
 | `wails3 package` | Build the installable app, on macOS `bin/cloudCommander.app` |
 | `wails3 task test` | Run all tests and checks (build first) |
+| `./update_deps.sh` | Update the Go modules and npm packages, then build and test |
+| `./release.sh` | Tag a new version, wait for the packages and publish the release. Asks before each step others can see |
 
 Settings are stored in the `cloudCommander` folder of the system's configuration directory, on macOS
 `~/Library/Application Support/cloudCommander`.
