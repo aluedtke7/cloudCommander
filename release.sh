@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Creates a release on GitHub: checks the state, pushes the tag, waits for the
-# release workflow and publishes its draft. Asks before it pushes the tag and
-# before it publishes. Without a version, it proposes the next one.
+# Creates a release on GitHub: checks the state, runs the CI, pushes the tag,
+# waits for the release workflow and publishes its draft. Asks before it pushes
+# the tag and before it publishes. Without a version, it proposes the next one.
 #
 # If the workflow fails, for example because GitHub had no macOS runner, restart
 # the failed jobs and call this with the same version. It then goes on from there.
@@ -35,7 +35,19 @@ next_version() {
 run_id() {
   local workflow=$1
   shift
-  gh run list --workflow "$workflow" --event push --limit 1 --json databaseId --jq '.[].databaseId' "$@"
+  gh run list --workflow "$workflow" --limit 1 --json databaseId --jq '.[].databaseId' "$@"
+}
+
+# Prints the id of a run that was just started, which takes some seconds to show
+# up. Takes the same arguments as run_id.
+new_run_id() {
+  local id
+  for _ in {1..12}; do
+    id=$(run_id "$@")
+    [[ -z $id ]] || break
+    sleep 5
+  done
+  echo "$id"
 }
 
 # Waits for a run and ends the script if it fails.
@@ -75,7 +87,11 @@ else
 
   echo "Waiting for the CI of $(git log -1 --format='%h %s')"
   ci=$(run_id ci.yml --commit "$commit")
-  [[ -n $ci ]] || die "the CI has not run for this commit"
+  if [[ -z $ci ]]; then
+    gh workflow run ci.yml --ref main
+    ci=$(new_run_id ci.yml --commit "$commit")
+  fi
+  [[ -n $ci ]] || die "the CI has not started, call this again"
   wait_for "$ci"
 
   printf '\nRelease notes of %s, changes since %s:\n\n' "$version" "${previous:-the beginning}"
@@ -87,11 +103,7 @@ else
 fi
 
 echo "Waiting for the release workflow"
-for _ in {1..12}; do
-  run=$(run_id release.yml --branch "$tag")
-  [[ -z $run ]] || break
-  sleep 5
-done
+run=$(new_run_id release.yml --event push --branch "$tag")
 [[ -n $run ]] || die "the workflow has not started, call this again with $version"
 wait_for "$run"
 

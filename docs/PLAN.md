@@ -308,7 +308,8 @@ jeder Code-Änderung folgt ein Code-Review.
 
 ## Release und Update
 
-`./release.sh` prüft den Stand, setzt den Tag und veröffentlicht den Entwurf, jeweils nach Rückfrage.
+`./release.sh` prüft den Stand, startet die CI, setzt den Tag und veröffentlicht den Entwurf, die letzten beiden nach
+Rückfrage. Ein normaler Push startet keine CI, ein Pull Request schon.
 Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner pro System und Architektur.
 
 | System | Dateien |

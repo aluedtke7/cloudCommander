@@ -1,10 +1,10 @@
 name: CI
 
-# Actions are pinned to commits, because a tag can be moved to other code. The
-# comment names the version.
+# release.sh starts this before it pushes a tag. A push does not. Actions are
+# pinned to commits, because a tag can be moved to other code. The comment names
+# the version.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
   pull_request:
 
 permissions:
