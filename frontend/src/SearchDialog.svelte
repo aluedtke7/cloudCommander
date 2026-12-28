@@ -14,11 +14,11 @@
   import { offerPlaces } from "./lib/placeMenu";
   import { t } from "./lib/preferences.svelte";
   import { iconOf, routeTo } from "./lib/routes";
-  import { findResources, highlight, rank, readExecutionId, words, type Found, type Hit } from "./lib/search";
+  import { findResources, highlight, readExecutionId, type Found, type Hit } from "./lib/search";
   import { favourites } from "./lib/favourites.svelte";
   import { stages } from "./lib/stages.svelte";
   import StageTag from "./lib/StageTag.svelte";
-  import { findTabs } from "./lib/tabList";
+  import { bestTabs } from "./lib/tabList";
   import { entryOf } from "./lib/tabs";
   import { openWindow, workspace, type Tab } from "./lib/workspace.svelte";
 
@@ -118,11 +118,10 @@
 
   /** More of them would push the resources out of sight. The overview of the tabs has all. */
   const mostTabs = 5;
-  /** The other tabs that match, so that the user finds what is open already. */
+  /** The tabs that match, so that the user finds what is open already. */
   const openTabs = $derived(
-    findTabs(workspace.tabs.filter((tab) => tab !== workspace.tab).map(entryOf), query)
+    bestTabs(workspace.tabs.map(entryOf), query, workspace.tab)
       .filter((entry) => !onlyStage || entry.stages.some((s) => s.id === onlyStage))
-      .sort((a, b) => rank(a.title, words(query).join(" ")) - rank(b.title, words(query).join(" ")))
       .slice(0, mostTabs)
       .map(({ tab, title, icon, note, stages }, i): Row => ({ key: `tab|${tab.id}`, heading: i ? undefined : t("tabs.opened"), icon, name: title, note, places: [], tab, stages })),
   );
@@ -151,7 +150,9 @@
     const action: Row = { key: "compare", heading: t("search.actions"), icon: "split", name: t("compare.both", { stages: names }), note: both.name, places, beside: true };
     return [...openTabs, ...executions, ...resources, action];
   });
-  const index = $derived(Math.max(0, rows.findIndex((r) => r.key === selected)));
+  /** Until the user chooses a row, Enter leads somewhere else than to the tab they are in. */
+  const chosen = $derived(rows.some((r) => r.key === selected) ? selected : rows.find((r) => r.tab !== workspace.tab)?.key);
+  const index = $derived(Math.max(0, rows.findIndex((r) => r.key === chosen)));
 
   /** Where Enter leads: the stage the user is in, if the resource is there. */
   function preferred(row: Row): Route {
@@ -259,7 +260,7 @@
                   {/if}
                 {/each}
               </span>
-              {#if i === index}<kbd>{row.tab ? t("tabs.go") : "Enter"}</kbd>{/if}
+              {#if i === index}<kbd>{row.tab ? t(row.tab === workspace.tab ? "tabs.shown" : "tabs.go") : "Enter"}</kbd>{/if}
             </div>
           </li>
         {/each}
