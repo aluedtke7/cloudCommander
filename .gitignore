@@ -19,3 +19,4 @@ build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 *.p8
 /TODO.md
 /CertificateSigningRequest.certSigningRequest
+/__tmp/developerID_application.cer
