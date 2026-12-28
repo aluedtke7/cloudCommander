@@ -1,4 +1,6 @@
-import { duration } from "./format";
+import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
+import { dateTime, duration } from "./format";
+import { isCustom } from "./period";
 import { preferences, t } from "./preferences.svelte";
 import { stages } from "./stages.svelte";
 
@@ -34,4 +36,10 @@ export function period(hours: number): string {
   if (hours === 1) return t("filter.hour");
   if (hours <= day) return t("filter.hours", { count: String(hours) });
   return t("filter.days", { count: String(hours / day) });
+}
+
+/** Writes what a list or a number is about: "3 days", or the begin and the end. */
+export function rangeText(range: Range): string {
+  if (!isCustom(range)) return period(range.hours);
+  return [range.from, range.to].map((at) => dateTime(new Date(at!), preferences.view.activeLanguage)).join(" – ");
 }

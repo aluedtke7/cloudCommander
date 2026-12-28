@@ -52,7 +52,7 @@ class OwnDashboards {
 
   /** Adds a dashboard and returns its ID. */
   async create(name: string, tiles: Tile[] = []): Promise<string> {
-    const { id } = await Service.SaveOwn({ id: "", name, hours: 0, tiles });
+    const { id } = await Service.SaveOwn({ id: "", name, hours: 0, from: null, to: null, tiles });
     return id;
   }
 

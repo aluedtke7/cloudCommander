@@ -2,9 +2,10 @@ package stepfunctions
 
 import (
 	"slices"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/sfn/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 // Presence selects executions by whether they have started something.
@@ -20,11 +21,7 @@ const (
 type Filter struct {
 	// Statuses is empty for all.
 	Statuses []types.ExecutionStatus `json:"statuses"`
-	// Hours is how far the list goes back, unless From is set.
-	Hours int `json:"hours"`
-	// From and To are a period the user has chosen. Both are set, or none.
-	From *time.Time `json:"from"`
-	To   *time.Time `json:"to"`
+	period.Range
 	// Tasks is about ECS tasks, Subs about executions of other state machines.
 	Tasks Presence `json:"tasks"`
 	Subs  Presence `json:"subs"`
@@ -32,10 +29,7 @@ type Filter struct {
 	Search string `json:"search"`
 }
 
-const (
-	defaultHours = 24
-	maxHours     = 90 * 24 // AWS deletes older executions
-)
+const defaultHours = 24
 
 func (f Filter) normalised() Filter {
 	known := types.ExecutionStatus("").Values()
@@ -46,12 +40,7 @@ func (f Filter) normalised() Filter {
 		}
 	}
 	f.Statuses = statuses
-	if f.Hours <= 0 || f.Hours > maxHours {
-		f.Hours = defaultHours
-	}
-	if f.From == nil || f.To == nil || f.To.Before(*f.From) {
-		f.From, f.To = nil, nil
-	}
+	f.Range = f.Normalised(defaultHours)
 	f.Tasks, f.Subs = f.Tasks.normalised(), f.Subs.normalised()
 	return f
 }

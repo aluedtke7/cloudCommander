@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Browser } from "@wailsio/runtime";
   import type { Snippet } from "svelte";
-  import type { Range, Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+  import type { Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+  import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import Icon from "../lib/Icon.svelte";

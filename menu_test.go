@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -11,9 +12,9 @@ func TestCommandsFollowTheView(t *testing.T) {
 		allowed []string
 		denied  []string
 	}{
-		"single tab": {ViewState{Tabs: 1}, []string{newTab, closeTab, splitRight, splitDown, search}, []string{closeView, nextTab, detachTab, goBack, logNext, logShowJSON}},
-		"two tabs":   {ViewState{Tabs: 2, Back: true}, []string{nextTab, previousTab, detachTab, goBack}, []string{goForward, logSave}},
-		"split tab":  {ViewState{Tabs: 1, Split: true}, []string{splitRight, closeView}, nil},
+		"single tab": {ViewState{Tabs: 1}, []string{newTab, closeTab, splitRight, splitDown, search}, []string{closeView, renameTab, nextTab, showTabs, detachTab, goBack, logNext, logShowJSON}},
+		"two tabs":   {ViewState{Tabs: 2, Back: true}, []string{nextTab, previousTab, showTabs, detachTab, goBack}, []string{goForward, logSave}},
+		"split tab":  {ViewState{Tabs: 1, Split: true}, []string{splitRight, closeView, renameTab}, nil},
 		"full tab":   {ViewState{Tabs: 1, Split: true, Full: true}, []string{closeView}, []string{splitRight, splitDown}},
 		"logs":       {ViewState{Tabs: 1, Logs: true}, []string{logNext, logPrevious, logSave}, []string{logShowJSON}},
 		"dashboard":  {ViewState{Tabs: 1, JSON: true}, []string{logShowJSON}, []string{logNext, logPrevious, logSave}},
@@ -46,6 +47,15 @@ func TestLabelsSayWhatHappensNext(t *testing.T) {
 	} {
 		if got := tt.state.label(tt.command); got != tt.want {
 			t.Errorf("label(%s) = %q, want %q", tt.command, got, tt.want)
+		}
+	}
+}
+
+func TestOnlySplitTabsCanBeRenamed(t *testing.T) {
+	for name, items := range tabMenus() {
+		got := slices.ContainsFunc(items, func(i contextItem) bool { return i.command == renameThisTab })
+		if want := strings.HasSuffix(name, "-split"); got != want {
+			t.Errorf("%s: rename = %v, want %v", name, got, want)
 		}
 	}
 }

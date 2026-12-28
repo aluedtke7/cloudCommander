@@ -1,6 +1,10 @@
 package lambda
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/aluedtke7/cloudCommander/internal/period"
+)
 
 // Trait is something about a function that needs attention.
 type Trait string
@@ -24,8 +28,8 @@ const (
 type Filter struct {
 	// Traits is empty for all.
 	Traits []Trait `json:"traits"`
-	// Hours is how far the numbers go back.
-	Hours int `json:"hours"`
+	// Range is what the numbers and invocations are about.
+	period.Range
 	// Runtime is empty for all.
 	Runtime string `json:"runtime"`
 	// Search is a part of the name or of what triggers the function.
@@ -34,17 +38,7 @@ type Filter struct {
 	Invocations InvocationKind `json:"invocations"`
 }
 
-const (
-	defaultHours = 24
-	maxHours     = 7 * 24
-)
-
-func normalisedHours(hours int) int {
-	if hours <= 0 || hours > maxHours {
-		return defaultHours
-	}
-	return hours
-}
+const defaultHours = 24
 
 func (f Filter) normalised() Filter {
 	traits := []Trait{}
@@ -56,7 +50,7 @@ func (f Filter) normalised() Filter {
 	if f.Invocations != InvocationsFailed && f.Invocations != InvocationsCold {
 		f.Invocations = InvocationsAll
 	}
-	f.Traits, f.Hours = traits, normalisedHours(f.Hours)
+	f.Traits, f.Range = traits, f.Normalised(defaultHours)
 	return f
 }
 

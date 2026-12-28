@@ -19,7 +19,7 @@
     { command: "splitRight", icon: "split", label: t("menu.splitRight"), disabled: workspace.tab.full },
     { command: "splitDown", icon: "splitDown", label: t("menu.splitDown"), disabled: workspace.tab.full },
     { command: "detachTab", icon: "window", label: t("menu.detachTab"), disabled: workspace.tabs.length < 2 },
-    { command: "search", icon: "search", label: `${t("search.title")} (⌘K)` },
+    { command: "search", icon: "search", label: `${t("search.title")} (⌘F)` },
   ] as const);
 </script>
 
@@ -78,7 +78,8 @@
     border-right: 1px solid var(--line);
   }
   /* The frosted glass of the window shows here. */
-  .native nav {
+  .native nav,
+  .native header {
     background: var(--glass);
   }
   .titlebar {
@@ -139,13 +140,13 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    background: var(--bg);
   }
   header {
     padding: 0 12px;
     display: flex;
     align-items: center;
     gap: 4px;
+    background: var(--sidebar);
     border-bottom: 1px solid var(--line);
   }
   main {
@@ -153,5 +154,6 @@
     flex: 1;
     min-height: 0;
     display: flex;
+    background: var(--bg);
   }
 </style>

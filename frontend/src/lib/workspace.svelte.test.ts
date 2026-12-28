@@ -338,3 +338,32 @@ test("waits while a tab is hidden", () => {
   w.select(first);
   expect(run).toHaveBeenCalledTimes(1);
 });
+
+test("names a split tab, and restores the name", () => {
+  const w = new Workspace();
+  w.open([machines("dev"), machines("prod")]);
+  w.run("renameTab");
+  w.finishRenaming("  Orders ");
+  expect([w.tab.name, w.renaming]).toEqual(["Orders", undefined]);
+  const again = new Workspace();
+  again.restore(JSON.stringify(w.saved));
+  expect(again.tab.name).toBe("Orders");
+  w.menuTab = w.tab;
+  w.run("renameThisTab");
+  w.finishRenaming(" ");
+  expect([w.tab.name, "name" in w.tab.saved]).toEqual(["", false]);
+});
+
+test("a tab with a single view has no name", () => {
+  const w = new Workspace();
+  w.tab.pane.navigation.go(machines("dev"));
+  w.run("renameTab");
+  expect(w.renaming).toBeUndefined();
+  w.open([machines("dev"), machines("prod")]);
+  w.tab.name = "Orders";
+  w.run("renameTab");
+  w.closePane(w.tab.panes[1]);
+  expect([w.tab.name, w.renaming]).toEqual(["", undefined]);
+  w.restore(JSON.stringify({ tabs: [{ name: "x", layout: { view: machines("dev") } }] }));
+  expect(w.tab.name).toBe("");
+});

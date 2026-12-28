@@ -4,13 +4,48 @@
   import StageTag from "./lib/StageTag.svelte";
   import { drag } from "./lib/drag.svelte";
   import { convert } from "./lib/layout";
-  import { describeTab, routeOf } from "./lib/tabs";
+  import { allTabsKeys, describeTab, routeOf, splitTitle } from "./lib/tabs";
+  import { number } from "./lib/localized";
   import { workspace, type Tab } from "./lib/workspace.svelte";
+  import TabOverview from "./TabOverview.svelte";
+
+  let counter = $state<HTMLButtonElement>();
+  /** Whether there are more tabs than fit, on either side. */
+  let hidden = $state({ left: false, right: false });
+
+  function watchEdges(bar: HTMLElement) {
+    const update = () => (hidden = { left: bar.scrollLeft > 1, right: bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1 });
+    const sizes = new ResizeObserver(update);
+    const observe = () => {
+      sizes.disconnect();
+      for (const element of [bar, ...bar.children]) sizes.observe(element);
+    };
+    observe();
+    const children = new MutationObserver(observe);
+    children.observe(bar, { childList: true });
+    bar.addEventListener("scroll", update);
+    return () => {
+      sizes.disconnect();
+      children.disconnect();
+      bar.removeEventListener("scroll", update);
+    };
+  }
 
   /** Go has registered the menus by these names. */
   function chooseMenu(e: MouseEvent & { currentTarget: HTMLElement }, tab: Tab) {
     workspace.menuTab = tab;
-    e.currentTarget.style.setProperty("--custom-contextmenu", workspace.tabs.length > 1 ? "tab" : "only-tab");
+    e.currentTarget.style.setProperty("--custom-contextmenu", (workspace.tabs.length > 1 ? "tab" : "only-tab") + (tab.split ? "-split" : ""));
+  }
+
+  function press(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+    if (e.isComposing) return;
+    if (e.key === "Escape") workspace.renaming = undefined;
+    else if (e.key === "Enter") workspace.finishRenaming(e.currentTarget.value);
+  }
+
+  function begin(input: HTMLInputElement) {
+    input.focus();
+    input.select();
   }
 
   function show(element: HTMLElement) {
@@ -19,7 +54,7 @@
 </script>
 
 <div class="bar" data-tabs>
-  <div class="tabs" role="group" aria-label={t("shell.tabs")}>
+  <div class={["tabs", hidden]} role="group" aria-label={t("shell.tabs")} {@attach watchEdges}>
     {#each workspace.tabs as tab (tab.id)}
       {const description = $derived(describeTab(tab))}
       {const { title, icon, stages, details } = $derived(description)}
@@ -31,15 +66,31 @@
         title={details}
         oncontextmenu={(e) => chooseMenu(e, tab)}
         onauxclick={(e) => e.button === 1 && workspace.close(tab)}
-        onpointerdown={(e) => drag.press(() => ({ views: convert(tab.layout, routeOf), tab, description }), e)}
+        onpointerdown={(e) => tab !== workspace.renaming && drag.press(() => ({ views: convert(tab.layout, routeOf), tab, description }), e)}
         {@attach (element) => {
           if (current) show(element);
         }}
       >
-        <button type="button" class="name" aria-current={current && "page"} onclick={() => workspace.select(tab)}>
-          <Icon name={icon} /><span>{title}</span>
-          {#each stages as stage (stage.id)}<StageTag {stage} brief />{/each}
-        </button>
+        {#if tab === workspace.renaming}
+          <div class="name">
+            <Icon name={icon} />
+            <input
+              class="control"
+              aria-label={t("shell.tabName")}
+              maxlength="80"
+              placeholder={splitTitle(tab)}
+              value={tab.name}
+              onkeydown={press}
+              onblur={(e) => tab === workspace.renaming && workspace.finishRenaming(e.currentTarget.value)}
+              {@attach begin}
+            />
+          </div>
+        {:else}
+          <button type="button" class="name" aria-current={current && "page"} onclick={() => workspace.select(tab)} ondblclick={() => workspace.startRenaming(tab)}>
+            <Icon name={icon} /><span>{title}</span>
+            {#each stages as stage (stage.id)}<StageTag {stage} brief />{/each}
+          </button>
+        {/if}
         {#if workspace.tabs.length > 1}
           <button type="button" class="close" aria-label="{t("menu.closeTab")}: {title}" title={t("menu.closeTab")} onclick={() => workspace.close(tab)}>
             <Icon name="cross" size={10} />
@@ -51,7 +102,13 @@
   <button type="button" class="new" aria-label={t("menu.newTab")} title={t("menu.newTab")} onclick={() => workspace.run("newTab")}>
     <Icon name="plus" />
   </button>
+  {#if workspace.tabs.length > 1}
+    <button type="button" class="count" bind:this={counter} aria-haspopup="dialog" aria-expanded={workspace.overview} aria-label="{t("tabs.all")} ({number(workspace.tabs.length)})" title="{t("tabs.all")} ({allTabsKeys()})" onclick={() => workspace.run("showTabs")}>
+      {number(workspace.tabs.length)}<Icon name="down" size={11} />
+    </button>
+  {/if}
 </div>
+{#if workspace.overview && counter}<TabOverview anchor={counter} onclose={() => (workspace.overview = false)} />{/if}
 
 <style>
   .bar {
@@ -66,9 +123,23 @@
     display: flex;
     overflow-x: auto;
     scrollbar-width: none;
+    scroll-padding-inline: var(--fade);
+    --fade: 40px;
+    --left: 0px;
+    --right: 0px;
+    mask-image: linear-gradient(90deg, transparent, #000 var(--left), #000 calc(100% - var(--right)), transparent);
   }
+  /* Tabs fade out where more of them follow. */
+  .tabs.left {
+    --left: var(--fade);
+  }
+  .tabs.right {
+    --right: var(--fade);
+  }
+  /* As wide as its title. The bar scrolls if there is no room for all. */
   .tab {
-    min-width: 170px; /* leaves room for a short title next to the stage */
+    position: relative;
+    flex: none;
     max-width: 340px;
     display: flex;
     align-items: center;
@@ -88,7 +159,7 @@
     flex: 1;
     min-width: 0;
     height: 100%;
-    padding: 0 4px 0 11px;
+    padding: 0 11px;
     display: flex;
     align-items: center;
     gap: 7px;
@@ -98,6 +169,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .name > input {
+    flex: 1;
+    min-width: 0;
+    height: 22px;
   }
   .name > :global(.tag) {
     flex: none;
@@ -114,18 +190,50 @@
     border-radius: var(--radius-control);
     --wails-draggable: no-drag;
   }
+  .tab.current > .name {
+    padding-right: 4px;
+  }
+  /* Takes the place of the icon, so that other tabs need no room for it and stay where they are. */
+  .tab:not(.current) > .close {
+    position: absolute;
+    left: 8px;
+    margin: 0;
+    background: var(--panel);
+    opacity: 0;
+  }
+  .tab:not(.current):hover > .close,
+  .tab > .close:focus-visible {
+    opacity: 1;
+  }
+  .count {
+    flex: none;
+    height: 26px;
+    margin-right: 4px;
+    padding: 0 9px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+    --wails-draggable: no-drag;
+  }
+  .count:hover,
+  .count[aria-expanded="true"] {
+    background: var(--selected);
+  }
   .new {
     width: 26px;
     height: 26px;
     margin: 0 4px;
   }
-  .close:hover,
+  .tab > .close:hover,
   .new:hover {
     background: var(--selected);
   }
   :global([data-style="macos"]) .bar {
     height: 34px;
     border-radius: 999px;
+    background: var(--on-glass); /* the toolbar shines through */
   }
   :global([data-style="macos"]) .tabs {
     padding: 3px;

@@ -10,6 +10,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 // FilterLogEvents returns the latest lines first, two per page.
@@ -39,7 +41,7 @@ func (f *fakeLogs) FilterLogEvents(_ context.Context, in *cloudwatchlogs.FilterL
 func problemsOf(t *testing.T, f *fakeLogs) (Page, error) {
 	t.Helper()
 	s := &Service{client: func(string, string) (api, error) { return f, nil }}
-	return s.Problems(t.Context(), "dev", "/app", 3)
+	return s.Problems(t.Context(), "dev", "/app", period.Range{Hours: 3})
 }
 
 func TestProblems(t *testing.T) {

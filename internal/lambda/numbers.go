@@ -9,9 +9,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
 
 	"github.com/aluedtke7/cloudCommander/internal/metrics"
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
-// Numbers says how a function was doing for some hours. Durations are in
+// Numbers says how a function was doing in a period. Durations are in
 // milliseconds.
 type Numbers struct {
 	Calls     int `json:"calls"`
@@ -45,32 +46,38 @@ const (
 // window is the time that numbers are about, divided into steps.
 type window struct {
 	start, end time.Time
-	period     time.Duration // of a step
+	step       time.Duration
 	count      int
 	// detail is the period to ask for. It is shorter than a step, so that the
 	// numbers begin where the window does and not up to a step later.
 	detail time.Duration
+	// whole is a period for a number about the whole window, or about an equal
+	// part of it, as AWS allows a day at most. AWS may cut it in two anyway.
+	whole time.Duration
 }
 
-func newWindow(now time.Time, hours int) window {
-	length := time.Duration(normalisedHours(hours)) * time.Hour
-	period := max(shortestStep, (length/historySteps + shortestStep - 1).Truncate(shortestStep))
-	detail := max(shortestStep, (period / 12).Truncate(shortestStep))
+func newWindow(now time.Time, r period.Range) window {
+	start, end := r.Normalised(defaultHours).Bounds(now)
+	unit := max(shortestStep, metrics.Resolution(start, now))
+	length := max(end.Sub(start), unit)
+	step := metrics.RoundUp(length/historySteps, unit)
+	detail := max(unit, (step / 12).Truncate(unit))
+	rounded := start.Truncate(detail)
+	covered := length
+	if end.Before(now) {
+		covered = end.Sub(rounded) // what comes after the end does not belong to it
+	}
 	return window{
-		start: now.Truncate(detail).Add(-length), end: now, period: period,
-		count: int((length + period - 1) / period), detail: detail,
+		start: rounded, end: end, step: step, count: int(metrics.RoundUp(length, step) / step),
+		detail: detail, whole: metrics.Whole(covered, unit),
 	}
 }
 
-// step returns the index of the step a time is in. The last one also has the
+// index returns the step a time is in. The last one also has the
 // minutes since the latest full detail.
-func (w window) step(at time.Time) (int, bool) {
-	return min(int(at.Sub(w.start)/w.period), w.count-1), !at.Before(w.start)
+func (w window) index(at time.Time) (int, bool) {
+	return min(int(at.Sub(w.start)/w.step), w.count-1), !at.Before(w.start)
 }
-
-// whole is a period for a number about the whole window. AWS allows a day at
-// most, and may cut it in two anyway.
-func (w window) whole() time.Duration { return min(time.Duration(w.count)*w.period, day) }
 
 // query asks for a metric of a function.
 type query struct {
@@ -97,7 +104,7 @@ func highest(points []metrics.Point) *float64 {
 func (w window) history(points []metrics.Point) (steps []int, sum int) {
 	steps = make([]int, w.count)
 	for _, p := range points {
-		if i, ok := w.step(p.At); ok {
+		if i, ok := w.index(p.At); ok {
 			steps[i] += int(p.Value)
 			sum += int(p.Value)
 		}
@@ -111,7 +118,7 @@ func (w window) queries(function string) []query {
 		{function, "Invocations", "Sum", w.detail},
 		{function, "Errors", "Sum", w.detail},
 		{function, "Throttles", "Sum", w.detail},
-		{function, "Duration", "p95", w.whole()},
+		{function, "Duration", "p95", w.whole},
 	}
 }
 
@@ -124,14 +131,14 @@ func (w window) newNumbers(answers [][]metrics.Point) Numbers {
 	return n
 }
 
-// Numbers returns the numbers of functions for the last hours, by name. AWS
+// Numbers returns the numbers of functions in a period, by name. AWS
 // charges for every metric, so do not ask more often than needed.
-func (s *Service) Numbers(ctx context.Context, stageID string, functions []string, hours int) (map[string]Numbers, error) {
+func (s *Service) Numbers(ctx context.Context, stageID string, functions []string, r period.Range) (map[string]Numbers, error) {
 	c, err := s.client(stageID)
 	if err != nil {
 		return nil, err
 	}
-	w := newWindow(time.Now(), hours)
+	w := newWindow(time.Now(), r)
 	var queries []query
 	for _, function := range functions {
 		queries = append(queries, w.queries(function)...)
@@ -148,18 +155,18 @@ func (s *Service) Numbers(ctx context.Context, stageID string, functions []strin
 	return numbers, nil
 }
 
-// Activity returns all numbers of a function for the last hours.
-func (s *Service) Activity(ctx context.Context, stageID, function string, hours int) (Activity, error) {
+// Activity returns all numbers of a function in a period.
+func (s *Service) Activity(ctx context.Context, stageID, function string, r period.Range) (Activity, error) {
 	c, err := s.client(stageID)
 	if err != nil {
 		return Activity{}, err
 	}
-	w := newWindow(time.Now(), hours)
+	w := newWindow(time.Now(), r)
 	basic := w.queries(function)
 	answers, err := read(ctx, c.metrics, w, append(basic,
-		query{function, "Duration", "p50", w.whole()},
-		query{function, "Duration", "p95", w.period},
-		query{function, "ConcurrentExecutions", "Maximum", w.whole()},
+		query{function, "Duration", "p50", w.whole},
+		query{function, "Duration", "p95", min(w.step, day)},
+		query{function, "ConcurrentExecutions", "Maximum", w.whole},
 	))
 	if err != nil {
 		return Activity{}, err
@@ -167,7 +174,7 @@ func (s *Service) Activity(ctx context.Context, stageID, function string, hours 
 	more := answers[len(basic):]
 	a := Activity{Numbers: w.newNumbers(answers), Median: highest(more[0]), P95History: make([]*float64, w.count)}
 	for _, p := range more[1] {
-		if i, ok := w.step(p.At); ok && (a.P95History[i] == nil || *a.P95History[i] < p.Value) {
+		if i, ok := w.index(p.At); ok && (a.P95History[i] == nil || *a.P95History[i] < p.Value) {
 			a.P95History[i] = &p.Value
 		}
 	}

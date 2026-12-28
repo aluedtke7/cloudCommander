@@ -12,6 +12,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/metrics"
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 // Point is a number at a time.
@@ -50,9 +53,9 @@ var errTooMany = errors.New("the widget has more metrics than CloudWatch answers
 
 // Numbers reads the numbers of a widget. AWS charges for every metric, so do
 // not ask more often than needed.
-func (s *Service) Numbers(ctx context.Context, stageID string, widget Widget, r Range) (Chart, error) {
+func (s *Service) Numbers(ctx context.Context, stageID string, widget Widget, r period.Range) (Chart, error) {
 	now := time.Now()
-	start, end := r.bounds(now)
+	start, end := bounds(r, now)
 	chart := Chart{Start: start.UnixMilli(), End: end.UnixMilli(), Series: []Series{}, Lines: append([]Line{}, widget.Lines...)}
 	all := widget.Metrics
 	if len(all) == 0 && len(widget.Alarms) > 0 {
@@ -71,7 +74,7 @@ func (s *Service) Numbers(ctx context.Context, stageID string, widget Widget, r 
 		}
 		series, err := read(ctx, c.cloudWatch, groups[region], start, end, func(m Metric) time.Duration {
 			if widget.Whole {
-				return whole(start, end)
+				return whole(start, end, now)
 			}
 			return stepFor(time.Duration(m.Period)*time.Second, start, end, now)
 		})
@@ -86,17 +89,20 @@ func (s *Service) Numbers(ctx context.Context, stageID string, widget Widget, r 
 	return chart, nil
 }
 
-// whole returns a step that covers everything. AWS only accepts full minutes,
-// and a day at most.
-func whole(start, end time.Time) time.Duration {
-	return min(day, max(time.Minute, end.Sub(start).Truncate(time.Minute)))
+// whole returns a step that covers everything, or an equal part of it.
+func whole(start, end, now time.Time) time.Duration {
+	unit := metrics.Resolution(start, now)
+	if end.Before(now) {
+		start = start.Truncate(unit) // as AWS does it
+	}
+	return metrics.Whole(end.Sub(start), unit)
 }
 
 // combine turns the numbers of several days into one for the whole period, as
 // far as the statistic allows it. Of others, such as percentiles, the days stay.
-func combine(series []Series, metrics []Metric) {
+func combine(series []Series, asked []Metric) {
 	for i, s := range series {
-		if len(s.Points) < 2 || metrics[s.metric].Expression != "" {
+		if len(s.Points) < 2 || asked[s.metric].Expression != "" {
 			continue
 		}
 		values := make([]float64, len(s.Points))
@@ -104,7 +110,7 @@ func combine(series []Series, metrics []Metric) {
 			values[k] = p.Value
 		}
 		var whole float64
-		switch metrics[s.metric].Stat {
+		switch asked[s.metric].Stat {
 		case "Sum", "SampleCount":
 			for _, v := range values {
 				whole += v

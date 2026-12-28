@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
-  import { Service, type Answer, type Range, type Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+  import { Service, type Answer, type Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+  import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import { bytes } from "../lib/format";
   import Icon from "../lib/Icon.svelte";

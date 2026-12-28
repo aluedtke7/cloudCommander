@@ -7,7 +7,8 @@
   import { dateTime, milliseconds, nameOf } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
-  import { number, period } from "../lib/localized";
+  import { number, rangeText } from "../lib/localized";
+  import { rangeKey, rangeOf } from "../lib/period";
   import { Polled } from "../lib/polled.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import OriginSearch from "../lib/OriginSearch.svelte";
@@ -47,8 +48,8 @@
   );
   const activity = new Polled(
     () => {
-      const hours = filter.value!.hours;
-      return Service.Activity(stage.id, name, hours).then((activity) => ({ hours, activity }));
+      const range = rangeOf(filter.value!);
+      return Service.Activity(stage.id, name, range).then((activity) => ({ period: rangeKey(range), activity }));
     },
     () => 300_000, // AWS charges for every number
   );
@@ -67,25 +68,26 @@
     list?.stop();
   });
 
-  const hours = $derived(filter.value?.hours);
+  /** Stays the same when only other parts of the filter change. */
+  const period = $derived(filter.value && rangeKey(filter.value));
   const group = $derived(details.value?.function.logGroup);
   $effect(() => {
-    if (hours) untrack(() => activity.refresh());
+    if (period) untrack(() => activity.refresh());
   });
   $effect(() => {
-    if (!hours || !group) return;
+    if (!period || !group) return;
     untrack(() => {
       if (list?.group !== group) {
         list?.stop();
         list = new InvocationList(stage.id, name, group, pane);
       }
-      list.reload(hours);
+      list.reload(rangeOf(filter.value!));
     });
   });
 
   const language = $derived(preferences.view.activeLanguage);
   const f = $derived(details.value?.function);
-  const numbers = $derived(activity.value?.hours === hours ? activity.value?.activity : undefined);
+  const numbers = $derived(activity.value?.period === period ? activity.value?.activity : undefined);
   const memory = $derived((list?.all ?? []).reduce((most, i) => Math.max(most, i.memoryUsed), 0));
   const time = (value: number | null | undefined) => (value == null ? "–" : milliseconds(value, language));
 
@@ -106,7 +108,7 @@
 
   function refresh() {
     details.refresh();
-    if (hours) activity.refresh();
+    if (period) activity.refresh();
     list?.refresh();
     callers.refresh();
   }
@@ -132,7 +134,7 @@
   {#if filter.error}<Problem error={filter.error} retry={() => filter.change({})} />{/if}
   {#if details.value && f}
     <div class="tiles">
-      <Tile label={t("function.calls")} value={numbers ? number(numbers.calls) : "–"} note={hours ? period(hours) : ""} error={activity.error}>
+      <Tile label={t("function.calls")} value={numbers ? number(numbers.calls) : "–"} note={filter.value ? rangeText(filter.value) : ""} error={activity.error}>
         {#if numbers?.calls}<Sparkline values={numbers.callHistory ?? []} label={t("functions.history.note")} />{/if}
       </Tile>
       <Tile label={t("function.errors")} value={numbers ? number(numbers.errors) : "–"} note={numbers ? share(numbers.errors, numbers.calls, language) : ""} error={activity.error} bad={!!numbers?.errors}>

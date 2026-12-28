@@ -46,7 +46,7 @@
     <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
     <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
     <button type="button" class="find" onclick={() => workspace.run("search")}>
-      <Icon name="search" />{t("shell.search")} ({System.IsMac() ? "⌘K" : t("shell.search.key")})
+      <Icon name="search" />{t("shell.search")} ({System.IsMac() ? "⌘F" : t("shell.search.key")})
     </button>
   </div>
   <div class="body">

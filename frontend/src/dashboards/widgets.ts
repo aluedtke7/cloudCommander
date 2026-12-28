@@ -1,4 +1,4 @@
-import type { Range, Series, Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+import type { Series, Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
 
 /** How the app shows the numbers of a widget. It turns bars, pies and gauges into bars, which are easier to compare. */
 export function lookOf({ view }: Pick<Widget, "view">): "chart" | "numbers" | "bars" {
@@ -18,17 +18,6 @@ export function consoleUrl(region: string, name: string): string {
 /** Sorts widgets as people read them, for places where they stand below each other. */
 export function inReadingOrder(widgets: Widget[]): Widget[] {
   return [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
-}
-
-/** Whether a period is one the user has chosen by hand. */
-export const isCustom = ({ from, to }: Range): boolean => !!from && !!to;
-
-/** The user picks minutes, and the last one belongs to the period. */
-export const endOfMinute = (time: string): string => new Date(new Date(time).getTime() + 59_999).toISOString();
-
-/** The begin and the end of a period. */
-export function boundsOf({ hours, from, to }: Range, now: number): { from: Date; to: Date } {
-  return from && to ? { from: new Date(from), to: new Date(to) } : { from: new Date(now - hours * 3_600_000), to: new Date(now) };
 }
 
 /** The column of a table with the longest text. */

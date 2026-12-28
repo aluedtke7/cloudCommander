@@ -4,11 +4,10 @@
   import Button from "../lib/Button.svelte";
   import type { Key } from "../lib/i18n";
   import Icon from "../lib/Icon.svelte";
-  import { period as periodText } from "../lib/localized";
+  import PeriodChip from "../lib/PeriodChip.svelte";
   import PeriodForm from "../lib/PeriodForm.svelte";
   import { t } from "../lib/preferences.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
-  import { period } from "./filter";
   import type { ExecutionList } from "./list.svelte";
 
   /** What the list shows. It must have read its filter before. */
@@ -21,27 +20,8 @@
     ExecutionStatus.ExecutionStatusTimedOut,
     ExecutionStatus.ExecutionStatusAborted,
   ];
-  const day = 24;
-  const ranges = [1, 3, 6, 12, day, 2 * day, 3 * day, 7 * day, 14 * day, 30 * day, 60 * day, 90 * day];
-
-  /** Where the period begins that the user is choosing. */
-  // svelte-ignore state_referenced_locally
-  let draft = $state(list.filter.from ? currentPeriod() : undefined);
-
-  function chooseRange(value: string) {
-    if (value !== "custom") {
-      draft = undefined;
-      list.setFilter({ hours: Number(value), from: null, to: null });
-      return;
-    }
-    draft = currentPeriod();
-  }
-
-  /** What the list shows at the moment. */
-  function currentPeriod() {
-    const { since, until = Date.now() } = period(list.filter, Date.now());
-    return { from: new Date(since), to: new Date(until) };
-  }
+  /** Whether the user is choosing a period by hand. */
+  let choosing = $state(false);
 
   const chosen = $derived(list.filter.statuses ?? []);
   const statusText = $derived(chosen.length ? chosen.map((s) => t(`status.${s}` as Key)).join(", ") : t("filter.all"));
@@ -75,13 +55,7 @@
       <Button disabled={!chosen.length} onclick={() => list.setFilter({ statuses: [] })}>{t("filter.showAll")}</Button>
     </div>
   </details>
-  <label class="chip on">
-    {t("filter.range")}
-    <select value={draft ? "custom" : String(list.filter.hours)} onchange={(e) => chooseRange(e.currentTarget.value)}>
-      {#each ranges as hours (hours)}<option value={String(hours)}>{periodText(hours)}</option>{/each}
-      <option value="custom">{t("filter.custom")}</option>
-    </select>
-  </label>
+  <PeriodChip range={list.filter} bind:choosing onchange={(range) => list.setFilter(range)} />
   {@render presence("tasks", t("filter.tasks"))}
   {@render presence("subs", t("subs.column"), t("subs.note"))}
   <input
@@ -95,4 +69,4 @@
     oninput={(e) => list.search(e.currentTarget.value)}
   />
 </div>
-{#if draft}<PeriodForm {...draft} onapply={(from, to) => list.setFilter({ from, to })} />{/if}
+<PeriodForm range={list.filter} bind:choosing onchange={(range) => list.setFilter(range)} />

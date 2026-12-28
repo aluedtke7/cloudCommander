@@ -5,6 +5,7 @@
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import Icon from "../lib/Icon.svelte";
+  import PeriodChip from "../lib/PeriodChip.svelte";
   import PeriodForm from "../lib/PeriodForm.svelte";
   import { Polled } from "../lib/polled.svelte";
   import { t } from "../lib/preferences.svelte";
@@ -12,9 +13,8 @@
   import { resourceOf } from "../lib/routes";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
-  import RangePicker from "./RangePicker.svelte";
   import { changeRange, loadRange, rangeOf } from "./ranges.svelte";
-  import { boundsOf, consoleUrl, endOfMinute, inReadingOrder, isCustom } from "./widgets";
+  import { consoleUrl, inReadingOrder } from "./widgets";
   import WidgetPanel from "./WidgetPanel.svelte";
 
   /** Shows a dashboard of CloudWatch. It can only be changed in the AWS console. */
@@ -38,6 +38,7 @@
   let ready = $state(false);
   /** Counts how often the user wanted new numbers. */
   let round = $state(0);
+  /** Whether the user is choosing a period by hand. */
   let choosing = $state(false);
   const url = $derived(consoleUrl(stage.region, name));
   const widgets = $derived(inReadingOrder(dashboard.value?.widgets ?? []));
@@ -46,27 +47,17 @@
     round++;
     dashboard.refresh();
   }
-  function applyPeriod(from: string, to: string) {
-    choosing = false;
-    changeRange(pane.tab, { from, to: endOfMinute(to) });
-  }
-  function choose(hours: number) {
-    choosing = false;
-    changeRange(pane.tab, { hours, from: null, to: null });
-  }
 </script>
 
 <div class="view">
   <ViewHeader {stage} title={name} resource={resourceOf({ stageId: stage.id, view: "dashboard", dashboard: name })}>
     {#snippet actions()}
-      {#if range.value}<RangePicker range={range.value} custom={choosing} small={pane.tab.split} onchoose={choose} oncustom={() => (choosing = true)} />{/if}
+      {#if range.value}<PeriodChip range={range.value} bind:choosing onchange={(next) => changeRange(pane.tab, next)} />{/if}
       <Button title={t("dashboard.edit.note")} onclick={() => Browser.OpenURL(url)}><Icon name="window" />{t("dashboard.edit")}</Button>
       <Button disabled={dashboard.loading} onclick={refresh} aria-label={t("list.refresh")} title={t("list.refresh")}><Icon name="refresh" /></Button>
     {/snippet}
   </ViewHeader>
-  {#if range.value && (choosing || isCustom(range.value))}
-    <div class="period"><PeriodForm {...boundsOf(range.value, Date.now())} onapply={applyPeriod} /></div>
-  {/if}
+  {#if range.value}<PeriodForm range={range.value} bind:choosing onchange={(next) => changeRange(pane.tab, next)} />{/if}
   {#if range.error}<Problem error={range.error} retry={() => range.change({})} />{/if}
   {#if dashboard.error}<Problem error={dashboard.error} retry={() => dashboard.refresh()} />{/if}
   {#if dashboard.value?.variables}<p class="muted">{t("dashboard.variables")}</p>{/if}
@@ -104,15 +95,6 @@
     min-width: 0;
     min-height: 0;
     display: flex;
-  }
-  .period {
-    flex: none;
-  }
-  .period :global(form) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
   }
   .grid > p {
     grid-column: 1 / -1;

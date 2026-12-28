@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { Service, type Range, type Series, type Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+  import { Service, type Series, type Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+  import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import LineChart, { seriesColor, type ChartSeries } from "../lib/LineChart.svelte";

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 // TileKind says what a tile is about.
@@ -49,9 +50,9 @@ type Tile struct {
 
 // Own is a dashboard of the user. It exists only on this computer.
 type Own struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Hours int    `json:"hours"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	period.Range
 	Tiles []Tile `json:"tiles"`
 }
 
@@ -113,7 +114,7 @@ func (t Tile) normalised() (Tile, bool) {
 
 func (o Own) normalised() Own {
 	o.Name = strings.TrimSpace(o.Name)
-	o.Hours = Range{Hours: o.Hours}.normalised().Hours
+	o.Range = o.Normalised(defaultHours)
 	tiles := []Tile{}
 	for _, t := range o.Tiles {
 		if t, ok := t.normalised(); ok {

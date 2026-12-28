@@ -28,6 +28,8 @@ const (
 	previousTab = "previousTab"
 	nextTab     = "nextTab"
 	detachTab   = "detachTab"
+	showTabs    = "showTabs"
+	renameTab   = "renameTab"
 	search      = "search"
 	goBack      = "back"
 	goForward   = "forward"
@@ -40,6 +42,7 @@ const (
 	closeThisTab   = "closeThisTab"
 	closeOtherTabs = "closeOtherTabs"
 	detachThisTab  = "detachThisTab"
+	renameThisTab  = "renameThisTab"
 
 	// These are about the entry whose context menu is open.
 	openRight       = "openRight"
@@ -76,11 +79,11 @@ type ViewState struct {
 
 func (s ViewState) allows(command string) bool {
 	switch command {
-	case previousTab, nextTab, detachTab:
+	case previousTab, nextTab, showTabs, detachTab:
 		return s.Tabs > 1
 	case splitRight, splitDown:
 		return !s.Full
-	case closeView:
+	case closeView, renameTab:
 		return s.Split
 	case goBack:
 		return s.Back
@@ -205,7 +208,7 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	add(edit, application.Paste, "menu.paste")
 	add(edit, application.SelectAll, "menu.selectAll")
 	edit.AddSeparator()
-	commands.add(edit, "menu.search", search, "CmdOrCtrl+K")
+	commands.add(edit, "menu.search", search, "CmdOrCtrl+F")
 
 	view := menu.AddSubmenu(text["menu.view"])
 	// As in Safari. In a text field, the page keeps these keys to move the caret.
@@ -248,6 +251,8 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	window.AddSeparator()
 	commands.add(window, "menu.previousTab", previousTab, "Ctrl+Shift+Tab")
 	commands.add(window, "menu.nextTab", nextTab, "Ctrl+Tab")
+	commands.add(window, "menu.showTabs", showTabs, "CmdOrCtrl+Shift+T")
+	commands.add(window, "menu.renameTab", renameTab, "")
 	commands.add(window, "menu.detachTab", detachTab, "")
 	return menu
 }
@@ -269,17 +274,28 @@ func placeMenus() map[string][]contextItem {
 	return menus
 }
 
+// tabMenus returns the menus for tabs, by name. Only a split tab has a name that
+// can be changed, and the only tab of a window stays there.
+func tabMenus() map[string][]contextItem {
+	tab := []contextItem{{"menu.detachTab", detachThisTab}, {}, {"menu.closeTab", closeThisTab}, {"menu.closeOtherTabs", closeOtherTabs}}
+	only := []contextItem{{"menu.closeTab", closeThisTab}}
+	rename := contextItem{"menu.renameTab", renameThisTab}
+	return map[string][]contextItem{
+		"tab": tab, "tab-split": append([]contextItem{rename}, tab...),
+		"only-tab": only, "only-tab-split": append([]contextItem{rename, {}}, only...),
+	}
+}
+
 // addContextMenus registers the menus for tabs, for entries that lead somewhere
 // and for entries of a log. Apple's guidelines want items that do not apply to
 // be hidden, so there are several of each. TabBar.svelte, placeMenu.ts and
 // entryMenu.ts name them.
 func addContextMenus(text messages, send func(command string)) {
 	menus := map[string][]contextItem{
-		"tab":            {{"menu.detachTab", detachThisTab}, {}, {"menu.closeTab", closeThisTab}, {"menu.closeOtherTabs", closeOtherTabs}},
-		"only-tab":       {{"menu.closeTab", closeThisTab}},
 		"log-entry":      {{"menu.copy", logCopy}},
 		"log-entry-json": {{"menu.showJSON", logShowJSON}, {}, {"menu.copy", logCopy}},
 	}
+	maps.Copy(menus, tabMenus())
 	maps.Copy(menus, placeMenus())
 	for name, items := range menus {
 		menu := application.NewContextMenu(name)

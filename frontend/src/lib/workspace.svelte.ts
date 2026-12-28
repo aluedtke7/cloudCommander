@@ -8,9 +8,10 @@ import { isRoute, resourceOf } from "./routes";
 
 /**
  * What is saved of a tab: its routes with their places, and the number of the
- * active one. The links are pairs of numbers, of a pane and its follower.
+ * active one. The links are pairs of numbers, of a pane and its follower. Only
+ * a split tab may have a name.
  */
-type SavedTab = { layout: Layout<Route | undefined>; active: number; links?: [number, number][] };
+type SavedTab = { name?: string; layout: Layout<Route | undefined>; active: number; links?: [number, number][] };
 type SavedWindow = { tabs: SavedTab[]; current: number; sidebar: boolean; folded?: string[] };
 
 /** What a pane that follows a list may show: an entry, or what the user opens from there. */
@@ -95,14 +96,17 @@ export class Tab {
   layout = $state.raw<Layout<Pane>>()!;
   /** A restored tab loads nothing until the user turns to it. */
   opened = $state(false);
+  /** What the user calls a split tab. Empty if they have not named it. */
+  name = $state("");
   #active = $state.raw<Pane>()!;
 
   constructor(
     readonly owner: Workspace,
-    { layout, active, links = [] }: SavedTab,
+    { name = "", layout, active, links = [] }: SavedTab,
     /** The tab whose view was the first one here. */
     readonly source?: Tab,
   ) {
+    this.name = name;
     this.layout = convert(layout, (route) => new Pane(this, route));
     const { panes } = this;
     this.#active = panes[active] ?? panes[0];
@@ -152,6 +156,7 @@ export class Tab {
     const index = this.panes.indexOf(pane);
     this.layout = filter(this.layout, (p) => p !== pane)!;
     if (pane === this.#active) this.#active = this.panes[Math.max(0, index - 1)];
+    if (!this.split) this.name = ""; // a single view has its own title
   }
 
   /** Makes room for an entry next to two lists. */
@@ -168,6 +173,7 @@ export class Tab {
     const kept = this.panes.filter((p) => p.navigation.current);
     const links = kept.flatMap((p, i): [number, number][] => (p.follower ? [[i, kept.indexOf(p.follower)]] : []));
     return {
+      ...(this.name && { name: this.name }),
       layout: convert(this.layout, (p) => p.navigation.current),
       active: Math.max(0, kept.indexOf(this.pane)),
       ...(links.length && { links }),
@@ -186,6 +192,10 @@ export class Workspace {
    */
   folded = $state.raw<string[]>([]);
   searching = $state(false);
+  /** Whether the list of all tabs is open. */
+  overview = $state(false);
+  /** The tab whose name the user is changing. */
+  renaming = $state.raw<Tab>();
   /** The tab whose context menu is open. */
   menuTab: Tab | undefined;
   /** Where the entry leads whose context menu is open. */
@@ -237,6 +247,17 @@ export class Workspace {
   #add(tab: Tab, after: Tab) {
     this.tabs = this.tabs.toSpliced(this.tabs.indexOf(after) + 1, 0, tab);
     this.select(tab);
+  }
+
+  /** Lets the user change the name of a split tab. Other tabs are called like their view. */
+  startRenaming(tab: Tab) {
+    if (tab.split) this.renaming = tab;
+  }
+
+  /** Gives the tab a name. Without one, it gets back its usual title. */
+  finishRenaming(name: string) {
+    if (this.renaming) this.renaming.name = name.trim();
+    this.renaming = undefined;
   }
 
   /** Moves a tab to a gap between the others. The first one is before all tabs. */
@@ -313,6 +334,7 @@ export class Workspace {
     const { tab } = pane;
     if (!tab.split) return;
     tab.close(pane);
+    if (!tab.split && this.renaming === tab) this.renaming = undefined;
     const { source } = tab;
     if (tab.split || !source || !this.tabs.includes(source) || !showsSame(tab, source)) return;
     this.select(source);
@@ -337,8 +359,11 @@ export class Workspace {
       closeTab: () => this.close(tab),
       nextTab: () => turn(1),
       previousTab: () => turn(-1),
+      showTabs: () => (this.overview = this.tabs.length > 1),
+      renameTab: () => this.startRenaming(tab),
       detachTab: () => this.detach(tab),
       closeThisTab: () => this.close(menuTab),
+      renameThisTab: () => this.startRenaming(menuTab),
       detachThisTab: () => this.detach(menuTab),
       closeOtherTabs: () => {
         this.tabs = [menuTab];
@@ -389,7 +414,8 @@ function readWindow(text: string): SavedWindow {
     const layout = readLayout(tab?.layout ?? tab, isRoute);
     if (!layout) return [];
     const last = viewsOf(layout).length - 1;
-    return [{ layout, active: numberUpTo(last, tab.active), links: readLinks(tab.links, last) }];
+    const name = last > 0 && typeof tab.name === "string" ? tab.name : "";
+    return [{ name, layout, active: numberUpTo(last, tab.active), links: readLinks(tab.links, last) }];
   });
   const sidebar = saved?.sidebar !== false;
   const folded = (Array.isArray(saved?.folded) ? saved.folded : []).filter((list) => typeof list === "string");

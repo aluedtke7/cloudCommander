@@ -9,6 +9,9 @@
   import Icon from "../lib/Icon.svelte";
   import { number } from "../lib/localized";
   import type { Route } from "../lib/navigation.svelte";
+  import { rangeKey, rangeOf } from "../lib/period";
+  import PeriodChip from "../lib/PeriodChip.svelte";
+  import PeriodForm from "../lib/PeriodForm.svelte";
   import Pill from "../lib/Pill.svelte";
   import { offerPlaces } from "../lib/placeMenu";
   import { Polled } from "../lib/polled.svelte";
@@ -21,7 +24,6 @@
   import { usePane } from "../lib/workspace.svelte";
   import { filterOf } from "./filter";
   import { callersOf, callerText, hasTrait, matches, needsNumbers, runtimeName, share, triggerText } from "./functions";
-  import PeriodChip from "./PeriodChip.svelte";
   import { Usages } from "./usages.svelte";
 
   const pane = usePane();
@@ -39,8 +41,8 @@
   const functions = new Polled(() => Service.Functions(stage.id), () => pause);
   const measured = new Polled(
     () => {
-      const hours = filter.value!.hours;
-      return Service.Numbers(stage.id, names, hours).then((numbers) => ({ hours, numbers: numbers ?? {} }));
+      const range = rangeOf(filter.value!);
+      return Service.Numbers(stage.id, names, range).then((numbers) => ({ period: rangeKey(range), numbers: numbers ?? {} }));
     },
     () => pause,
   );
@@ -59,12 +61,15 @@
     rows.stop();
   });
 
+  /** Whether the user is choosing a period by hand. */
+  let choosing = $state(false);
   const language = $derived(preferences.view.activeLanguage);
   const all = $derived(functions.value ?? []);
   const names = $derived(all.map((f) => f.name));
   const nameList = $derived(names.join("\n"));
+  const period = $derived(filter.value && rangeKey(filter.value));
   /** The numbers of another period would be misleading. */
-  const known = $derived(!!measured.value && measured.value.hours === filter.value?.hours);
+  const known = $derived(!!measured.value && measured.value.period === period);
   const numbers = $derived<Record<string, Numbers | undefined>>(known ? measured.value!.numbers : {});
   const visible = $derived(filter.value ? all.filter((f) => matches(f, filter.value!, numbers[f.name], sourcesOf(f))) : []);
   /** What invokes a function, as far as it is known. */
@@ -84,7 +89,7 @@
   });
 
   $effect(() => {
-    if (!nameList || !filter.value?.hours) return;
+    if (!nameList || !period) return;
     untrack(() => measured.refresh());
   });
 
@@ -123,7 +128,7 @@
         {#each traits as { trait, count } (trait)}
           <Pill pressed={!!filter.value.traits?.includes(trait)} onclick={() => toggle(trait)}>{t(`functions.trait.${trait as "errors"}`)} {number(count)}</Pill>
         {/each}
-        <PeriodChip {filter} />
+        <PeriodChip range={filter.value} bind:choosing onchange={(range) => filter.change(range)} />
         <label class={["chip", { on: filter.value.runtime }]}>
           {t("function.runtime")}
           <select value={filter.value.runtime} onchange={(e) => filter.change({ runtime: e.currentTarget.value })}>
@@ -144,6 +149,7 @@
           oninput={(e) => filter.change({ search: e.currentTarget.value })}
         />
       </div>
+      <PeriodForm range={filter.value} bind:choosing onchange={(range) => filter.change(range)} />
       <div class="scroll" {@attach rowKeys(`functions|${stage.id}`, beside.step)}>
         <table>
           <thead>

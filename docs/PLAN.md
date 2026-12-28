@@ -22,13 +22,16 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | SSO | Anmeldung im Browser mit PKCE wie in der AWS CLI. Die App verlängert die Sitzung im Hintergrund, die Restzeit nennt AWS nicht |
 | Schlüsselbund | Nur cloudCommander darf den Eintrag lesen. Ohne Apple-Zertifikat fragt macOS nach jedem Update einmal nach, mit einem nur beim ersten Mal. Die lokale App und das Release gehören zu verschiedenen Teams, deshalb fragt macOS für beide. Auch deshalb liegen alle Zugangsdaten in einem einzigen Eintrag |
 | Aktualisierung | Alle 10 Sekunden, solange eine Execution läuft, sonst jede Minute. Ein Knopf aktualisiert sofort |
-| Zeitraum der Executions | 1 Stunde bis 90 Tage oder selbst gewählt von – bis. Voreinstellung 24 Stunden, danach gilt der gemerkte Filter |
+| Zeiträume | Überall, wo sich ein Zeitraum wählen lässt, dieselbe Auswahl: 1 Stunde bis 90 Tage oder selbst gewählt von – bis |
+| Zeitraum der Executions | Voreinstellung 24 Stunden, danach gilt der gemerkte Filter |
 | Sub-Executions | Gezählt werden Executions anderer State Machines, die ein Schritt startet. Unter-Executions einer Distributed Map zählen nicht |
 | Gestartete State Machines | Ihre ECS-Tasks zählen nicht mit. Die Zahl der Tasks gilt nur für die State Machine selbst, samt Unter-Executions einer Distributed Map |
 | MFA | Ein Code gilt 12 Stunden, auch nach einem Neustart. Gespeichert wird die befristete Sitzung, nicht der Code |
 | Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt. Alle Fenster sind gleichwertig, das letzte beendet die App |
 | Neue Tabs | Ein Klick öffnet im aktuellen Tab, in Listen daneben, mit ⌘ oder Strg immer in einem neuen |
 | Reihenfolge der Tabs | Mit der Maus in der Tab-Leiste verschiebbar, eine Linie zeigt die neue Stelle. Wird mit den Tabs gemerkt |
+| Namen der Tabs | Nur Tabs mit geteilter Ansicht lassen sich umbenennen: per Doppelklick, Kontextmenü oder Menü „Fenster“. Ein leerer Name stellt den üblichen Titel wieder her. Wird mit den Tabs gemerkt und entfällt, wenn nur ein Bereich übrig bleibt |
+| Viele Tabs | Jeder Tab ist so breit wie sein Titel, die Leiste läuft am Rand weich aus. Der Knopf mit der Zahl der Tabs oder ⇧⌘T (Strg+Umschalt+T) öffnet eine suchbare Liste aller Tabs nach Stage. Die Ressourcensuche zeigt passende offene Tabs zuerst |
 | Schriftgröße | Zehn Stufen über ⌘ oder Strg mit + und −: 80, 90, 100, 110, 120, 130, 140, 150, 175 und 200 % |
 | Verdeckte Tabs | Behalten ihren Zustand, fragen AWS aber nicht mehr ab. Wiederhergestellte Tabs laden erst, wenn man sie ansieht |
 | Geteilte Ansicht | Bis zu vier Bereiche je Tab, nach rechts und nach unten frei geteilt und einzeln navigierbar. Ein neuer Bereich fragt, was er zeigen soll. Teilen öffnet einen eigenen Tab „Geteilte Ansicht“, die ursprünglichen Tabs bleiben unverändert. Tabs und Einträge der Seitenleiste lassen sich an den Rand eines Bereichs ziehen oder über das Kontextmenü daneben öffnen. An seiner Titelleiste lässt sich ein Bereich verschieben, in der Mitte eines anderen tauschen beide die Plätze. Seitenleiste und Menüs gelten für den zuletzt benutzten Bereich |
@@ -44,7 +47,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Dashboards | Beides: die Dashboards aus CloudWatch, nur lesend, und eigene, in der App zusammengestellte über mehrere Stages |
 | Entwürfe für Queues und Dashboards | Am 27.12.2026 freigegeben. Zuerst werden die Queues gebaut, danach die Dashboards |
 | Dashboards nebeneinander | Zeigen immer denselben Zeitraum und markieren denselben Zeitpunkt |
-| Zeitraum der Dashboards | 1 Stunde bis 1 Woche oder selbst gewählt von – bis, je Stage gemerkt. Eigene Dashboards merken ihren selbst und bieten nur die festen Zeiträume |
+| Zeitraum der Dashboards | Je Stage gemerkt, eigene Dashboards merken ihren selbst. Voreinstellung 3 Stunden |
 | Logs-Insights-Widgets | Laufen beim Öffnen des Dashboards von selbst, sobald sie zu sehen sind, ebenso nach jeder Änderung des Zeitraums. Sonst nur auf Klick. AWS berechnet jedes Mal die durchsuchten Daten. Die Abfrage selbst steht nicht da. Die Spalte mit den längsten Texten bekommt den übrigen Platz |
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
@@ -52,12 +55,12 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Lambda, EC2, ECR und SQS in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
 | Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘K oder Strg+K. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
 | Eingabe beim Starten | Leeres JSON `{}`. „Neu starten“ in einer Execution übernimmt deren Eingabe, änderbar |
-| Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
+| Stile | macOS im Stil von macOS 27: Seitenleiste und durchgehende Symbolleiste mit Milchglas bis zum Fensterrand. Classic für Windows und Linux |
 | Ressourcen in der Seitenleiste | Unter „Step Functions“ stehen eingerückt die State Machines der Stage, unter „ECS“ die Cluster. Ein Klick öffnet sie direkt. Neue erscheinen nach einigen Minuten. Jede Liste lässt sich einklappen, ebenso jede Stage, alle Stages zusammen und die Favoriten. Das gilt je Fenster und übersteht einen Neustart. Ist der gezeigte Eintrag eingeklappt, ist sein Dienst oder seine Stage markiert |
 | Reihenfolge der Tasks | Nach dem Namen der Task-Definition ohne Revision, bei gleichem Namen die neuesten zuerst |
 | Breite der Seitenleiste | Am Rand ziehbar oder mit ← und →, 220 bis 480 Pixel und höchstens das halbe Fenster. Wird gemerkt, ein Doppelklick stellt die Voreinstellung wieder her |
@@ -164,7 +167,7 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
   Treffer da sind, 20.000 Aufrufe durchsucht sind oder der Zeitraum zu Ende ist. Die Suche lässt sich anhalten und fortsetzen.
 - **Kosten:** CloudWatch berechnet jede abgefragte Kennzahl, vier je Funktion. Die App fragt sie deshalb nur alle 5 Minuten ab, den Rest
   jede Minute.
-- **Zeitraum:** 1 Stunde bis 7 Tage. Er gilt je Stage für die Liste und die Funktion daneben und wird gemerkt.
+- **Zeitraum:** Voreinstellung 24 Stunden. Er gilt je Stage für die Liste und die Funktion daneben und wird gemerkt.
 - **Spalten der Liste:** Auslöser und Speicher brauchen je Funktion mehrere Abfragen. Die App lädt sie nur für sichtbare Zeilen, und die Suche
   findet Auslöser nur dort, wo sie schon geladen sind.
 - **Gemeinsame Log-Gruppen:** Mehrere Funktionen können in dieselbe Log-Gruppe schreiben. Der Name im Log-Stream trennt sie.

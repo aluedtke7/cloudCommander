@@ -40,7 +40,7 @@
     () => 300_000, // AWS charges for every number
   );
   const failures = new Polled(
-    () => Lambda.Numbers(stage.id, suspectNames.split(","), 24),
+    () => Lambda.Numbers(stage.id, suspectNames.split(","), { hours: 24, from: null, to: null }),
     () => 300_000,
   );
   untrack(() => details.refresh());

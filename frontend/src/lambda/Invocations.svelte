@@ -7,6 +7,9 @@
   import { dateTime, executionName, milliseconds, nameOf, shortName } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { number } from "../lib/localized";
+  import { isCustom } from "../lib/period";
+  import PeriodChip from "../lib/PeriodChip.svelte";
+  import PeriodForm from "../lib/PeriodForm.svelte";
   import Pill from "../lib/Pill.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
@@ -15,7 +18,6 @@
   import { useNavigation } from "../lib/workspace.svelte";
   import type { FunctionFilter } from "./filter";
   import { isKind, keyOf, type InvocationList } from "./invocationList.svelte";
-  import PeriodChip from "./PeriodChip.svelte";
 
   /** The invocations of a function. The user can choose one to see its log. */
   let {
@@ -45,6 +47,8 @@
   const language = $derived(preferences.view.activeLanguage);
   const kind = $derived(filter.value?.invocations ?? InvocationKind.InvocationsAll);
   let search = $state("");
+  /** Whether the user is choosing a period by hand. */
+  let choosing = $state(false);
   const query = $derived(search.trim().toLowerCase());
   /** More rows at once make the window slow. */
   const batch = 500;
@@ -79,8 +83,10 @@
     if (kind === InvocationKind.InvocationsFailed && numbers) return number(Math.max(numbers.errors, loaded(kind)));
     return list.more || (list.loading && !list.all.length) ? "" : number(loaded(kind));
   }
+  /** CloudWatch counts full steps, so its numbers include errors just before or after a period from – to. */
+  const comparable = $derived(!!filter.value && !isCustom(filter.value));
   /** Errors that CloudWatch has counted, but that the logs do not show. */
-  const unrecognised = $derived(kind === InvocationKind.InvocationsFailed && !query && !list.more && !list.loading && !list.error ? (numbers?.errors ?? 0) - loaded(kind) : 0);
+  const unrecognised = $derived(comparable && kind === InvocationKind.InvocationsFailed && !query && !list.more && !list.loading && !list.error ? (numbers?.errors ?? 0) - loaded(kind) : 0);
   const progress = $derived(
     numbers ? t("invocations.progress", { count: number(list.all.length), total: count(InvocationKind.InvocationsAll) }) : t("invocations.progressOnly", { count: number(list.all.length) }),
   );
@@ -106,9 +112,10 @@
     {#each kinds as k (k)}
       <Pill pressed={kind === k} onclick={() => filter.change({ invocations: k })}>{t(`invocations.${k as "all"}`)} {count(k)}</Pill>
     {/each}
-    <PeriodChip {filter} />
+    {#if filter.value}<PeriodChip range={filter.value} bind:choosing onchange={(range) => filter.change(range)} />{/if}
     <input class="control search" type="search" placeholder={t("invocations.search")} aria-label={t("invocations.search")} bind:value={search} />
   </div>
+  {#if filter.value}<PeriodForm range={filter.value} bind:choosing onchange={(range) => filter.change(range)} />{/if}
   <div class="scroll" {@attach rowKeys(`invocations|${list.stageId}|${list.name}`, step)}>
     {#if list.searching}
       <p class="search" role="status">{t("invocations.searching")} {progress} <Button onclick={() => list.pause()}>{t("logs.pause")}</Button></p>

@@ -18,7 +18,7 @@ test("dashboards next to each other show the period of the first one", async () 
   const tab = tabWith("dev", "prod");
   await Promise.all([loadRange(tab, "dev"), loadRange(tab, "prod")]);
   expect([rangeOf("dev").value?.hours, rangeOf("prod").value?.hours]).toEqual([3, 3]);
-  changeRange(tab, { hours: 24 });
+  changeRange(tab, { hours: 24, from: null, to: null });
   expect([rangeOf("dev").value?.hours, rangeOf("prod").value?.hours]).toEqual([24, 24]);
 });
 

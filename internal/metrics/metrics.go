@@ -82,3 +82,29 @@ func about(q Query) string {
 	}
 	return aws.ToString(q.Dimensions[0].Value)
 }
+
+const day = 24 * time.Hour
+
+// Resolution is the shortest period AWS has numbers for in general. It forgets
+// the details of older ones.
+func Resolution(start, now time.Time) time.Duration {
+	switch age := now.Sub(start); {
+	case age > 63*day:
+		return time.Hour
+	case age > 15*day:
+		return 5 * time.Minute
+	default:
+		return time.Minute
+	}
+}
+
+// Whole returns a period for a number about a whole length of time, or about an
+// equal part of it, as AWS allows a day at most. It is a multiple of unit and
+// covers the end, because AWS would add another full period for a rest.
+func Whole(length, unit time.Duration) time.Duration {
+	parts := max(1, RoundUp(length, day)/day)
+	return max(unit, RoundUp(length/parts, unit))
+}
+
+// RoundUp returns the next multiple of unit.
+func RoundUp(d, unit time.Duration) time.Duration { return (d + unit - 1).Truncate(unit) }

@@ -36,6 +36,7 @@
   --field: #ffffff;
   --sidebar: rgb(235 240 248 / 0.72);
   --glass: transparent;
+  --on-glass: rgb(0 0 0 / 0.06);
   --content: rgb(246 248 251 / 0.86);
   --tab-off: #e6e9ee;
   --switch-off: #c4c9d0;
@@ -75,6 +76,7 @@
   --sidebar: rgb(38 42 49 / 0.72);
   /* Keeps text readable when something bright is behind the window. */
   --glass: rgb(20 22 26 / 0.45);
+  --on-glass: rgb(255 255 255 / 0.08);
   --content: rgb(30 32 36 / 0.86);
   --tab-off: #22252a;
   --switch-off: #565d67;

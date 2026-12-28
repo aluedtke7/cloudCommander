@@ -5,14 +5,16 @@
   import { Service, TileKind, TileView, type Alarm, type Tile, type Trend } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
   import { Service as Containers } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import { Service as Logs, type Page } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/logs";
+  import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
   import { State } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
-  import { Service as StepFunctions, type Execution } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
+  import type { Execution } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import { ExecutionStatus } from "../../bindings/github.com/aws/aws-sdk-go-v2/service/sfn/types";
   import { dateTime, errorText, milliseconds, shortName } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import LineChart from "../lib/LineChart.svelte";
-  import { number, percent, period } from "../lib/localized";
+  import { number, percent, rangeText } from "../lib/localized";
+  import { boundsOf } from "../lib/period";
   import { Polled } from "../lib/polled.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import { follow } from "../lib/rowKeys.svelte";
@@ -30,10 +32,15 @@
   import { pointerOf } from "./ranges.svelte";
   import AlarmWidget from "./AlarmWidget.svelte";
   import { Entries, withIds } from "./entries.svelte";
+  import { executionsIn } from "./failures";
   import { iconOf, isBad, kinds } from "./tiles";
 
   /** Shows a tile of a dashboard of the user. A higher round makes it ask for news. */
-  let { tile, hours, round }: { tile: Tile; hours: number; round: number } = $props();
+  let { tile, range: given, round }: { tile: Tile; range: Range; round: number } = $props();
+
+  // It is part of a dashboard, which is another object after every change. Only another period needs new numbers.
+  const { hours, from, to } = $derived(given);
+  const range = $derived<Range>({ hours, from, to });
 
   /** What a stage says. Without a resource, it has none of that name. */
   type Part = { stage: Stage; resource?: Resource; error?: string; trend?: Trend; running?: [number, number]; alarms?: Alarm[]; executions?: Execution[]; page?: Page };
@@ -58,7 +65,7 @@
     entries.leave();
   });
   /** What the answers depend on. The title or the width do not matter. */
-  const question = $derived(JSON.stringify([tile.kind, tile.resource, tile.metric, hours, round, signedIn.map((s) => [s.id, s.accountId, s.region])]));
+  const question = $derived(JSON.stringify([tile.kind, tile.resource, tile.metric, range, round, signedIn.map((s) => [s.id, s.accountId, s.region])]));
   $effect(() => {
     void question;
     if (!isWidget) untrack(() => parts.refresh());
@@ -74,17 +81,17 @@
   }
 
   function read(stage: Stage, resource: Resource): CancellablePromise<Part> {
-    const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+    const since = boundsOf(range, Date.now()).from.toISOString();
     switch (tile.kind) {
       case TileKind.TileLogs:
-        return Logs.Problems(stage.id, resource.id, hours).then((page) => ({ stage, resource, page }));
+        return Logs.Problems(stage.id, resource.id, range).then((page) => ({ stage, resource, page }));
       case TileKind.TileExecutions:
         return CancellablePromise.all(
-          [ExecutionStatus.ExecutionStatusFailed, ExecutionStatus.ExecutionStatusTimedOut].map((status) => StepFunctions.Executions(stage.id, resource.id, status, since, null, "")),
-        ).then((pages) => ({ stage, resource, executions: pages.flatMap((p) => p.executions ?? []) }));
+          [ExecutionStatus.ExecutionStatusFailed, ExecutionStatus.ExecutionStatusTimedOut].map((status) => executionsIn(stage.id, resource.id, status, since, to)),
+        ).then((found) => ({ stage, resource, executions: found.flat() }));
       default:
         if (tile.metric === "tasks") return Containers.Details(stage.id, resource.parent, resource.id).then(({ info }) => ({ stage, resource, running: [info.running, info.desired] }));
-        return Service.Trend(stage.id, tile.kind, resource, tile.metric, hours).then((trend) => ({ stage, resource, trend }));
+        return Service.Trend(stage.id, tile.kind, resource, tile.metric, range).then((trend) => ({ stage, resource, trend }));
     }
   }
 
@@ -163,7 +170,7 @@
         </button>
       {/each}
     </div>
-    <small class="muted">{note}{#if costs && known.length}, {period(hours)}{/if}</small>
+    <small class="muted">{note}{#if costs && known.length}, {rangeText(range)}{/if}</small>
     {@render problems()}
   </div>
 {:else}
@@ -178,7 +185,7 @@
       {#if signedIn.length && tile.widget!.kind === "alarm"}
         <AlarmWidget stage={signedIn[0]} widget={tile.widget!} {round} />
       {:else if signedIn.length}
-        {#key hours}<MetricWidget stage={signedIn[0]} widget={tile.widget!} range={{ hours, from: null, to: null }} {round} />{/key}
+        {#key range}<MetricWidget stage={signedIn[0]} widget={tile.widget!} {range} {round} />{/key}
       {:else}
         <div class="notes">{@render problems()}</div>
       {/if}
@@ -224,7 +231,7 @@
               </tbody>
             </table>
           </div>
-        {:else if known.some((p) => p.executions)}<p class="empty muted">{t("tile.noFailures", { period: period(hours) })}</p>{/if}
+        {:else if known.some((p) => p.executions)}<p class="empty muted">{t("tile.noFailures", { period: rangeText(range) })}</p>{/if}
       {:else if lines.length}
         <div class="scroll log">
           {#each lines as line (line.id)}
@@ -246,7 +253,7 @@
             </div>
           {/each}
         </div>
-      {:else if known.some((p) => p.page?.complete)}<p class="empty muted">{t("tile.noProblems", { period: period(hours) })}</p>{/if}
+      {:else if known.some((p) => p.page?.complete)}<p class="empty muted">{t("tile.noProblems", { period: rangeText(range) })}</p>{/if}
     {/if}
   </div>
 {/if}

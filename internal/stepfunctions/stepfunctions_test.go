@@ -18,6 +18,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 	"github.com/aws/aws-sdk-go-v2/service/sfn/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 const (
@@ -668,11 +670,11 @@ func TestFilterSurvivesRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "filters.json")
 	f := newFixture(t)
 	s := f.open(t, path)
-	fresh := Filter{Statuses: []types.ExecutionStatus{}, Hours: 24, Tasks: PresenceAny, Subs: PresenceAny}
+	fresh := Filter{Statuses: []types.ExecutionStatus{}, Range: period.Range{Hours: 24}, Tasks: PresenceAny, Subs: PresenceAny}
 	if got := s.Filter("dev", machineARN); !reflect.DeepEqual(got, fresh) {
 		t.Errorf("default = %+v, want %+v", got, fresh)
 	}
-	chosen := Filter{Statuses: []types.ExecutionStatus{types.ExecutionStatusFailed}, Hours: 336, Tasks: PresenceWith, Subs: PresenceWithout, Search: "x", From: aws.Time(start), To: aws.Time(start.Add(time.Hour))}
+	chosen := Filter{Statuses: []types.ExecutionStatus{types.ExecutionStatusFailed}, Range: period.Range{Hours: 336, From: aws.Time(start), To: aws.Time(start.Add(time.Hour))}, Tasks: PresenceWith, Subs: PresenceWithout, Search: "x"}
 	if err := s.SaveFilter("dev", machineARN, chosen); err != nil {
 		t.Fatal(err)
 	}

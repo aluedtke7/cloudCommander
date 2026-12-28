@@ -17,6 +17,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 	"github.com/aluedtke7/cloudCommander/internal/metrics"
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 type cloudWatchAPI interface {
@@ -44,7 +45,7 @@ type Service struct {
 	// client returns the clients for a region, or for that of the stage if it is
 	// empty. A dashboard may show several regions.
 	client  func(stageID, region string) (clients, error)
-	ranges  *jsonfile.Store[Range]
+	ranges  *jsonfile.Store[period.Range]
 	own     *jsonfile.Store[[]Own]
 	changed func([]Own)
 	saving  sync.Mutex
@@ -73,7 +74,7 @@ func New(config func(stageID string) (aws.Config, error), paths Paths, changed f
 }
 
 func newService(client func(stageID, region string) (clients, error), paths Paths, changed func([]Own)) (*Service, error) {
-	ranges, err := jsonfile.OpenStore[Range](paths.Ranges)
+	ranges, err := jsonfile.OpenStore[period.Range](paths.Ranges)
 	own, ownErr := jsonfile.OpenStore[[]Own](paths.Own)
 	return &Service{client: client, ranges: ranges, own: own, changed: changed}, cmp.Or(err, ownErr)
 }

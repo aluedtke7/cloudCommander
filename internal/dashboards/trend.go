@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 // sumUp says which number stands for a whole period.
@@ -60,9 +61,9 @@ type Trend struct {
 	Value *float64 `json:"value"`
 }
 
-// Trend returns a number of a resource for the last hours. AWS charges for
-// every metric.
-func (s *Service) Trend(ctx context.Context, stageID string, kind TileKind, resource catalog.Resource, metric string, hours int) (Trend, error) {
+// Trend returns a number of a resource in a period. AWS charges for every
+// metric.
+func (s *Service) Trend(ctx context.Context, stageID string, kind TileKind, resource catalog.Resource, metric string, r period.Range) (Trend, error) {
 	of := tileMetrics[kind]
 	i := slices.IndexFunc(of, func(m tileMetric) bool { return m.id == metric && m.name != "" })
 	if i < 0 {
@@ -73,7 +74,7 @@ func (s *Service) Trend(ctx context.Context, stageID string, kind TileKind, reso
 		return Trend{}, err
 	}
 	now := time.Now()
-	start, end := Range{Hours: hours}.bounds(now)
+	start, end := bounds(r, now)
 	step := stepFor(0, start, end, now)
 	start = start.Truncate(step)
 	m := of[i]

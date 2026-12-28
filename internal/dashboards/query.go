@@ -11,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 // Answer is what a query has found in logs.
@@ -45,12 +47,12 @@ func split(query string) (groups []string, rest string) {
 
 // Query runs the query of a widget and waits for the result. AWS charges for
 // the data it scans, so the user has to ask for it. If ctx ends, AWS stops, too.
-func (s *Service) Query(ctx context.Context, stageID string, widget Widget, r Range) (Answer, error) {
+func (s *Service) Query(ctx context.Context, stageID string, widget Widget, r period.Range) (Answer, error) {
 	c, err := s.client(stageID, widget.Region)
 	if err != nil {
 		return Answer{}, err
 	}
-	start, end := r.bounds(time.Now())
+	start, end := bounds(r, time.Now())
 	groups, query := split(widget.Query)
 	started, err := c.logs.StartQuery(ctx, &cloudwatchlogs.StartQueryInput{
 		QueryString: &query, LogGroupNames: groups, QueryLanguage: types.QueryLanguage(widget.Language),

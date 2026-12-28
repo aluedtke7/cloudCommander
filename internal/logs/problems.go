@@ -9,6 +9,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 const (
@@ -24,16 +26,17 @@ const (
 
 // Problems returns the latest lines of a log group that are about errors or
 // warnings, from all of its streams, the oldest first. Complete is false if it
-// has not searched the whole time.
-func (s *Service) Problems(ctx context.Context, stageID, group string, hours int) (Page, error) {
+// has not searched the whole period.
+func (s *Service) Problems(ctx context.Context, stageID, group string, r period.Range) (Page, error) {
 	client, err := s.client(stageID, "")
 	if err != nil {
 		return Page{}, err
 	}
+	start, end := r.Bounds(time.Now())
 	p := Page{Lines: []Line{}}
 	pages := cloudwatchlogs.NewFilterLogEventsPaginator(client, &cloudwatchlogs.FilterLogEventsInput{
 		LogGroupName: &group, FilterPattern: aws.String(problemPattern), StartFromHead: aws.Bool(false),
-		StartTime: aws.Int64(time.Now().Add(-time.Duration(hours) * time.Hour).UnixMilli()), Limit: aws.Int32(mostProblems),
+		StartTime: aws.Int64(start.UnixMilli()), EndTime: aws.Int64(end.UnixMilli()), Limit: aws.Int32(mostProblems),
 	})
 	for range maxProblemPages {
 		page, err := pages.NextPage(ctx)

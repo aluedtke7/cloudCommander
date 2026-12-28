@@ -3,6 +3,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { Kind, Service as Catalog, type Resource } from "../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
+  import type { Stage } from "../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import { Service as StepFunctions } from "../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import { errorText, executionName } from "./lib/format";
   import Icon, { type IconName } from "./lib/Icon.svelte";
@@ -13,16 +14,18 @@
   import { offerPlaces } from "./lib/placeMenu";
   import { t } from "./lib/preferences.svelte";
   import { iconOf, routeTo } from "./lib/routes";
-  import { findResources, highlight, readExecutionId, type Found, type Hit } from "./lib/search";
+  import { findResources, highlight, rank, readExecutionId, words, type Found, type Hit } from "./lib/search";
   import { favourites } from "./lib/favourites.svelte";
   import { stages } from "./lib/stages.svelte";
   import StageTag from "./lib/StageTag.svelte";
-  import { openWindow, workspace } from "./lib/workspace.svelte";
+  import { findTabs } from "./lib/tabList";
+  import { entryOf } from "./lib/tabs";
+  import { openWindow, workspace, type Tab } from "./lib/workspace.svelte";
 
   /** Finds resources by name in all stages, and executions by their ID. */
   let { onclose }: { onclose: () => void } = $props();
 
-  type Row = { key: string; heading?: string; icon: IconName; name: string; note: string; places: Route[]; beside?: boolean };
+  type Row = { key: string; heading?: string; icon: IconName; name: string; note: string; places: Route[]; beside?: boolean; tab?: Tab; stages?: Stage[] };
 
   const kinds = [Kind.StateMachine, Kind.Cluster, Kind.ECSService, Kind.Function, Kind.Repository, Kind.Instance, Kind.Queue, Kind.Dashboard, Kind.LogGroup];
   const serviceNames = { stepfunctions: "Step Functions", ecs: "ECS", lambda: "Lambda", ecr: "ECR", ec2: "EC2", sqs: "SQS", dashboards: "Dashboards", logs: "CloudWatch Logs" };
@@ -113,6 +116,17 @@
     return { key, heading, icon: iconOf(routes[0]), name, note: kindOfResource(places[0].resource), places: routes };
   }
 
+  /** More of them would push the resources out of sight. The overview of the tabs has all. */
+  const mostTabs = 5;
+  /** The other tabs that match, so that the user finds what is open already. */
+  const openTabs = $derived(
+    findTabs(workspace.tabs.filter((tab) => tab !== workspace.tab).map(entryOf), query)
+      .filter((entry) => !onlyStage || entry.stages.some((s) => s.id === onlyStage))
+      .sort((a, b) => rank(a.title, words(query).join(" ")) - rank(b.title, words(query).join(" ")))
+      .slice(0, mostTabs)
+      .map(({ tab, title, icon, note, stages }, i): Row => ({ key: `tab|${tab.id}`, heading: i ? undefined : t("tabs.opened"), icon, name: title, note, places: [], tab, stages })),
+  );
+
   const rows = $derived.by((): Row[] => {
     if (!query.trim()) {
       const known = favourites.all.filter((f) => stageOf(f.stageId));
@@ -131,11 +145,11 @@
     const resources = groups.flatMap((g) => g.hits.map((hit, i) => toRow(hit, i ? undefined : serviceNames[g.service])));
     // Only the best match, or the actions would hide the rest.
     const both = resources.find((r) => r.places.length > 1);
-    if (!both) return [...executions, ...resources];
+    if (!both) return [...openTabs, ...executions, ...resources];
     const places = both.places.slice(0, 2);
     const names = places.map((p) => stageOf(p.stageId)!.name).join(t("compare.and"));
     const action: Row = { key: "compare", heading: t("search.actions"), icon: "split", name: t("compare.both", { stages: names }), note: both.name, places, beside: true };
-    return [...executions, ...resources, action];
+    return [...openTabs, ...executions, ...resources, action];
   });
   const index = $derived(Math.max(0, rows.findIndex((r) => r.key === selected)));
 
@@ -146,6 +160,12 @@
   }
 
   function open(row: Row, route = preferred(row), inWindow = false) {
+    if (row.tab) {
+      dialog.close();
+      if (inWindow) workspace.detach(row.tab);
+      else workspace.select(row.tab);
+      return;
+    }
     const routes = row.beside ? row.places : [route];
     dialog.close();
     if (inWindow) openWindow(routes);
@@ -215,13 +235,14 @@
       <ul bind:this={list} id="search-results" role="listbox" aria-label={t("search.title")}>
         {#each rows as row, i (row.key)}
           <!-- The input handles the keys. -->
-          <li id="search-{i}" role="option" aria-selected={i === index} onclick={() => open(row)} oncontextmenu={(e) => row.beside || offerPlaces(e, preferred(row))} onpointermove={(e) => (e.movementX || e.movementY) && (selected = row.key)}>
+          <li id="search-{i}" role="option" aria-selected={i === index} onclick={() => open(row)} oncontextmenu={(e) => row.beside || row.tab || offerPlaces(e, preferred(row))} onpointermove={(e) => (e.movementX || e.movementY) && (selected = row.key)}>
             {#if row.heading}<h2>{row.heading}</h2>{/if}
             <div class={["row", { selected: i === index }]}>
               <Icon name={row.icon} />
               <strong>{#each highlight(row.name, row.beside ? "" : query) as part, n (n)}{#if n % 2}<mark>{part}</mark>{:else}{part}{/if}{/each}</strong>
               <span class="muted">{row.note}</span>
               <span class="places">
+                {#each row.stages ?? [] as stage (stage.id)}<StageTag {stage} brief />{/each}
                 {#each row.places as route (route.stageId)}
                   {const stage = $derived(stageOf(route.stageId)!)}
                   {#if row.beside}
@@ -238,7 +259,7 @@
                   {/if}
                 {/each}
               </span>
-              {#if i === index}<kbd>Enter</kbd>{/if}
+              {#if i === index}<kbd>{row.tab ? t("tabs.go") : "Enter"}</kbd>{/if}
             </div>
           </li>
         {/each}

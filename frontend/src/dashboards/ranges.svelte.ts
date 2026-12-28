@@ -1,9 +1,7 @@
-import { Service, type Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+import { Service } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
 import { stageFilters } from "../lib/stageFilter.svelte";
 import type { Tab } from "../lib/workspace.svelte";
-
-/** The periods the user can choose, in hours. Go knows the same. */
-export const hours = [1, 3, 12, 24, 7 * 24];
 
 /** The period of the dashboards of a stage. */
 export const rangeOf = stageFilters<Range>({ Filter: Service.Range, SaveFilter: Service.SaveRange });
@@ -23,7 +21,7 @@ export async function loadRange(tab: Tab, stageId: string) {
 }
 
 /** Changes the period of all dashboards in a tab. */
-export function changeRange(tab: Tab, range: Partial<Range>) {
+export function changeRange(tab: Tab, range: Range) {
   for (const stageId of new Set(stagesWithDashboard(tab))) {
     const shown = rangeOf(stageId);
     if (shown.value) shown.change(range);

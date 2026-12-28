@@ -1,14 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Service, type Tile, TileKind } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
+  import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
   import Button from "../lib/Button.svelte";
   import { errorText } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
+  import PeriodChip from "../lib/PeriodChip.svelte";
+  import PeriodForm from "../lib/PeriodForm.svelte";
   import { t } from "../lib/preferences.svelte";
   import { signedInStages } from "../lib/stages.svelte";
   import DeleteDialog from "./DeleteDialog.svelte";
   import { ownDashboards } from "./own.svelte";
-  import RangePicker from "./RangePicker.svelte";
   import TileCard from "./TileCard.svelte";
   import TileInspector from "./TileInspector.svelte";
   import { iconOf, isComplete, moveTile, withKind } from "./tiles";
@@ -26,6 +28,8 @@
   let round = $state(0);
   let error = $state("");
   let deleting = $state(false);
+  /** Whether the user is choosing a period by hand. */
+  let choosing = $state(false);
 
   // A new one has nothing to show yet.
   onMount(() => {
@@ -46,6 +50,7 @@
       error = errorText(e);
     }
   }
+  const changeRange = (range: Range) => attempt(() => Service.SaveOwn({ ...saved!, ...range }));
   const finish = () => attempt(() => ownDashboards.finish(id));
   function cancel() {
     ownDashboards.discard(id);
@@ -114,12 +119,13 @@
           <Button onclick={cancel}>{t("button.cancel")}</Button>
           <Button primary disabled={!draft.name.trim()} onclick={finish}>{t("own.done")}</Button>
         {:else}
-          <RangePicker range={{ hours: shown.hours, from: null, to: null }} onchoose={(hours) => attempt(() => Service.SaveOwn({ ...saved!, hours }))} />
+          <PeriodChip range={shown} bind:choosing onchange={changeRange} />
           <Button onclick={edit}>{t("own.edit")}</Button>
           <Button onclick={() => round++} aria-label={t("list.refresh")} title={t("list.refresh")}><Icon name="refresh" /></Button>
         {/if}
       </div>
     </header>
+    {#if !draft}<PeriodForm range={shown} bind:choosing onchange={changeRange} />{/if}
     {#if error}<p class="problem" role="alert">{error}</p>{/if}
     <div class={["content", { editing: draft }]}>
       <div class="grid">
@@ -133,7 +139,7 @@
               </div>
             {/if}
             {#if isComplete(tile)}
-              <TileCard {tile} hours={shown.hours} {round} />
+              <TileCard {tile} range={shown} {round} />
             {:else}
               <p class="unfinished muted">{t("tile.incomplete")}</p>
             {/if}

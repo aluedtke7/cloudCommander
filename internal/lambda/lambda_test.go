@@ -18,6 +18,8 @@ import (
 	logtypes "github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/lambda/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 const arnPrefix = "arn:aws:lambda:eu-central-1:111122223333:function:"
@@ -218,7 +220,7 @@ func TestErrorsReachTheCaller(t *testing.T) {
 			return err
 		},
 		"GetMetricData": func(s *Service, ctx context.Context, stage string) error {
-			_, err := s.Numbers(ctx, stage, []string{"a"}, 1)
+			_, err := s.Numbers(ctx, stage, []string{"a"}, period.Range{Hours: 1})
 			return err
 		},
 		"FilterLogEvents": func(s *Service, ctx context.Context, stage string) error {
@@ -354,7 +356,7 @@ func TestNumbers(t *testing.T) {
 			"orders Throttles Sum":   series(map[time.Time]float64{now: 2}),
 			"orders Duration p95":    series(map[time.Time]float64{now: 200, now.Add(-20 * time.Hour): 840}),
 		}
-		got, err := s.Numbers(t.Context(), "dev", []string{"orders", "idle"}, 24)
+		got, err := s.Numbers(t.Context(), "dev", []string{"orders", "idle"}, period.Range{Hours: 24})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -377,7 +379,7 @@ func TestNumbersOfManyFunctions(t *testing.T) {
 	for i := range names {
 		names[i] = strconv.Itoa(i)
 	}
-	got, err := s.Numbers(t.Context(), "dev", names, 24)
+	got, err := s.Numbers(t.Context(), "dev", names, period.Range{Hours: 24})
 	if err != nil || len(got) != 200 || !slices.Equal(f.queries, []int{500, 300}) {
 		t.Errorf("%d functions with requests of %v, %v", len(got), f.queries, err)
 	}
@@ -393,7 +395,7 @@ func TestActivity(t *testing.T) {
 			"orders Duration p95":                 series(map[time.Time]float64{now: 840}),
 			"orders ConcurrentExecutions Maximum": series(map[time.Time]float64{now: 12}),
 		}
-		got, err := s.Activity(t.Context(), "dev", "orders", 24)
+		got, err := s.Activity(t.Context(), "dev", "orders", period.Range{Hours: 24})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -409,36 +411,58 @@ func TestActivity(t *testing.T) {
 func TestWindow(t *testing.T) {
 	now := time.Date(2026, 12, 27, 14, 32, 8, 0, time.UTC)
 	full := time.Date(2026, 12, 27, 14, 30, 0, 0, time.UTC)
-	day := window{start: full.Add(-24 * time.Hour), end: now, period: time.Hour, count: 24, detail: 5 * time.Minute}
-	for hours, want := range map[int]window{
-		1:   {start: full.Add(-time.Hour), end: now, period: 5 * time.Minute, count: 12, detail: 5 * time.Minute},
-		24:  day,
-		0:   day,
-		168: {start: now.Truncate(35 * time.Minute).Add(-168 * time.Hour), end: now, period: 7 * time.Hour, count: 24, detail: 35 * time.Minute},
+	at := func(day, hour, minute int) *time.Time {
+		at := time.Date(2026, 12, day, hour, minute, 0, 0, time.UTC)
+		return &at
+	}
+	day := window{start: full.Add(-24 * time.Hour), end: now, step: time.Hour, count: 24, detail: 5 * time.Minute, whole: 24 * time.Hour}
+	for name, tt := range map[string]struct {
+		given period.Range
+		want  window
+	}{
+		"hour":    {period.Range{Hours: 1}, window{start: full.Add(-time.Hour), end: now, step: 5 * time.Minute, count: 12, detail: 5 * time.Minute, whole: time.Hour}},
+		"day":     {period.Range{Hours: 24}, day},
+		"default": {period.Range{}, day},
+		"week": {period.Range{Hours: 168}, window{
+			start: now.Add(-168 * time.Hour).Truncate(35 * time.Minute), end: now, step: 7 * time.Hour, count: 24, detail: 35 * time.Minute, whole: 24 * time.Hour,
+		}},
+		// AWS only has numbers per hour of the first weeks.
+		"90 days": {period.Range{Hours: 90 * 24}, window{
+			start: now.Add(-90 * 24 * time.Hour).Truncate(7 * time.Hour), end: now, step: 90 * time.Hour, count: 24, detail: 7 * time.Hour, whole: 24 * time.Hour,
+		}},
+		"custom": {period.Range{From: at(20, 10, 2), To: at(20, 12, 1)}, window{
+			start: *at(20, 10, 0), end: *at(20, 12, 1), step: 5 * time.Minute, count: 24, detail: 5 * time.Minute, whole: 125 * time.Minute,
+		}},
+		"custom days": {period.Range{From: at(20, 0, 0), To: at(21, 12, 0)}, window{
+			start: *at(20, 0, 0), end: *at(21, 12, 0), step: 90 * time.Minute, count: 24, detail: 5 * time.Minute, whole: 18 * time.Hour,
+		}},
+		"moment": {period.Range{From: at(20, 10, 0), To: at(20, 10, 0)}, window{
+			start: *at(20, 10, 0), end: *at(20, 10, 0), step: 5 * time.Minute, count: 1, detail: 5 * time.Minute, whole: 5 * time.Minute,
+		}},
 	} {
-		if got := newWindow(now, hours); got != want {
-			t.Errorf("newWindow(%d) = %+v, want %+v", hours, got, want)
+		if got := newWindow(now, tt.given); got != tt.want {
+			t.Errorf("%s: %+v, want %+v", name, got, tt.want)
 		}
 	}
 	for at, want := range map[time.Time]int{day.start: 0, day.start.Add(time.Hour): 1, now: 23} {
-		if got, ok := day.step(at); got != want || !ok {
-			t.Errorf("step(%v) = %d, %v, want %d", at, got, ok, want)
+		if got, ok := day.index(at); got != want || !ok {
+			t.Errorf("index(%v) = %d, %v, want %d", at, got, ok, want)
 		}
 	}
-	if _, ok := day.step(day.start.Add(-time.Second)); ok {
+	if _, ok := day.index(day.start.Add(-time.Second)); ok {
 		t.Error("a time before the window has a step")
 	}
 }
 
 func TestFilter(t *testing.T) {
 	s, _ := newFixture(t)
-	if got, want := s.Filter("dev"), (Filter{Traits: []Trait{}, Hours: 24, Invocations: InvocationsAll}); !reflect.DeepEqual(got, want) {
+	if got, want := s.Filter("dev"), (Filter{Traits: []Trait{}, Range: period.Range{Hours: 24}, Invocations: InvocationsAll}); !reflect.DeepEqual(got, want) {
 		t.Errorf("default %+v, want %+v", got, want)
 	}
-	if err := s.SaveFilter("dev", Filter{Traits: []Trait{TraitOutdated, "unknown", TraitErrors}, Hours: 3, Runtime: "java21", Search: "order", Invocations: InvocationsCold}); err != nil {
+	if err := s.SaveFilter("dev", Filter{Traits: []Trait{TraitOutdated, "unknown", TraitErrors}, Range: period.Range{Hours: 3}, Runtime: "java21", Search: "order", Invocations: InvocationsCold}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := s.Filter("dev"), (Filter{Traits: []Trait{TraitErrors, TraitOutdated}, Hours: 3, Runtime: "java21", Search: "order", Invocations: InvocationsCold}); !reflect.DeepEqual(got, want) {
+	if got, want := s.Filter("dev"), (Filter{Traits: []Trait{TraitErrors, TraitOutdated}, Range: period.Range{Hours: 3}, Runtime: "java21", Search: "order", Invocations: InvocationsCold}); !reflect.DeepEqual(got, want) {
 		t.Errorf("saved %+v, want %+v", got, want)
 	}
 	if got := s.Filter("prod"); got.Search != "" {
@@ -452,7 +476,7 @@ func TestNumbersWithFailedQuery(t *testing.T) {
 		failed := series(map[time.Time]float64{time.Now(): 0})
 		failed.StatusCode = status
 		f.points = map[string]metrictypes.MetricDataResult{"orders Errors Sum": failed}
-		if got, err := s.Numbers(t.Context(), "dev", []string{"orders"}, 24); err == nil {
+		if got, err := s.Numbers(t.Context(), "dev", []string{"orders"}, period.Range{Hours: 24}); err == nil {
 			t.Errorf("%s: Numbers = %+v, want an error", status, got)
 		}
 	}

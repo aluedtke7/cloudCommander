@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { boundsOf, consoleUrl, endOfMinute, inReadingOrder, isCustom, latest, lookOf, widestColumn } from "./widgets";
+import { consoleUrl, inReadingOrder, latest, lookOf, widestColumn } from "./widgets";
 
 test("chooses how to show numbers", () => {
   expect(["timeSeries", "", "singleValue", "pie", "gauge", "table"].map((view) => lookOf({ view }))).toEqual(["chart", "chart", "numbers", "bars", "bars", "bars"]);
@@ -21,12 +21,4 @@ test("finds the column with the longest text", () => {
   expect(widestColumn([["2026-12-28 10:00", "/ecs/orders", "failed"], ["2026-12-28 10:01", "/ecs/orders", "failed to import the orders"]])).toBe(2);
   expect(widestColumn([["Timeout", "10"], []])).toBe(0);
   expect(widestColumn([])).toBe(-1);
-});
-
-test("knows the bounds of a period", () => {
-  const custom = { hours: 3, from: "2026-12-27T10:00:00.000Z", to: "2026-12-27T11:00:00.000Z" };
-  expect(isCustom(custom)).toBe(true);
-  expect(boundsOf(custom, 0).to.toISOString()).toBe(custom.to);
-  expect(endOfMinute("2026-12-27T11:00:00.000Z")).toBe("2026-12-27T11:00:59.999Z");
-  expect(boundsOf({ hours: 1, from: null, to: null }, 3_600_000)).toEqual({ from: new Date(0), to: new Date(3_600_000) });
 });

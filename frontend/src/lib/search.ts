@@ -13,12 +13,12 @@ export type HitGroup = { service: AwsService; hits: Hit[]; more: number };
 /** More rows are no help, a longer query is. */
 const maxHits = 8;
 
-function words(query: string): string[] {
+export function words(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
 /** Orders by how well a name matches: as a whole, at its beginning, or anywhere. */
-function rank(name: string, query: string): number {
+export function rank(name: string, query: string): number {
   const lower = name.toLowerCase();
   return lower === query ? 0 : lower.startsWith(query) ? 1 : 2;
 }

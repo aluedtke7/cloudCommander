@@ -5,14 +5,14 @@ import {
   type StepTasks,
   type TaskSummary,
 } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
+import { endOfMinute } from "../lib/period";
 
 const time = (e: Execution) => new Date(e.started).getTime();
 
 /** The time a filter covers, in milliseconds. Without an end it lasts until now. */
 export function period(filter: Filter, now: number): { since: number; until?: number } {
   if (!filter.from || !filter.to) return { since: now - filter.hours * 3_600_000 };
-  // The user picks minutes, and the last one belongs to the period.
-  return { since: new Date(filter.from).getTime(), until: new Date(filter.to).getTime() + 59_999 };
+  return { since: new Date(filter.from).getTime(), until: new Date(endOfMinute(filter.to)).getTime() };
 }
 
 function hasStatus(e: Execution, filter: Filter): boolean {

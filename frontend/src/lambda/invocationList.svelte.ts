@@ -1,6 +1,8 @@
 import type { CancellablePromise } from "@wailsio/runtime";
 import { InvocationKind, Outcome, Service, type Invocation, type InvocationPage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/lambda";
+import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
 import { errorText } from "../lib/format";
+import { boundsOf } from "../lib/period";
 import type { Pane } from "../lib/workspace.svelte";
 
 const pause = 60_000;
@@ -24,7 +26,7 @@ const refreshPages = 10;
 
 type Matcher = (i: Invocation) => boolean;
 
-/** The invocations of a function in the last hours, newest first. */
+/** The invocations of a function in a period, newest first. */
 export class InvocationList {
   all = $state.raw<Invocation[]>([]);
   loading = $state(false);
@@ -35,7 +37,7 @@ export class InvocationList {
   missing = $state(false);
   /** Where older ones continue, or empty if all are loaded. */
   #before = $state("");
-  #hours = 0;
+  #range: Range = { hours: 0, from: null, to: null };
   #wanted: Matcher | undefined;
   /** How many hits there are in the whole period, if known. */
   #expected = Infinity;
@@ -56,12 +58,12 @@ export class InvocationList {
     return this.#before !== "";
   }
 
-  async reload(hours: number) {
-    this.#hours = hours;
+  async reload(range: Range) {
+    this.#range = range;
     this.all = [];
     this.#before = "";
     this.#begin();
-    const page = await this.#load(this.#start, now());
+    const page = await this.#load(this.#start, this.#end);
     if (!page) return;
     this.all = page.invocations ?? [];
     this.#before = page.before ?? "";
@@ -100,10 +102,10 @@ export class InvocationList {
 
   /** Looks for new ones. */
   async refresh() {
-    if (!this.all.length) return this.reload(this.#hours);
+    if (!this.all.length) return this.reload(this.#range);
     const since = new Date(new Date(this.all[0].ended).getTime() - overlap).toISOString();
     let found: Invocation[] = [];
-    let before = now();
+    let before = this.#end;
     for (let n = 0; n < refreshPages && before; n++) {
       const page = await this.#load(since, before);
       if (!page) return;
@@ -135,7 +137,16 @@ export class InvocationList {
   }
 
   get #start(): string {
-    return new Date(Date.now() - this.#hours * 3_600_000).toISOString();
+    return boundsOf(this.#range, Date.now()).from.toISOString();
+  }
+
+  get #end(): string {
+    return boundsOf(this.#range, Date.now()).to.toISOString();
+  }
+
+  /** Whether the period is over, so that there will be no new ones. */
+  get #over(): boolean {
+    return new Date(this.#end).getTime() + overlap < Date.now();
   }
 
   get #hits(): number {
@@ -165,6 +176,7 @@ export class InvocationList {
 
   #plan() {
     this.#cancelNext();
+    if (this.#over && !this.error) return;
     this.#cancelNext = this.pane.after(pause, () => this.refresh());
   }
 
@@ -190,8 +202,6 @@ export class InvocationList {
     return page;
   }
 }
-
-const now = () => new Date().toISOString();
 
 /** Joins two lists, newest first, without the ones that are in both. */
 export function merge(a: Invocation[], b: Invocation[]): Invocation[] {

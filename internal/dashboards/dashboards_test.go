@@ -20,6 +20,7 @@ import (
 	"github.com/aws/smithy-go"
 
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
+	"github.com/aluedtke7/cloudCommander/internal/period"
 )
 
 // fakeAWS returns two entries per page.
@@ -246,7 +247,7 @@ func TestNumbers(t *testing.T) {
 		{Namespace: "AWS/SQS", Name: "Sent", Stat: "Sum", Right: true, Account: "444455556666", Dimensions: []Dimension{{"QueueName", "orders"}}},
 		{Namespace: "AWS/Billing", Name: "Costs", Stat: "Maximum", Region: "us-east-1"},
 	}}
-	chart, err := s.Numbers(t.Context(), "dev", widget, Range{Hours: 3})
+	chart, err := s.Numbers(t.Context(), "dev", widget, period.Range{Hours: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,11 +268,11 @@ func TestNumbers(t *testing.T) {
 	}
 
 	widget.Metrics = widget.Metrics[:1]
-	if chart, err := s.Numbers(t.Context(), "dev", widget, Range{}); err != nil || len(chart.Series) != 0 || len(*f.asked) != 2 {
+	if chart, err := s.Numbers(t.Context(), "dev", widget, period.Range{}); err != nil || len(chart.Series) != 0 || len(*f.asked) != 2 {
 		t.Errorf("only hidden metrics: %+v, %v", chart, err)
 	}
 	widget.Metrics = make([]Metric, maxQueries+1)
-	if _, err := s.Numbers(t.Context(), "dev", widget, Range{}); !errors.Is(err, errTooMany) {
+	if _, err := s.Numbers(t.Context(), "dev", widget, period.Range{}); !errors.Is(err, errTooMany) {
 		t.Errorf("error %v, want %v", err, errTooMany)
 	}
 }
@@ -279,7 +280,7 @@ func TestNumbers(t *testing.T) {
 func TestSearchWithSameLabels(t *testing.T) {
 	s, f, _ := newFixture(t)
 	f.results["SEARCH"] = []types.MetricDataResult{result("x", 1), result("x", 2)}
-	chart, err := s.Numbers(t.Context(), "dev", Widget{Metrics: []Metric{{Expression: "SEARCH", Label: "x"}}}, Range{})
+	chart, err := s.Numbers(t.Context(), "dev", Widget{Metrics: []Metric{{Expression: "SEARCH", Label: "x"}}}, period.Range{})
 	if err != nil || len(chart.Series) != 2 || len(chart.Series[0].Points) != 1 {
 		t.Errorf("Numbers = %+v, %v", chart, err)
 	}
@@ -289,12 +290,12 @@ func TestWholePeriodOfSeveralDays(t *testing.T) {
 	s, f, _ := newFixture(t)
 	f.results["Sent"], f.results["e"] = []types.MetricDataResult{result("Sent", 1, 5, 3)}, []types.MetricDataResult{result("e", 1, 5, 3)}
 	for stat, want := range map[string][]Point{"Sum": {{2, 9}}, "Maximum": {{2, 5}}, "Minimum": {{2, 1}}, "p95": {{0, 1}, {1, 5}, {2, 3}}} {
-		chart, err := s.Numbers(t.Context(), "dev", Widget{Whole: true, Metrics: []Metric{{Namespace: "n", Name: "Sent", Stat: stat}}}, Range{Hours: 7 * 24})
+		chart, err := s.Numbers(t.Context(), "dev", Widget{Whole: true, Metrics: []Metric{{Namespace: "n", Name: "Sent", Stat: stat}}}, period.Range{Hours: 7 * 24})
 		if err != nil || !reflect.DeepEqual(chart.Series[0].Points, want) {
 			t.Errorf("%s: %+v, %v, want %+v", stat, chart.Series, err, want)
 		}
 	}
-	chart, err := s.Numbers(t.Context(), "dev", Widget{Whole: true, Metrics: []Metric{{Expression: "e"}}}, Range{Hours: 7 * 24})
+	chart, err := s.Numbers(t.Context(), "dev", Widget{Whole: true, Metrics: []Metric{{Expression: "e"}}}, period.Range{Hours: 7 * 24})
 	if err != nil || len(chart.Series[0].Points) != 3 {
 		t.Errorf("expression: %+v, %v", chart.Series, err)
 	}
@@ -306,12 +307,12 @@ func TestNumbersFail(t *testing.T) {
 	forbidden := result("Sent")
 	forbidden.StatusCode = types.StatusCodeForbidden
 	f.results["Sent"] = []types.MetricDataResult{forbidden}
-	if _, err := s.Numbers(t.Context(), "dev", widget, Range{}); err == nil || !strings.Contains(err.Error(), "Forbidden") {
+	if _, err := s.Numbers(t.Context(), "dev", widget, period.Range{}); err == nil || !strings.Contains(err.Error(), "Forbidden") {
 		t.Errorf("error %v", err)
 	}
 	throttled := &smithy.GenericAPIError{Code: "Throttling"}
 	f.denied["GetMetricData"] = throttled
-	if _, err := s.Numbers(t.Context(), "dev", widget, Range{}); err == nil {
+	if _, err := s.Numbers(t.Context(), "dev", widget, period.Range{}); err == nil {
 		t.Error("no error")
 	}
 }
@@ -320,11 +321,25 @@ func TestNumberForWholePeriod(t *testing.T) {
 	s, f, _ := newFixture(t)
 	widget := Widget{Whole: true, Metrics: []Metric{{Namespace: "n", Name: "Sent", Period: 60}}}
 	for hours, want := range map[int]int32{1: 3600, 7 * 24: 86400} {
-		if _, err := s.Numbers(t.Context(), "dev", widget, Range{Hours: hours}); err != nil {
+		if _, err := s.Numbers(t.Context(), "dev", widget, period.Range{Hours: hours}); err != nil {
 			t.Fatal(err)
 		}
 		if got := *(*f.asked)[len(*f.asked)-1].queries[0].MetricStat.Period; got != want {
 			t.Errorf("%d hours: period %d, want %d", hours, got, want)
+		}
+	}
+}
+
+func TestWholeEndsWithThePeriod(t *testing.T) {
+	now := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	for _, tt := range []struct{ ago, length, want time.Duration }{
+		{5 * time.Hour, time.Hour + 59*time.Second, 61 * time.Minute},
+		{3 * day, 36 * time.Hour, 18 * time.Hour},
+		{80*day - 30*time.Minute, time.Hour, 2 * time.Hour}, // begins at half past
+	} {
+		start := now.Add(-tt.ago)
+		if got := whole(start, start.Add(tt.length), now); got != tt.want {
+			t.Errorf("whole(%s ago, %s) = %s, want %s", tt.ago, tt.length, got, tt.want)
 		}
 	}
 }
@@ -358,10 +373,10 @@ func TestRange(t *testing.T) {
 		t.Errorf("Range = %+v", got)
 	}
 	from, to := time.Unix(100, 0).UTC(), time.Unix(200, 0).UTC()
-	if err := errors.Join(s.SaveRange("dev", Range{Hours: 5, From: &from, To: &to}), s.SaveRange("prod", Range{Hours: 24, From: &to, To: &from})); err != nil {
+	if err := errors.Join(s.SaveRange("dev", period.Range{Hours: 5, From: &from, To: &to}), s.SaveRange("prod", period.Range{Hours: 24, From: &to, To: &from})); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Range("dev"); got.Hours != 3 || !got.From.Equal(from) || !got.To.Equal(to) {
+	if got := s.Range("dev"); got.Hours != 5 || !got.From.Equal(from) || !got.To.Equal(to) {
 		t.Errorf("Range = %+v", got)
 	}
 	if got := s.Range("prod"); got.Hours != 24 || got.From != nil || got.To != nil {
@@ -418,7 +433,7 @@ func TestChartOfAlarm(t *testing.T) {
 	f.alarms = []types.MetricAlarm{single, math}
 	f.results["Sent"], f.results["m1/2"] = []types.MetricDataResult{result("Sent", 4)}, []types.MetricDataResult{result("e1", 2)}
 	widget := Widget{Alarms: []string{*single.AlarmArn, *math.AlarmArn}}
-	chart, err := s.Numbers(t.Context(), "dev", widget, Range{Hours: 1})
+	chart, err := s.Numbers(t.Context(), "dev", widget, period.Range{Hours: 1})
 	if err != nil || len(chart.Series) != 2 || !reflect.DeepEqual(chart.Lines, []Line{{9, "single", false}}) {
 		t.Errorf("Numbers = %+v, %v", chart, err)
 	}
@@ -458,7 +473,7 @@ func TestQuery(t *testing.T) {
 			Results: [][]logtypes.ResultField{row("type", "A", "@ptr", "x"), row("count", "2", "type", "B")},
 		}}
 		widget := Widget{Region: "eu-west-1", Query: "SOURCE '/a' | stats count(*)"}
-		got, err := s.Query(t.Context(), "dev", widget, Range{Hours: 1})
+		got, err := s.Query(t.Context(), "dev", widget, period.Range{Hours: 1})
 		want := Answer{Fields: []string{"type", "count"}, Rows: [][]string{{"A", ""}, {"B", "2"}}, Scanned: 1200}
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("Query = %+v, %v, want %+v", got, err, want)
@@ -468,14 +483,14 @@ func TestQuery(t *testing.T) {
 		}
 
 		f.answers = []*cloudwatchlogs.GetQueryResultsOutput{{Status: logtypes.QueryStatusFailed}}
-		if _, err := s.Query(t.Context(), "dev", widget, Range{}); err == nil {
+		if _, err := s.Query(t.Context(), "dev", widget, period.Range{}); err == nil {
 			t.Error("no error although the query failed")
 		}
 
 		f.answers = []*cloudwatchlogs.GetQueryResultsOutput{running}
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
-		if _, err := s.Query(ctx, "dev", widget, Range{}); !errors.Is(err, context.DeadlineExceeded) || f.stopped != 1 {
+		if _, err := s.Query(ctx, "dev", widget, period.Range{}); !errors.Is(err, context.DeadlineExceeded) || f.stopped != 1 {
 			t.Errorf("error %v, stopped %d times", err, f.stopped)
 		}
 	})
@@ -487,14 +502,14 @@ func resource(kind catalog.Kind, name string) *catalog.Resource {
 
 func TestOwn(t *testing.T) {
 	s, _, told := newFixture(t)
-	saved, err := s.SaveOwn(Own{Name: " Orders ", Hours: 5, Tiles: []Tile{
+	saved, err := s.SaveOwn(Own{Name: " Orders ", Range: period.Range{Hours: 5}, Tiles: []Tile{
 		{Kind: TileQueue, Resource: resource(catalog.Queue, "orders"), Stages: []string{"dev", "prod", "dev"}, Metric: "unknown", View: ViewList, Width: 9},
 		{Kind: TileService, Resource: resource(catalog.ECSService, "api"), Metric: tasksMetric, View: ViewChart},
 		{Kind: TileFunction, Resource: resource(catalog.Queue, "wrong")},
 		{Kind: TileLogs}, {Kind: TileWidget}, {Kind: "unknown"},
 		{Kind: TileAlarms, View: ViewNumber, Width: 2},
 	}})
-	if err != nil || saved.ID == "" || saved.Name != "Orders" || saved.Hours != 3 || len(saved.Tiles) != 3 {
+	if err != nil || saved.ID == "" || saved.Name != "Orders" || saved.Hours != 5 || len(saved.Tiles) != 3 {
 		t.Fatalf("SaveOwn = %+v, %v", saved, err)
 	}
 	if q := saved.Tiles[0]; q.ID == "" || !slices.Equal(q.Stages, []string{"dev", "prod"}) || q.Metric != "ready" || q.View != ViewNumber || q.Width != 4 {
@@ -550,7 +565,7 @@ func TestTrend(t *testing.T) {
 		metric string
 		want   float64
 	}{{TileQueue, "ready", 3}, {TileFunction, "errors", 9}, {TileFunction, "p95", 5}, {TileService, "cpu", 3}} {
-		got, err := s.Trend(t.Context(), "dev", tt.kind, service, tt.metric, 24)
+		got, err := s.Trend(t.Context(), "dev", tt.kind, service, tt.metric, period.Range{Hours: 24})
 		if err != nil || got.Value == nil || *got.Value != tt.want || len(got.Points) != 3 || got.Step != 300 {
 			t.Errorf("%s %s: %+v, %v", tt.kind, tt.metric, got, err)
 		}
@@ -559,11 +574,11 @@ func TestTrend(t *testing.T) {
 	if *metric.Dimensions[0].Value != "orders-dev" || *metric.Dimensions[1].Value != "api" {
 		t.Errorf("dimensions %+v", metric.Dimensions)
 	}
-	if got, err := s.Trend(t.Context(), "dev", TileQueue, service, "sent", 3); err != nil || got.Value != nil || got.Points == nil {
+	if got, err := s.Trend(t.Context(), "dev", TileQueue, service, "sent", period.Range{Hours: 3}); err != nil || got.Value != nil || got.Points == nil {
 		t.Errorf("without numbers: %+v, %v", got, err)
 	}
 	for _, metric := range []string{tasksMetric, "unknown"} {
-		if _, err := s.Trend(t.Context(), "dev", TileService, service, metric, 3); err == nil {
+		if _, err := s.Trend(t.Context(), "dev", TileService, service, metric, period.Range{Hours: 3}); err == nil {
 			t.Errorf("%s: no error", metric)
 		}
 	}
