@@ -1,5 +1,8 @@
 version: '3'
 
+# Settings of this computer, such as MAC_SIGN_IDENTITY. Not in Git.
+dotenv: ['.env']
+
 vars:
   APP_NAME: "cloudCommander"
   BIN_DIR: "bin"

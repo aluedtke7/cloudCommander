@@ -31,8 +31,12 @@
   );
   const resource = $derived(resourceOf(current));
   const isCurrent = (route: Route) => route.stageId === current?.stageId && !!resource && resource.id === resourceOf(route)?.id;
-  /** Marks one place only: the favourite, or else the resource, or else its service. */
-  const atFavourite = $derived(known.some(({ route }) => isCurrent(route)));
+  const favouritesPlace = "|favourites";
+  const stagesPlace = "|stages";
+  /** Whether a list is open. Those that begin closed are remembered once they are open. */
+  const isOpen = (place: string, closed = false) => workspace.folded.includes(place) === closed;
+  /** Marks one place only: the favourite, or else the resource, or else its service, or else its stage. A closed list shows none. */
+  const atFavourite = $derived(isOpen(favouritesPlace) && known.some(({ route }) => isCurrent(route)));
 
   const resources = new SidebarResources();
   $effect(() => {
@@ -47,35 +51,52 @@
   });
 </script>
 
+{#snippet fold(place: string, name: string, open: boolean)}
+  {const action = $derived(t(open ? "shell.fold" : "shell.unfold", { name }))}
+  <button type="button" class="fold" aria-expanded={open} aria-label={action} title={action} onclick={() => workspace.toggleFolded(place)}>
+    <Icon name={open ? "down" : "right"} size={11} />
+  </button>
+{/snippet}
+
 {#if known.length}
-  <h2>{t("shell.favourites")}</h2>
-  {#each known as { stage, resource, route } (`${stage.id}|${resource.kind}|${resource.id}`)}
-    <button type="button" class="favourite" title={resource.name} aria-current={isCurrent(route) && "page"} onclick={() => go(route)} oncontextmenu={(e) => offerPlaces(e, route)} onpointerdown={(e) => press(route, e)}>
-      <Icon name={iconOf(route)} /><span>{resource.name}</span><StageTag {stage} brief />
-    </button>
-  {/each}
+  {const open = $derived(isOpen(favouritesPlace))}
+  <section>
+    <div class="foldable"><h2>{t("shell.favourites")}</h2>{@render fold(favouritesPlace, t("shell.favourites"), open)}</div>
+    {#each open ? known : [] as { stage, resource, route } (`${stage.id}|${resource.kind}|${resource.id}`)}
+      <button type="button" class="favourite" title={resource.name} aria-current={isCurrent(route) && "page"} onclick={() => go(route)} oncontextmenu={(e) => offerPlaces(e, route)} onpointerdown={(e) => press(route, e)}>
+        <Icon name={iconOf(route)} /><span>{resource.name}</span><StageTag {stage} brief />
+      </button>
+    {/each}
+  </section>
 {/if}
 <OwnList {current} />
-<h2>{t("shell.stages")}</h2>
-{#each stages.views as { stage, status } (stage.id)}
+{const stagesOpen = $derived(isOpen(stagesPlace))}
+<div class="foldable"><h2>{t("shell.stages")}</h2>{@render fold(stagesPlace, t("shell.stages"), stagesOpen)}</div>
+{#each stagesOpen ? stages.views : [] as { stage, status } (stage.id)}
   {const here = $derived(stage.id === current?.stageId)}
-  <button
-    type="button"
-    aria-current={here && current?.view === "stage" && "page"}
-    onclick={() => go({ stageId: stage.id, view: "stage" })}
-    oncontextmenu={(e) => offerPlaces(e, { stageId: stage.id, view: "stage" })}
-    onpointerdown={(e) => press({ stageId: stage.id, view: "stage" }, e)}
-  >
-    <StageTag {stage} />
-    {#if status.state !== State.StateSignedIn}<StageStatus {status} />{/if}
-  </button>
+  {const stagePlace = $derived(`${stage.id}|`)}
+  {const stageOpen = $derived(isOpen(stagePlace))}
+  <div class="foldable">
+    <button
+      type="button"
+      class="stage"
+      aria-current={here && (current?.view === "stage" || (!stageOpen && !atFavourite)) && "page"}
+      onclick={() => go({ stageId: stage.id, view: "stage" })}
+      oncontextmenu={(e) => offerPlaces(e, { stageId: stage.id, view: "stage" })}
+      onpointerdown={(e) => press({ stageId: stage.id, view: "stage" }, e)}
+    >
+      <StageTag {stage} />
+      {#if status.state !== State.StateSignedIn}<StageStatus {status} />{/if}
+    </button>
+    {@render fold(stagePlace, stage.name, stageOpen)}
+  </div>
   <div class="services">
-    {#each services as { service, view, label, kind, closed } (view)}
+    {#each stageOpen ? services : [] as { service, view, label, kind, closed } (view)}
       {const list = $derived(resources.of(stage, kind))}
       {const place = $derived(`${stage.id}|${service}`)}
-      {const open = $derived(workspace.folded.includes(place) === closed)}
+      {const open = $derived(isOpen(place, closed))}
       {const children = $derived(((open && list?.value) || []).map((r) => ({ name: r.name, route: routeTo(stage.id, r) })))}
-      <div class="service">
+      <div class="foldable">
         <button
           type="button"
           aria-current={here && !atFavourite && serviceOf(current?.view) === service && !children.some(({ route }) => isCurrent(route)) && "page"}
@@ -85,12 +106,7 @@
         >
           <Icon name={iconOf({ stageId: stage.id, view })} />{label}
         </button>
-        {#if list?.value?.length}
-          {const action = $derived(t(open ? "shell.fold" : "shell.unfold", { name: label }))}
-          <button type="button" class="fold" aria-expanded={open} aria-label={action} title={action} onclick={() => workspace.toggleFolded(place)}>
-            <Icon name={open ? "down" : "right"} size={11} />
-          </button>
-        {/if}
+        {#if list?.value?.length}{@render fold(place, label, open)}{/if}
       </div>
       {#each children as { name, route } (name)}
         <button
@@ -109,7 +125,7 @@
     {/each}
   </div>
 {:else}
-  <p>{t("shell.noStages")}</p>
+  {#if stagesOpen}<p>{t("shell.noStages")}</p>{/if}
 {/each}
 
 <style>
@@ -153,11 +169,11 @@
     align-items: center;
     gap: 9px;
   }
-  .service {
+  .foldable {
     position: relative;
   }
   /* Over the end of the entry, so that this is as wide as all others. */
-  .service .fold {
+  .foldable .fold {
     position: absolute;
     inset: 0 0 0 auto;
     width: 28px;
@@ -178,8 +194,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .favourite + h2 {
-    padding-top: 12px;
+  section {
+    margin-bottom: 12px;
+  }
+  /* Its name must not reach below the button that closes it. */
+  .stage {
+    padding-right: 28px;
   }
   button:hover,
   button[aria-current="page"] {

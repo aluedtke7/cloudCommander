@@ -57,9 +57,6 @@
   section {
     margin-bottom: 12px;
   }
-  :global(.favourite) + section {
-    margin-top: 12px;
-  }
   h2 {
     font-size: 11px;
     font-weight: 600;

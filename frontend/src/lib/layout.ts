@@ -65,6 +65,17 @@ export function resize<T>(layout: Layout<T>, path: string, ratio: number): Layou
   return { ...layout, [part]: resize(layout[part], path.slice(1), ratio) };
 }
 
+/** Gives an entry half of the width, and a quarter to each of the two lists on its left that lead to it. */
+export function widenEntry<T>(layout: Layout<T>, outer: T, list: T, entry: T): Layout<T> {
+  if ("view" in layout) return layout;
+  const { direction, first, second } = layout;
+  const areSideBySide = direction === "right" && "direction" in second && second.direction === "right";
+  if (areSideBySide && [first, second.first, second.second].every((part, i) => "view" in part && part.view === [outer, list, entry][i])) {
+    return { ...layout, ratio: 1 / 4, second: { ...second, ratio: 1 / 3 } };
+  }
+  return { ...layout, first: widenEntry(first, outer, list, entry), second: widenEntry(second, outer, list, entry) };
+}
+
 function partsOf<T>({ direction, ratio }: Split<T>, { x, y, width, height }: Area): [Area, Area] {
   return direction === "right"
     ? [{ x, y, width: width * ratio, height }, { x: x + width * ratio, y, width: width * (1 - ratio), height }]

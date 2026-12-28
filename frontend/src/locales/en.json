@@ -276,8 +276,6 @@
   "executions.countOf": "{count} of {total} executions",
   "preview.title": "Preview of the execution",
   "preview.open": "Open execution",
-  "preview.beside": "Open next to the list",
-  "preview.beside.note": "The new view then always shows the execution you select in the list.",
   "shell.follows": "Follows the list",
   "shell.follows.note": "Shows the entry that is selected in the list.",
   "preview.close": "Close preview",

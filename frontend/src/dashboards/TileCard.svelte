@@ -21,7 +21,7 @@
   import { stages } from "../lib/stages.svelte";
   import StageTag from "../lib/StageTag.svelte";
   import StatusLabel from "../lib/StatusLabel.svelte";
-  import { usePane } from "../lib/workspace.svelte";
+  import { usePane, workspace } from "../lib/workspace.svelte";
   import JsonDialog from "../logs/JsonDialog.svelte";
   import { clean, level } from "../logs/lines";
   import { span } from "../sqs/queues";
@@ -214,7 +214,7 @@
               </thead>
               <tbody>
                 {#each executions as { stage, execution } (`${stage.id}|${execution.arn}`)}
-                  <tr onclick={() => pane.navigation.go({ stageId: stage.id, view: "execution", execution: execution.arn })}>
+                  <tr onclick={() => workspace.showBeside({ stageId: stage.id, view: "execution", execution: execution.arn }, pane)}>
                     <td title={execution.name}><button type="button">{shortName(execution.name)}</button></td>
                     <td><StageTag {stage} brief /></td>
                     <td><StatusLabel status={execution.status} /></td>

@@ -2,7 +2,7 @@ import { Window } from "@wailsio/runtime";
 import { getContext, setContext } from "svelte";
 import { Windows } from "../../bindings/github.com/aluedtke7/cloudCommander";
 import { favourites } from "./favourites.svelte";
-import { convert, filter, insert, move, readLayout, resize, sideBySide, viewsOf, type Layout, type Side } from "./layout";
+import { convert, filter, insert, move, readLayout, resize, sideBySide, viewsOf, widenEntry, type Layout, type Side } from "./layout";
 import { asksForTab, Navigation, type Route } from "./navigation.svelte";
 import { isRoute, resourceOf } from "./routes";
 
@@ -14,7 +14,7 @@ type SavedTab = { layout: Layout<Route | undefined>; active: number; links?: [nu
 type SavedWindow = { tabs: SavedTab[]; current: number; sidebar: boolean; folded?: string[] };
 
 /** What a pane that follows a list may show: an entry, or what the user opens from there. */
-const followingViews: (Route["view"] | undefined)[] = ["execution", "service", "revisions", "function", "repository", "instance", "queue", "logs", "logGroup"];
+const followingViews: (Route["view"] | undefined)[] = ["executions", "execution", "cluster", "service", "revisions", "function", "repository", "instance", "queue", "dashboard", "logs", "logGroup"];
 
 /** More views in a tab would be too small, and each of them asks AWS for news. */
 const mostPanes = 4;
@@ -48,7 +48,10 @@ export class Pane {
    */
   get follower(): Pane | undefined {
     const follower = this.#follower;
-    return follower && this.tab.panes.includes(follower) && followingViews.includes(follower.navigation.current?.view) ? follower : undefined;
+    if (!follower || !this.tab.panes.includes(follower)) return undefined;
+    const view = follower.navigation.current?.view;
+    // The user may have gone back to the list from the entry. No list is an entry of itself.
+    return followingViews.includes(view) && view !== this.navigation.current?.view ? follower : undefined;
   }
 
   set follower(pane: Pane) {
@@ -149,6 +152,11 @@ export class Tab {
     const index = this.panes.indexOf(pane);
     this.layout = filter(this.layout, (p) => p !== pane)!;
     if (pane === this.#active) this.#active = this.panes[Math.max(0, index - 1)];
+  }
+
+  /** Makes room for an entry next to two lists. */
+  widenEntry(outer: Pane, list: Pane, entry: Pane) {
+    this.layout = widenEntry(this.layout, outer, list, entry);
   }
 
   resize(path: string, ratio: number) {
@@ -268,15 +276,26 @@ export class Workspace {
   /** Shows an entry of a list next to it. From then on, that pane shows what the user selects in the list. */
   openFollower(route: Route, list: Pane) {
     const leader = this.arrange({ view: route }, "right", list);
-    if (leader) leader.follower = leader.tab.pane;
+    if (!leader) return;
+    const { tab } = leader;
+    leader.follower = tab.pane;
+    const outer = tab.panes.find((p) => p.follower === leader);
+    if (outer) tab.widenEntry(outer, leader, tab.pane);
   }
 
   /** Shows the entry of a list that the user has clicked on: next to the list, or in its place if there is no room. */
   showBeside(route: Route, list: Pane) {
     if (asksForTab(window.event)) this.open([route]);
-    else if (list.follower) list.follower.navigation.replace(route);
+    else if (list.follower) this.#replaceEntry(list.follower, route);
     else if (list.tab.full) list.navigation.go(route);
     else this.openFollower(route, list);
+  }
+
+  /** Shows another entry. If the old one was a list itself, what stood next to it belonged to that and goes as well. */
+  #replaceEntry(pane: Pane, route: Route) {
+    const { follower } = pane;
+    if (follower && JSON.stringify(route) !== JSON.stringify(pane.navigation.current)) pane.tab.close(follower);
+    pane.navigation.replace(route);
   }
 
   /** Closes a list in the sidebar, or opens it again. */

@@ -206,7 +206,11 @@ test("shows the entries of a list next to it", () => {
 
 test("the entry of every list follows it", () => {
   const lists: [Route, Route][] = [
+    [machines("dev"), executions],
     [executions, execution("1")],
+    [{ stageId: "dev", view: "clusters" }, { stageId: "dev", view: "cluster", cluster: "c" }],
+    [{ stageId: "dev", view: "dashboards" }, { stageId: "dev", view: "dashboard", dashboard: "d" }],
+    [{ stageId: "dev", view: "logGroups" }, { stageId: "dev", view: "logGroup", group: "g" }],
     [{ stageId: "dev", view: "cluster", cluster: "c" }, { stageId: "dev", view: "service", cluster: "c", service: "s" }],
     [{ stageId: "dev", view: "functions" }, { stageId: "dev", view: "function", function: "f" }],
     [{ stageId: "dev", view: "repositories" }, { stageId: "dev", view: "repository", repository: "r" }],
@@ -219,6 +223,29 @@ test("the entry of every list follows it", () => {
     w.showBeside(entry, w.tab.pane);
     expect(w.tab.panes[0].follower?.navigation.current).toEqual(entry);
   }
+});
+
+test("another entry takes the place of what was next to the old one", () => {
+  const other: Route = { stageId: "dev", view: "executions", stateMachine: "other" };
+  const w = new Workspace();
+  w.tab.pane.navigation.go(machines("dev"));
+  w.showBeside(executions, w.tab.pane);
+  const [list, middle] = w.tab.panes;
+  w.showBeside(execution("1"), middle);
+  expect(w.tab.layout).toMatchObject({ ratio: 1 / 4, second: { ratio: 1 / 3 } });
+  w.showBeside(executions, list); // the same one again
+  expect(w.tab.panes.map((p) => p.navigation.current)).toEqual([machines("dev"), executions, execution("1")]);
+  w.showBeside(other, list);
+  expect(w.tab.panes.map((p) => p.navigation.current)).toEqual([machines("dev"), other]);
+});
+
+test("a list does not follow itself", () => {
+  const w = new Workspace();
+  w.tab.pane.navigation.go(executions);
+  w.showBeside(execution("1"), w.tab.pane);
+  const [list, detail] = w.tab.panes;
+  detail.navigation.go(executions);
+  expect(list.follower).toBeUndefined();
 });
 
 test("shows an entry in place of the list if there is no room", () => {

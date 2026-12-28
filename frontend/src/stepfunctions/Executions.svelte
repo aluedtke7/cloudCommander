@@ -159,10 +159,7 @@
     list.refresh();
   }
 
-  function open(e: Execution) {
-    // The clicks have selected it, so it is next to the list already.
-    if (!pane.follower) pane.navigation.go(routeOf(e));
-  }
+  const open = (e: Execution) => workspace.showBeside(routeOf(e), pane);
 </script>
 
 <div class="view">
@@ -264,7 +261,6 @@
         execution={selected}
         updated={list.updated}
         onopen={() => open(selected)}
-        onbeside={pane.tab.full ? undefined : () => workspace.openFollower(routeOf(selected), pane)}
         onclose={() => (list.selected = "")}
       />
     {/key}

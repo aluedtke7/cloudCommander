@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { Service, type ClusterInfo } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { BesideList } from "../lib/besideList.svelte";
   import Button from "../lib/Button.svelte";
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
@@ -10,21 +11,32 @@
   import { offerPlaces } from "../lib/placeMenu";
   import { t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
+  import { follow, rowKeys } from "../lib/rowKeys.svelte";
+  import { searchOf } from "../lib/searches.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
-  import { useNavigation } from "../lib/workspace.svelte";
+  import { usePane } from "../lib/workspace.svelte";
 
-  const navigation = useNavigation();
+  const pane = usePane();
   let { stage }: { stage: Stage } = $props();
 
-  let search = $state("");
+  // The parent creates a new view for every stage.
+  // svelte-ignore state_referenced_locally
+  const search = searchOf(stage.id, "clusters");
   const clusters = new Loader<ClusterInfo[] | null>();
-  const visible = $derived((clusters.value ?? []).filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase())));
+  const visible = $derived((clusters.value ?? []).filter((c) => search.matches(c.name)));
   const load = () => clusters.load(Service.Clusters(stage.id), true);
   untrack(load);
-  onDestroy(() => clusters.cancel());
+  onDestroy(() => {
+    clusters.cancel();
+    beside.stop();
+  });
 
   const routeOf = (c: ClusterInfo): Route => ({ stageId: stage.id, view: "cluster", cluster: c.arn });
-  const open = (c: ClusterInfo) => navigation.go(routeOf(c));
+  const shown = $derived.by(() => {
+    const route = pane.follower?.navigation.current;
+    return route?.view === "cluster" ? route.cluster : "";
+  });
+  const beside = new BesideList(pane, () => shown, () => visible, (c) => c.arn, routeOf);
 </script>
 
 <div class="view">
@@ -36,28 +48,28 @@
   {#if clusters.error}<Problem error={clusters.error} retry={load} />{/if}
   <div class="panel">
     <div class="bar">
-      <input class="control search" type="search" aria-label={t("clusters.search")} placeholder={t("clusters.search")} bind:value={search} />
+      <input class="control search" type="search" aria-label={t("clusters.search")} placeholder={t("clusters.search")} bind:value={search.text} />
       {#if clusters.value}<span>{t("clusters.count", { count: number(visible.length) })}</span>{/if}
     </div>
-    <div class="scroll">
+    <div class="scroll" {@attach rowKeys(`clusters|${stage.id}`, beside.step)}>
       <table>
         <thead>
           <tr>
             <th>{t("clusters.name")}</th>
             <th class="number">Services</th>
             <th class="number">{t("clusters.running")}</th>
-            <th class="number">{t("clusters.pending")}</th>
+            <th class="number wide">{t("clusters.pending")}</th>
           </tr>
         </thead>
         <tbody>
           {#each visible as c (c.arn)}
-            <tr onclick={() => open(c)} oncontextmenu={(e) => offerPlaces(e, routeOf(c))}>
+            <tr class={{ selected: c.arn === beside.marked }} onclick={() => beside.choose(c)} oncontextmenu={(e) => offerPlaces(e, routeOf(c))} {@attach c.arn === beside.marked && follow}>
               <td>
-                <button type="button" onclick={(e) => (e.stopPropagation(), open(c))}><Icon name="box" />{c.name}</button>
+                <button type="button" aria-pressed={c.arn === beside.marked}><Icon name="box" />{c.name}</button>
               </td>
               <td>{number(c.services)}</td>
               <td>{number(c.running)}</td>
-              <td>{number(c.pending)}</td>
+              <td class="wide">{number(c.pending)}</td>
             </tr>
           {/each}
         </tbody>
@@ -72,7 +84,22 @@
 </div>
 
 <style>
+  .panel {
+    container-type: inline-size;
+  }
+  tr.selected {
+    background: var(--selected);
+  }
   .number {
     width: 130px;
+  }
+  /* Next to a cluster, there is only room for the most important columns. */
+  @container (width < 600px) {
+    .wide {
+      display: none;
+    }
+    .number {
+      width: 100px;
+    }
   }
 </style>

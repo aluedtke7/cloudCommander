@@ -2,8 +2,9 @@ name: Release
 
 # A tag like v1.2.3 builds all packages and creates a draft release. Publishing
 # the draft is a manual step, only then the app offers it as an update. Started
-# by hand, the workflow only builds the packages, to try them out. Actions are
-# pinned to commits, because a tag can be moved to other code.
+# by hand, the workflow only builds the packages, to try them out, and does not
+# sign the macOS app with the certificate from Apple. Actions are pinned to
+# commits, because a tag can be moved to other code.
 on:
   push:
     tags: ["v*"]
@@ -59,9 +60,21 @@ jobs:
       - name: Install Wails
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
       - name: Package
-        run: wails3 ${{ runner.os == 'macOS' && 'task darwin:package:dmg' || 'package' }}
+        run: wails3 package
       - name: Test Go
         run: go test ./...
+      - name: Create disk image
+        if: runner.os == 'macOS' && github.ref_type != 'tag'
+        run: wails3 task darwin:create:dmg
+      - name: Sign, notarize and create disk image
+        if: runner.os == 'macOS' && github.ref_type == 'tag'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: build/darwin/release-dmg.sh
       # The updater needs archives with the app as their only entry.
       - name: Collect files
         env:

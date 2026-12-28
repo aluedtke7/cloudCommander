@@ -10,8 +10,12 @@ build/linux/appimage
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 *.syso
 .DS_Store
+.env
 .idea
 /cloudCommander-updater.key
 /cloudCommander-updater.key.pub
 *.key
+*.p12
+*.p8
 /TODO.md
+/CertificateSigningRequest.certSigningRequest

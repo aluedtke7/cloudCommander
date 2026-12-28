@@ -68,6 +68,14 @@ Linux also needs `libgtk-4-dev` and `libwebkitgtk-6.0-dev`.
 | `./update_deps.sh` | Update the Go modules and npm packages, then build and test |
 | `./release.sh` | Tag a new version, wait for the packages and publish the release. Asks before each step others can see |
 
+On macOS, the keychain asks for your password after every build, because it knows the app only by its hash. To avoid
+this, put the hash of an "Apple Development" certificate into a file `.env` (a free Apple account is enough, Xcode
+creates the certificate). `security find-identity -v -p codesigning` lists the hashes:
+
+```
+MAC_SIGN_IDENTITY=0123456789ABCDEF0123456789ABCDEF01234567
+```
+
 Settings are stored in the `cloudCommander` folder of the system's configuration directory, on macOS
 `~/Library/Application Support/cloudCommander`.
 

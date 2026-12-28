@@ -16,25 +16,25 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Plattformen | macOS nur Apple Silicon, Linux und Windows jeweils x86-64 und ARM64 |
 | Repository | Öffentlich unter `github.com/aluedtke7/cloudCommander`, MIT-Lizenz, Updates über GitHub Releases |
 | Git-Hash | SHA-1. SHA-256 ist bei GitHub erst eine Vorschau (Stand Dezember 2026) und später nicht mehr änderbar |
-| Signierung | Vorerst keine Apple- oder Windows-Zertifikate |
+| Signierung | Releases für macOS werden mit einer Developer ID signiert und notarisiert, über das Apple-Konto eines Kollegen. Die lokale App nutzt ein eigenes Apple-Development-Zertifikat. Für Windows vorerst kein Zertifikat |
 | Sprache | Deutsch und Englisch, umschaltbar, Standard ist die Systemsprache |
 | AWS-Anmeldung | IAM Identity Center (SSO), Profile aus `~/.aws`, AssumeRole mit MFA, Access Keys im Schlüsselbund |
 | SSO | Anmeldung im Browser mit PKCE wie in der AWS CLI. Die App verlängert die Sitzung im Hintergrund, die Restzeit nennt AWS nicht |
-| Schlüsselbund | Nur cloudCommander darf den Eintrag lesen. Ohne Apple-Zertifikat fragt macOS nach jedem Update einmal nach. Deshalb liegen alle Zugangsdaten in einem einzigen Eintrag |
+| Schlüsselbund | Nur cloudCommander darf den Eintrag lesen. Ohne Apple-Zertifikat fragt macOS nach jedem Update einmal nach, mit einem nur beim ersten Mal. Die lokale App und das Release gehören zu verschiedenen Teams, deshalb fragt macOS für beide. Auch deshalb liegen alle Zugangsdaten in einem einzigen Eintrag |
 | Aktualisierung | Alle 10 Sekunden, solange eine Execution läuft, sonst jede Minute. Ein Knopf aktualisiert sofort |
 | Zeitraum der Executions | 1 Stunde bis 90 Tage oder selbst gewählt von – bis. Voreinstellung 24 Stunden, danach gilt der gemerkte Filter |
 | Sub-Executions | Gezählt werden Executions anderer State Machines, die ein Schritt startet. Unter-Executions einer Distributed Map zählen nicht |
 | Gestartete State Machines | Ihre ECS-Tasks zählen nicht mit. Die Zahl der Tasks gilt nur für die State Machine selbst, samt Unter-Executions einer Distributed Map |
 | MFA | Ein Code gilt 12 Stunden, auch nach einem Neustart. Gespeichert wird die befristete Sitzung, nicht der Code |
 | Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt. Alle Fenster sind gleichwertig, das letzte beendet die App |
-| Neue Tabs | Ein Klick öffnet im aktuellen Tab, mit ⌘ oder Strg in einem neuen |
+| Neue Tabs | Ein Klick öffnet im aktuellen Tab, in Listen daneben, mit ⌘ oder Strg immer in einem neuen |
 | Reihenfolge der Tabs | Mit der Maus in der Tab-Leiste verschiebbar, eine Linie zeigt die neue Stelle. Wird mit den Tabs gemerkt |
 | Schriftgröße | Zehn Stufen über ⌘ oder Strg mit + und −: 80, 90, 100, 110, 120, 130, 140, 150, 175 und 200 % |
 | Verdeckte Tabs | Behalten ihren Zustand, fragen AWS aber nicht mehr ab. Wiederhergestellte Tabs laden erst, wenn man sie ansieht |
 | Geteilte Ansicht | Bis zu vier Bereiche je Tab, nach rechts und nach unten frei geteilt und einzeln navigierbar. Ein neuer Bereich fragt, was er zeigen soll. Teilen öffnet einen eigenen Tab „Geteilte Ansicht“, die ursprünglichen Tabs bleiben unverändert. Tabs und Einträge der Seitenleiste lassen sich an den Rand eines Bereichs ziehen oder über das Kontextmenü daneben öffnen. An seiner Titelleiste lässt sich ein Bereich verschieben, in der Mitte eines anderen tauschen beide die Plätze. Seitenleiste und Menüs gelten für den zuletzt benutzten Bereich |
-| Execution neben der Liste | „Neben der Liste öffnen“ in der Vorschau. Der Bereich folgt der Auswahl in der Liste, bis er geschlossen wird oder etwas anderes zeigt. Die Vorschau unter der Liste entfällt so lange |
+| Execution neben der Liste | Ein Doppelklick oder „Execution öffnen“ in der Vorschau. Der Bereich folgt der Auswahl in der Liste, bis er geschlossen wird oder etwas anderes zeigt. Die Vorschau unter der Liste entfällt so lange |
 | Service neben der Liste | Ein Klick auf einen Service öffnet ihn neben dem Cluster. Der Bereich folgt der Auswahl wie bei den Executions. Sind schon vier Bereiche offen, ersetzt der Service die Liste |
-| Lambda, EC2, ECR und SQS neben der Liste | Ein Klick auf eine Funktion, eine Instanz, ein Repository oder eine Queue öffnet die Details neben der Liste. Der Bereich folgt der Auswahl wie bei den Services |
+| Alle Listen: Einträge daneben | Ein Klick auf eine State Machine, einen Cluster, eine Funktion, eine Instanz, ein Repository, eine Queue, ein Dashboard oder eine Log-Gruppe öffnet die Details neben der Liste, ebenso auf eine Execution in einer eigenen Kachel. Der Bereich folgt der Auswahl wie bei den Services. Wechselt man die State Machine oder den Cluster, schließt sich, was neben dem alten Eintrag offen war. Stehen zwei Listen und ein Eintrag nebeneinander, bekommt der Eintrag die Hälfte und jede Liste ein Viertel |
 | Kennzahlen einer EC2-Instanz | CPU und Speicher als Verlauf, kein Netzwerk. Den Speicher kennt AWS nur, wenn auf der Instanz der CloudWatch Agent läuft. Fehlt er, steht das statt der Kurve da |
 | Entwürfe für Lambda, EC2 und ECR | Am 27.12.2026 freigegeben. Gebaut wird in der Reihenfolge Lambda, ECR, EC2 |
 | Registry | Beides kommt vor: eine gemeinsame Registry für DEV und PROD und eine je Account. Die App erkennt den Fall je Repository |
@@ -58,7 +58,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
 | Eingabe beim Starten | Leeres JSON `{}`. „Neu starten“ in einer Execution übernimmt deren Eingabe, änderbar |
 | Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
-| Ressourcen in der Seitenleiste | Unter „Step Functions“ stehen eingerückt die State Machines der Stage, unter „ECS“ die Cluster. Ein Klick öffnet sie direkt. Neue erscheinen nach einigen Minuten. Jede Liste lässt sich einklappen, das gilt je Fenster und Stage und übersteht einen Neustart |
+| Ressourcen in der Seitenleiste | Unter „Step Functions“ stehen eingerückt die State Machines der Stage, unter „ECS“ die Cluster. Ein Klick öffnet sie direkt. Neue erscheinen nach einigen Minuten. Jede Liste lässt sich einklappen, ebenso jede Stage, alle Stages zusammen und die Favoriten. Das gilt je Fenster und übersteht einen Neustart. Ist der gezeigte Eintrag eingeklappt, ist sein Dienst oder seine Stage markiert |
 | Reihenfolge der Tasks | Nach dem Namen der Task-Definition ohne Revision, bei gleichem Namen die neuesten zuerst |
 | Breite der Seitenleiste | Am Rand ziehbar oder mit ← und →, 220 bis 480 Pixel und höchstens das halbe Fenster. Wird gemerkt, ein Doppelklick stellt die Voreinstellung wieder her |
 | Reihenfolge unter den Stages | Dienste und ihre Ressourcen alphabetisch, in der Seitenleiste und auf der Seite einer Stage |
@@ -73,7 +73,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der Executions, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -326,6 +326,17 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
   ein Manifest mit signierten Dateien bei. Der private Schlüssel ist das GitHub-Secret `UPDATE_SIGNING_KEY`, das du
   anlegst. Der öffentliche liegt in `build/updater.pub`. Geht der private verloren, können installierte Apps keine
   Updates mehr prüfen.
+- **Signierung für macOS:** `build/darwin/release-dmg.sh` signiert und notarisiert im Release-Workflow die App und das
+  `.dmg`. Fehlt eines dieser GitHub-Secrets, bricht das Release ab:
+
+  | Secret | Inhalt |
+  |---|---|
+  | `APPLE_CERTIFICATE` | Zertifikat „Developer ID Application“ mit privatem Schlüssel als `.p12`, Base64-kodiert |
+  | `APPLE_CERTIFICATE_PASSWORD` | Passwort der `.p12`-Datei |
+  | `APPLE_NOTARY_KEY` | Inhalt der `.p8`-Datei, ein Team-Schlüssel aus App Store Connect |
+  | `APPLE_NOTARY_KEY_ID` | Key ID dazu |
+  | `APPLE_NOTARY_ISSUER_ID` | Issuer ID dazu |
+
 - **Feste Werkzeuge:** Der Release-Workflow nutzt GitHub Actions nur über Commit-Hashes. `linuxdeploy` und die Runtime
   des AppImage lädt `build/linux/appimage-tools.sh` in festen Versionen und prüft ihre Prüfsummen. Für neue Versionen
   müssen beide von Hand geändert werden.
@@ -352,7 +363,7 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 - **Milchglas statt Liquid Glass:** Das Liquid Glass von Wails 3.2.0 macht das Fenster durchsichtig und lastet die GPU
   dauerhaft mit etwa 40 % aus. Milchglas im deckenden Fenster braucht 0 %. Damit es zu sehen ist, baut die App mit dem Tag
   `private_mac_apis`. Für den Mac App Store wäre das ein Hindernis, für GitHub Releases nicht.
-- **Unsignierte App:** macOS und Windows warnen beim ersten Start. Auf dem Mac muss die App in den
+- **Unsignierte App:** Windows warnt beim ersten Start. Auf dem Mac betrifft das nur Version 0.1.0, sie muss in den
   Systemeinstellungen freigegeben werden. Ob Updates ohne erneute Warnung laufen, wird in Meilenstein 2 geprüft.
 - **Signatur der Updates:** Sie schützt die Dateien, nicht Versionsnummer und Release Notes im Manifest.
 - **MFA mit SSO-Profil:** Eine Rolle mit MFA braucht als Ausgangspunkt ein Profil mit Access Key. AWS nimmt den Code

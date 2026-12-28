@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { areasOf, convert, dividersOf, filter, halfOf, insert, limitRatio, move, readLayout, resize, sideAt, sideBySide, viewsOf, type Layout, type Split } from "./layout";
+import { areasOf, convert, dividersOf, filter, halfOf, insert, limitRatio, move, readLayout, resize, sideAt, sideBySide, viewsOf, widenEntry, type Layout, type Split } from "./layout";
 
 const one: Layout<string> = { view: "a" };
 /** a on the left, b above c on the right. */
@@ -26,6 +26,14 @@ test("moves the divider its path leads to", () => {
   const resized = resize(resize(three, "2", 0.2), "", 0.7);
   expect(dividersOf(resized).map((d) => d.split.ratio)).toEqual([0.7, 0.2]);
   expect(resize(one, "2", 0.1)).toEqual(one);
+});
+
+test("gives an entry half of the width next to its two lists", () => {
+  const widths = (layout: Layout<string>) => areasOf(layout).map(({ area }) => Number(area.width.toFixed(3)));
+  const row = insert(sideBySide(["machines", "executions"]), { view: "execution" }, "right", "executions");
+  expect(widths(widenEntry(row, "machines", "executions", "execution"))).toEqual([0.25, 0.25, 0.5]);
+  const below = insert(row, { view: "other" }, "bottom", "machines");
+  expect(widenEntry(below, "machines", "executions", "execution")).toEqual(below); // the user has arranged them otherwise
 });
 
 test("fills the area of a view that is gone", () => {

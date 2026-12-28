@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { Service } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { BesideList } from "../lib/besideList.svelte";
   import Button from "../lib/Button.svelte";
   import { dateTime } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
@@ -11,21 +12,30 @@
   import { Polled } from "../lib/polled.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
+  import { follow, rowKeys } from "../lib/rowKeys.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
-  import { useNavigation } from "../lib/workspace.svelte";
+  import { usePane } from "../lib/workspace.svelte";
 
   /** Lists the dashboards that a stage has in CloudWatch. */
   let { stage }: { stage: Stage } = $props();
 
-  const navigation = useNavigation();
+  const pane = usePane();
   const entries = new Polled(
     () => Service.List(stage.id),
     () => 300_000,
   );
   untrack(() => entries.refresh());
-  onDestroy(() => entries.stop());
+  onDestroy(() => {
+    entries.stop();
+    beside.stop();
+  });
 
   const routeOf = (name: string): Route => ({ stageId: stage.id, view: "dashboard", dashboard: name });
+  const shown = $derived.by(() => {
+    const route = pane.follower?.navigation.current;
+    return route?.view === "dashboard" ? route.dashboard : "";
+  });
+  const beside = new BesideList(pane, () => shown, () => (entries.value ?? []).map((e) => e.name), (name) => name, routeOf);
 </script>
 
 <div class="view">
@@ -38,7 +48,7 @@
   {#if entries.error}<Problem error={entries.error} retry={() => entries.refresh()} />{/if}
   {#if entries.value}
     <div class="panel">
-      <div class="scroll">
+      <div class="scroll" {@attach rowKeys(`dashboards|${stage.id}`, beside.step)}>
         <table>
           <thead>
             <tr>
@@ -48,8 +58,8 @@
           </thead>
           <tbody>
             {#each entries.value as { name, modified } (name)}
-              <tr onclick={() => navigation.go(routeOf(name))} oncontextmenu={(e) => offerPlaces(e, routeOf(name))}>
-                <td title={name}><button type="button"><Icon name="dashboard" size={13} />{name}</button></td>
+              <tr class={{ selected: name === beside.marked }} onclick={() => beside.choose(name)} oncontextmenu={(e) => offerPlaces(e, routeOf(name))} {@attach name === beside.marked && follow}>
+                <td title={name}><button type="button" aria-pressed={name === beside.marked}><Icon name="dashboard" size={13} />{name}</button></td>
                 <td>{modified ? dateTime(new Date(modified), preferences.view.activeLanguage) : ""}</td>
               </tr>
             {/each}
@@ -64,6 +74,9 @@
 </div>
 
 <style>
+  tr.selected {
+    background: var(--selected);
+  }
   .modified {
     width: 160px;
   }

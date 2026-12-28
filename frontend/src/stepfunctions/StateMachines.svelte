@@ -3,6 +3,7 @@
   import { onDestroy } from "svelte";
   import { Service, type StateMachine } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { BesideList } from "../lib/besideList.svelte";
   import Button from "../lib/Button.svelte";
   import { dateTime, errorText } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
@@ -10,20 +11,27 @@
   import { offerPlaces } from "../lib/placeMenu";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
+  import { follow, rowKeys } from "../lib/rowKeys.svelte";
+  import { searchOf } from "../lib/searches.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
-  import { useNavigation } from "../lib/workspace.svelte";
+  import { usePane } from "../lib/workspace.svelte";
 
-  const navigation = useNavigation();
+  const pane = usePane();
   let { stage }: { stage: Stage } = $props();
 
   let machines = $state.raw<StateMachine[] | null>(null);
-  let search = $state("");
+  // The parent creates a new view for every stage.
+  // svelte-ignore state_referenced_locally
+  const search = searchOf(stage.id, "stateMachines");
   let error = $state("");
   let call: CancellablePromise<unknown> | undefined;
   const visible = $derived(
-    (machines ?? []).filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase())),
+    (machines ?? []).filter((m) => search.matches(m.name)),
   );
-  onDestroy(() => call?.cancel());
+  onDestroy(() => {
+    call?.cancel();
+    beside.stop();
+  });
 
   async function load() {
     error = "";
@@ -39,7 +47,11 @@
   load();
 
   const routeOf = (m: StateMachine): Route => ({ stageId: stage.id, view: "executions", stateMachine: m.arn });
-  const open = (m: StateMachine) => navigation.go(routeOf(m));
+  const shown = $derived.by(() => {
+    const route = pane.follower?.navigation.current;
+    return route?.view === "executions" ? route.stateMachine : "";
+  });
+  const beside = new BesideList(pane, () => shown, () => visible, (m) => m.arn, routeOf);
 </script>
 
 <div class="view">
@@ -56,18 +68,18 @@
         type="search"
         aria-label={t("machines.search")}
         placeholder={t("machines.search")}
-        bind:value={search}
+        bind:value={search.text}
       />
       {#if machines}<span>{t("machines.count", { count: String(visible.length) })}</span>{/if}
     </div>
-    <div class="scroll">
+    <div class="scroll" {@attach rowKeys(`stateMachines|${stage.id}`, beside.step)}>
       <table>
         <thead><tr><th>{t("machines.name")}</th><th>{t("machines.created")}</th></tr></thead>
         <tbody>
           {#each visible as m (m.arn)}
-            <tr onclick={() => open(m)} oncontextmenu={(e) => offerPlaces(e, routeOf(m))}>
+            <tr class={{ selected: m.arn === beside.marked }} onclick={() => beside.choose(m)} oncontextmenu={(e) => offerPlaces(e, routeOf(m))} {@attach m.arn === beside.marked && follow}>
               <td>
-                <button type="button" onclick={(e) => (e.stopPropagation(), open(m))}>
+                <button type="button" aria-pressed={m.arn === beside.marked}>
                   <Icon name="flow" />{m.name}
                 </button>
               </td>
@@ -86,8 +98,20 @@
 </div>
 
 <style>
+  .panel {
+    container-type: inline-size;
+  }
+  tr.selected {
+    background: var(--selected);
+  }
   td:last-child,
   th:last-child {
     width: 180px;
+  }
+  @container (width < 600px) {
+    td:last-child,
+    th:last-child {
+      width: 130px;
+    }
   }
 </style>
