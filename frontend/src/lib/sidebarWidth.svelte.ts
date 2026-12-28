@@ -1,5 +1,6 @@
 const key = "sidebar.width";
-export const narrowest = 200;
+/** Leaves room for the buttons next to those of a macOS window, also in the smallest text size. */
+export const narrowest = 220;
 export const widest = 480;
 
 /** How wide the user has made the sidebar. All windows begin with the width that was chosen last. */

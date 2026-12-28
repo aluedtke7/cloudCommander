@@ -413,6 +413,10 @@ func (w *Windows) send(command string) {
 		}
 	case command == openSettings:
 		w.OpenSettings("")
+	case command == actualSize || command == zoomIn || command == zoomOut:
+		if current != nil {
+			zoom(current, command)
+		}
 	case command == closeWindow || command == closeTab && window == nil:
 		if current != nil {
 			current.Close()

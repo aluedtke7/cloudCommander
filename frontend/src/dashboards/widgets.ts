@@ -30,3 +30,10 @@ export const endOfMinute = (time: string): string => new Date(new Date(time).get
 export function boundsOf({ hours, from, to }: Range, now: number): { from: Date; to: Date } {
   return from && to ? { from: new Date(from), to: new Date(to) } : { from: new Date(now - hours * 3_600_000), to: new Date(now) };
 }
+
+/** The column of a table with the longest text. */
+export function widestColumn(rows: string[][]): number {
+  const longest: number[] = [];
+  for (const row of rows) row.forEach((cell, n) => (longest[n] = Math.max(longest[n] ?? 0, cell.length)));
+  return longest.indexOf(Math.max(...longest));
+}

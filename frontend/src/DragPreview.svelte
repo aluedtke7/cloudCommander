@@ -9,20 +9,26 @@
   let { title, icon: ownIcon, stages }: Description = $props();
 
   const target = $derived(drag.target);
-  /** A pane changes its place, everything else is copied. */
-  const moving = $derived(!!drag.item && "pane" in drag.item);
-  const label = $derived(t(moving ? `move.${target?.side ?? "here"}` : `drag.${target?.side ?? "here"}`));
+  const between = $derived(!!target && "gap" in target);
+  const side = $derived((target && "side" in target && target.side) || undefined);
+  /** A pane or a tab among others changes its place, everything else is copied. */
+  const moving = $derived(between || (!!drag.item && "pane" in drag.item));
+  const label = $derived(t(moving ? `move.${side ?? "here"}` : `drag.${side ?? "here"}`));
   const icons = { left: "split", right: "split", top: "splitDown", bottom: "splitDown", here: "plus" } as const;
-  const icon = $derived(moving && !target?.side ? "swap" : icons[target?.side ?? "here"]);
+  const icon = $derived(moving && !side ? "swap" : icons[side ?? "here"]);
 </script>
 
 <!-- Covers the window, so that nothing below reacts to the pointer. -->
 <div class={["drag", { accepted: target, moving }]} aria-hidden="true">
   {#if target}
     {const { x, y, width, height } = $derived(target.area)}
-    <div class="target" style:left="{x}px" style:top="{y}px" style:width="{width}px" style:height="{height}px">
-      <strong><Icon name={icon} />{label}</strong>
-    </div>
+    {#if between}
+      <div class="gap" style:left="{x}px" style:top="{y}px" style:height="{height}px"></div>
+    {:else}
+      <div class="target" style:left="{x}px" style:top="{y}px" style:width="{width}px" style:height="{height}px">
+        <strong><Icon name={icon} />{label}</strong>
+      </div>
+    {/if}
   {/if}
   <div class="ghost" style:left="{drag.at.x + 10}px" style:top="{drag.at.y + 6}px">
     <Icon name={ownIcon} /><span>{title}</span>
@@ -45,6 +51,13 @@
     border: 2px solid var(--accent);
     border-radius: var(--radius-panel);
     background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .gap {
+    position: absolute;
+    width: 3px;
+    margin-left: -2px;
+    border-radius: 2px;
+    background: var(--accent);
   }
   strong,
   .ghost {

@@ -1,3 +1,4 @@
+import { Events } from "@wailsio/runtime";
 import { mount } from "svelte";
 import "./tokens.css";
 import "./controls.css";
@@ -12,6 +13,7 @@ import { workspace } from "./lib/workspace.svelte";
 
 narrowScrollbars();
 refuseDroppedLinks();
+Events.On("window:zoom", ({ data: zoom }) => document.documentElement.style.setProperty("--zoom", String(zoom)));
 const start: Promise<void>[] = [preferences.load(), stages.load()];
 if (!isDialog(location.hash)) start.push(workspace.load(location.hash.slice(1)), favourites.load(), ownDashboards.load());
 await Promise.all(start);

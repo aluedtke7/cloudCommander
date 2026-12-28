@@ -25,13 +25,13 @@
 
 {#snippet leading()}
   <button type="button" aria-label={t(workspace.sidebar ? "menu.hideSidebar" : "menu.showSidebar")} title={t(workspace.sidebar ? "menu.hideSidebar" : "menu.showSidebar")} onclick={() => workspace.run("sidebar")}>
-    <Icon name="sidebar" />
+    <Icon name="sidebar" size={20} />
   </button>
   <button type="button" disabled={!navigation.canGoBack} aria-label={t("shell.back")} title={t("shell.back")} onclick={() => navigation.back()}>
-    <Icon name="left" />
+    <Icon name="left" size={20} />
   </button>
   <button type="button" disabled={!navigation.canGoForward} aria-label={t("shell.forward")} title={t("shell.forward")} onclick={() => navigation.forward()}>
-    <Icon name="right" />
+    <Icon name="right" size={20} />
   </button>
 {/snippet}
 
@@ -82,19 +82,19 @@
     background: var(--glass);
   }
   .titlebar {
-    height: 52px;
+    height: calc(52px * var(--at-least-actual-size));
     flex: none;
     --wails-draggable: drag;
   }
   /* Next to the buttons of the window. */
   .leading {
-    padding-left: 72px;
+    padding-left: calc(92px * var(--at-least-actual-size));
     display: flex;
     align-items: center;
     gap: 2px;
   }
   header.leading {
-    padding-left: 82px;
+    padding-left: calc(102px * var(--at-least-actual-size));
   }
   .stages {
     flex: 1;

@@ -28,6 +28,8 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | MFA | Ein Code gilt 12 Stunden, auch nach einem Neustart. Gespeichert wird die befristete Sitzung, nicht der Code |
 | Fenster | Tabs, die sich in eigene Fenster lösen lassen; beides wird wiederhergestellt. Alle Fenster sind gleichwertig, das letzte beendet die App |
 | Neue Tabs | Ein Klick öffnet im aktuellen Tab, mit ⌘ oder Strg in einem neuen |
+| Reihenfolge der Tabs | Mit der Maus in der Tab-Leiste verschiebbar, eine Linie zeigt die neue Stelle. Wird mit den Tabs gemerkt |
+| Schriftgröße | Zehn Stufen über ⌘ oder Strg mit + und −: 80, 90, 100, 110, 120, 130, 140, 150, 175 und 200 % |
 | Verdeckte Tabs | Behalten ihren Zustand, fragen AWS aber nicht mehr ab. Wiederhergestellte Tabs laden erst, wenn man sie ansieht |
 | Geteilte Ansicht | Bis zu vier Bereiche je Tab, nach rechts und nach unten frei geteilt und einzeln navigierbar. Ein neuer Bereich fragt, was er zeigen soll. Teilen öffnet einen eigenen Tab „Geteilte Ansicht“, die ursprünglichen Tabs bleiben unverändert. Tabs und Einträge der Seitenleiste lassen sich an den Rand eines Bereichs ziehen oder über das Kontextmenü daneben öffnen. An seiner Titelleiste lässt sich ein Bereich verschieben, in der Mitte eines anderen tauschen beide die Plätze. Seitenleiste und Menüs gelten für den zuletzt benutzten Bereich |
 | Execution neben der Liste | „Neben der Liste öffnen“ in der Vorschau. Der Bereich folgt der Auswahl in der Liste, bis er geschlossen wird oder etwas anderes zeigt. Die Vorschau unter der Liste entfällt so lange |
@@ -43,7 +45,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Entwürfe für Queues und Dashboards | Am 27.12.2026 freigegeben. Zuerst werden die Queues gebaut, danach die Dashboards |
 | Dashboards nebeneinander | Zeigen immer denselben Zeitraum und markieren denselben Zeitpunkt |
 | Zeitraum der Dashboards | 1 Stunde bis 1 Woche oder selbst gewählt von – bis, je Stage gemerkt. Eigene Dashboards merken ihren selbst und bieten nur die festen Zeiträume |
-| Logs-Insights-Widgets | Laufen nur auf Klick, weil AWS die durchsuchten Daten berechnet. Je Abfrage und Stage lässt sich „Beim Öffnen ausführen“ einschalten. Ändert jemand die Abfrage in AWS, gilt das nicht mehr |
+| Logs-Insights-Widgets | Laufen beim Öffnen des Dashboards von selbst, sobald sie zu sehen sind, ebenso nach jeder Änderung des Zeitraums. Sonst nur auf Klick. AWS berechnet jedes Mal die durchsuchten Daten. Die Abfrage selbst steht nicht da. Die Spalte mit den längsten Texten bekommt den übrigen Platz |
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
@@ -58,7 +60,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Stile | macOS im Stil von macOS 27: Seitenleiste mit Milchglas bis zum Fensterrand, durchgehende Symbolleiste. Classic für Windows und Linux |
 | Ressourcen in der Seitenleiste | Unter „Step Functions“ stehen eingerückt die State Machines der Stage, unter „ECS“ die Cluster. Ein Klick öffnet sie direkt. Neue erscheinen nach einigen Minuten. Jede Liste lässt sich einklappen, das gilt je Fenster und Stage und übersteht einen Neustart |
 | Reihenfolge der Tasks | Nach dem Namen der Task-Definition ohne Revision, bei gleichem Namen die neuesten zuerst |
-| Breite der Seitenleiste | Am Rand ziehbar oder mit ← und →, 200 bis 480 Pixel und höchstens das halbe Fenster. Wird gemerkt, ein Doppelklick stellt die Voreinstellung wieder her |
+| Breite der Seitenleiste | Am Rand ziehbar oder mit ← und →, 220 bis 480 Pixel und höchstens das halbe Fenster. Wird gemerkt, ein Doppelklick stellt die Voreinstellung wieder her |
 | Reihenfolge unter den Stages | Dienste und ihre Ressourcen alphabetisch, in der Seitenleiste und auf der Seite einer Stage |
 | Gruppen in der Seitenleiste | Zuerst der Name der Stage, dahinter kleiner die Account-Nummer in Klammern |
 | Map States | Meistens „Distributed“, darauf ist die Anzeige ausgelegt |

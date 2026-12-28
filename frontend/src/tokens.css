@@ -1,6 +1,9 @@
 /* Design tokens. Colours depend on the theme, shape and type on the style. */
 
+/* The buttons of a macOS window keep their size when the page gets smaller. Go tells the page about its zoom. */
 :root {
+  --zoom: 1;
+  --at-least-actual-size: max(1, 1 / var(--zoom));
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace;
   --bg: #ffffff;
   --panel: #f6f7f9;

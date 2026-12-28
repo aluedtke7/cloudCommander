@@ -19,6 +19,8 @@
   const Shell = $derived(preferences.view.activeStyle === "macos" ? MacShell : ClassicShell);
   const pane = $derived(workspace.tab.pane);
   const route = $derived(shownRoute(pane.navigation.current));
+  // Always in the same order in the document: views that move there lose their scroll position.
+  const tabs = $derived(workspace.tabs.toSorted((a, b) => a.id - b.id));
 
   onDestroy(
     Events.On("window:command", ({ data: command }) => {
@@ -53,7 +55,7 @@
 </script>
 
 <Shell {route}>
-  {#each workspace.tabs as tab (tab.id)}
+  {#each tabs as tab (tab.id)}
     {#if tab.opened}<TabView {tab} />{/if}
   {/each}
 </Shell>

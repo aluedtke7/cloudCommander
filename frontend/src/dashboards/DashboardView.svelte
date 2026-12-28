@@ -74,7 +74,7 @@
     <div class="grid">
       {#each widgets as widget, i (i)}
         <div class="place" style:--x={widget.x + 1} style:--y={widget.y + 1} style:--width={widget.width} style:--height={widget.height} style:--narrow={widget.width <= 8 ? 1 : 2}>
-          <WidgetPanel {stage} {widget} dashboard={name} range={range.value} {round} {url} />
+          <WidgetPanel {stage} {widget} range={range.value} {round} {url} />
         </div>
       {:else}
         <p class="muted">{t("dashboard.empty")}</p>

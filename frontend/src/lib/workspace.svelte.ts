@@ -231,6 +231,13 @@ export class Workspace {
     this.select(tab);
   }
 
+  /** Moves a tab to a gap between the others. The first one is before all tabs. */
+  moveTab(tab: Tab, gap: number) {
+    const index = this.tabs.indexOf(tab);
+    if (index < 0) return; // closed in the meantime
+    this.tabs = this.tabs.toSpliced(index, 1).toSpliced(gap > index ? gap - 1 : gap, 0, tab);
+  }
+
   close(tab: Tab) {
     // Go remembers the last window with its tabs.
     if (this.tabs.length === 1) return void Window.Close();

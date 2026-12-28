@@ -18,7 +18,7 @@
   }
 </script>
 
-<div class="bar">
+<div class="bar" data-tabs>
   <div class="tabs" role="group" aria-label={t("shell.tabs")}>
     {#each workspace.tabs as tab (tab.id)}
       {const description = $derived(describeTab(tab))}
@@ -27,6 +27,7 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class={["tab", { current }]}
+        data-tab
         title={details}
         oncontextmenu={(e) => chooseMenu(e, tab)}
         onauxclick={(e) => e.button === 1 && workspace.close(tab)}

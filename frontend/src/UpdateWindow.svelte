@@ -124,7 +124,7 @@
     background: var(--content);
   }
   .titlebar {
-    height: 40px;
+    height: calc(40px * var(--at-least-actual-size));
     margin-bottom: -12px;
     flex: none;
     --wails-draggable: drag;

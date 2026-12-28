@@ -51,6 +51,22 @@ test("begins with an empty tab if nothing usable was saved", () => {
   expect(w.saved).toEqual({ tabs: [{ layout: { view: { stageId: "dev", view: "clusters" } }, active: 0 }], current: 0, sidebar: true, folded: [] });
 });
 
+test("moves a tab to a gap between the others", () => {
+  const w = new Workspace();
+  const moved = (from: number, gap: number) => {
+    w.restore(JSON.stringify({ tabs: ["a", "b", "c"].map((id) => ({ routes: [machines(id)] })), current: 1 }));
+    w.moveTab(w.tabs[from], gap);
+    expect(w.tab.pane.navigation.current?.stageId).toBe("b");
+    return stagesOf(w).join("");
+  };
+  expect([moved(0, 2), moved(0, 3), moved(2, 0), moved(1, 0)]).toEqual(["bac", "bca", "cab", "bac"]);
+  expect([moved(1, 1), moved(1, 2)]).toEqual(["abc", "abc"]);
+  const [closed] = w.tabs;
+  w.close(closed);
+  w.moveTab(closed, 1);
+  expect(stagesOf(w)).toEqual(["b", "c"]);
+});
+
 test("closes tabs and turns to the neighbour", () => {
   const w = new Workspace();
   w.restore(JSON.stringify({ tabs: ["a", "b", "c"].map((id) => ({ routes: [machines(id)] })), current: 1 }));

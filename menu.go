@@ -19,6 +19,9 @@ const (
 	openSettings = "settings"
 	newWindow    = "newWindow"
 	closeWindow  = "closeWindow"
+	actualSize   = "actualSize"
+	zoomIn       = "zoomIn"
+	zoomOut      = "zoomOut"
 
 	newTab      = "newTab"
 	closeTab    = "closeTab"
@@ -219,9 +222,9 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	view.AddSeparator()
 	commands.add(view, "menu.hideSidebar", sidebar, toggleSidebar)
 	view.AddSeparator()
-	add(view, application.ResetZoom, "menu.actualSize")
-	add(view, application.ZoomIn, "menu.zoomIn")
-	add(view, application.ZoomOut, "menu.zoomOut")
+	commands.add(view, "menu.actualSize", actualSize, "CmdOrCtrl+0")
+	commands.add(view, "menu.zoomIn", zoomIn, "CmdOrCtrl+plus")
+	commands.add(view, "menu.zoomOut", zoomOut, "CmdOrCtrl+-")
 	view.AddSeparator()
 	add(view, application.ToggleFullscreen, "menu.fullscreen")
 

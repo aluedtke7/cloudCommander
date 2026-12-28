@@ -25,7 +25,7 @@ test("remembers the width until it is reset", () => {
 test("gets neither too narrow nor too wide", () => {
   const sidebar = new SidebarWidth();
   sidebar.change(10);
-  expect(sidebar.value).toBe(200);
+  expect(sidebar.value).toBe(220);
   sidebar.change(9999);
   expect(sidebar.value).toBe(480);
   vi.stubGlobal("innerWidth", 700);
