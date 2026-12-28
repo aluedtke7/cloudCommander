@@ -195,6 +195,7 @@ func TestUsesAreReadOnce(t *testing.T) {
 		f.images["orders"] = nil
 		f.slow = time.Second
 		since := time.Now()
+		time.Sleep(time.Second)
 		read := func(stageID string) { _, _ = s.Placements(t.Context(), "dev", orders, []string{stageID}, since) }
 		for range 3 {
 			go read("prod")
@@ -220,7 +221,7 @@ func TestAnErrorIsReadOnceUnlessTheCallerIsGone(t *testing.T) {
 	s, f := newFixture(t)
 	f.images["orders"] = nil
 	f.usesError = map[string]error{"prod": errors.New("no Lambda")}
-	since := time.Now()
+	since := time.Now().Add(-time.Second)
 	read := func(ctx context.Context) string {
 		found, err := s.Placements(ctx, "dev", orders, []string{"prod"}, since)
 		if err != nil {

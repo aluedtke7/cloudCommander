@@ -19,8 +19,9 @@ type entry[T any] struct {
 	read  time.Time // when it began; zero if there is no value
 }
 
-// get returns a value that was read at or after a point in time. It does not
-// keep a value that comes with an error.
+// get returns a value that was read after a point in time. One with the same time
+// may be older, because the clock of Windows moves in steps, so it is read again.
+// It does not keep a value that comes with an error.
 func (m *memo[T]) get(ctx context.Context, key string, since time.Time, read func() (T, error)) (T, error) {
 	m.mu.Lock()
 	if m.entries == nil {
@@ -40,7 +41,7 @@ func (m *memo[T]) get(ctx context.Context, key string, since time.Time, read fun
 		var none T
 		return none, ctx.Err()
 	}
-	if !e.read.IsZero() && !e.read.Before(since) {
+	if e.read.After(since) {
 		return e.value, nil
 	}
 	begin := time.Now()
