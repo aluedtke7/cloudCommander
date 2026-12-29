@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { InvocationKind, type Invocation, type Numbers } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/lambda";
+  import { InvocationKind, type ColdStarts, type Invocation, type Numbers } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/lambda";
   import type { Origin } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stepfunctions";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
@@ -26,6 +26,7 @@
     filter,
     origins,
     numbers,
+    cold,
     shown = $bindable(),
     selected = $bindable(),
   }: {
@@ -36,6 +37,8 @@
     origins: { [id: string]: Origin | undefined };
     /** What CloudWatch has counted in the same period, if known. */
     numbers: Numbers | undefined;
+    /** How many cold starts the logs of the period have, if known. */
+    cold: ColdStarts | undefined;
     /** The invocations in the table. */
     shown: Invocation[];
     selected: string;
@@ -60,7 +63,11 @@
   });
 
   // The list knows the newest invocations only, so it has to look for the rest.
-  const expected = $derived(kind === InvocationKind.InvocationsFailed && !query ? numbers?.errors : undefined);
+  const expected = $derived.by(() => {
+    if (query) return undefined;
+    if (kind === InvocationKind.InvocationsFailed) return numbers?.errors;
+    return kind === InvocationKind.InvocationsCold && cold?.complete ? cold.count : undefined;
+  });
   $effect(() => {
     void [kind, query, list];
     limit = batch;
@@ -77,11 +84,14 @@
   });
 
   const loaded = (kind: InvocationKind) => list.all.filter((i) => isKind(i, kind)).length;
-  /** How many there are in the whole period. Empty if that is not known. */
+  /** How many there are in the whole period, or at least how many are known. Empty if nothing is. */
   function count(kind: InvocationKind): string {
     if (kind === InvocationKind.InvocationsAll && numbers) return number(Math.max(numbers.calls, loaded(kind)));
     if (kind === InvocationKind.InvocationsFailed && numbers) return number(Math.max(numbers.errors, loaded(kind)));
-    return list.more || (list.loading && !list.all.length) ? "" : number(loaded(kind));
+    const counted = kind === InvocationKind.InvocationsCold ? cold : undefined;
+    if (!counted && list.loading && !list.all.length) return "";
+    const known = number(Math.max(counted?.count ?? 0, loaded(kind)));
+    return counted?.complete || !list.more ? known : `${known}+`;
   }
   /** CloudWatch counts full steps, so its numbers include errors just before or after a period from – to. */
   const comparable = $derived(!!filter.value && !isCustom(filter.value));
@@ -169,7 +179,7 @@
       {#if unrecognised > 0}
         <p>{t("invocations.unrecognised", { total: number(numbers!.errors), count: number(loaded(kind)) })}</p>
       {:else if !visible.length && expected === 0 && !list.loading}
-        <p>{t("invocations.noErrors")}</p>
+        <p>{t(kind === InvocationKind.InvocationsCold ? "invocations.noCold" : "invocations.noErrors")}</p>
       {:else if !visible.length && !list.more && !list.loading}
         <p>{t(list.all.length ? "list.noMatch" : "invocations.none")}</p>
       {/if}

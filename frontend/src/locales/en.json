@@ -669,6 +669,7 @@
   "invocations.searchOn": "Search on",
   "invocations.unrecognised": "CloudWatch has counted {total} errors, the log shows {count} of them. Not every runtime writes errors to the log.",
   "invocations.noErrors": "CloudWatch has counted no errors in this period.",
+  "invocations.noCold": "There were no cold starts in this period.",
   "json.window": "Drag to move the window. Double-click to restore its size and position.",
   "kind.repository": "ECR repository",
   "repositories.count": "{count} repositories",

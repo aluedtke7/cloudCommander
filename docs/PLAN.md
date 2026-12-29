@@ -168,6 +168,8 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 - **Fehler eines Aufrufs:** Sicher erkennt die App Timeouts, Abstürze und Fehler in Python, Node.js und Go. Java und andere Runtimes
   schreiben einen zurückgegebenen Fehler nicht immer ins Log. Solche Aufrufe heißen „Beendet“ statt „Erfolgreich“, die genaue Zahl
   der Fehler kommt aus CloudWatch. Zählt CloudWatch mehr, als im Log zu erkennen sind, sagt die Ansicht das.
+- **Zahl der Kaltstarts:** Dafür hat CloudWatch keine Kennzahl. Die App zählt sie mit `FilterLogEvents` im Log des ganzen Zeitraums, alle
+  5 Minuten. Das kostet nichts, dauert bei großen Logs aber. Nach 100 Seiten hört sie auf und zeigt die Zahl mit einem Plus, zum Beispiel „120+“.
 - **Filter der Aufrufe:** Bei „Fehler“, „Kaltstarts“ oder einer Request-ID lädt die App ältere Aufrufe von selbst nach, bis 50 weitere
   Treffer da sind, 20.000 Aufrufe durchsucht sind oder der Zeitraum zu Ende ist. Die Suche lässt sich anhalten und fortsetzen.
 - **Kosten:** CloudWatch berechnet jede abgefragte Kennzahl, vier je Funktion. Die App fragt sie deshalb nur alle 5 Minuten ab, den Rest

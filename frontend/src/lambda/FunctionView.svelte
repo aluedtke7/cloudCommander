@@ -53,6 +53,13 @@
     },
     () => 300_000, // AWS charges for every number
   );
+  const coldStarts = new Polled(
+    () => {
+      const range = rangeOf(filter.value!);
+      return Service.ColdStarts(stage.id, name, group!, range).then((counted) => ({ period: rangeKey(range), counted }));
+    },
+    () => 300_000, // it searches the whole period
+  );
   const callers = new Polled(() => StepFunctions.Callers(stage.id), () => 300_000);
   let list = $state.raw<InvocationList>();
   untrack(() => {
@@ -63,6 +70,7 @@
   onDestroy(() => {
     details.stop();
     activity.stop();
+    coldStarts.stop();
     callers.stop();
     origins.cancel();
     list?.stop();
@@ -82,12 +90,14 @@
         list = new InvocationList(stage.id, name, group, pane);
       }
       list.reload(rangeOf(filter.value!));
+      coldStarts.refresh();
     });
   });
 
   const language = $derived(preferences.view.activeLanguage);
   const f = $derived(details.value?.function);
   const numbers = $derived(activity.value?.period === period ? activity.value?.activity : undefined);
+  const cold = $derived(coldStarts.value?.period === period ? coldStarts.value?.counted : undefined);
   const memory = $derived((list?.all ?? []).reduce((most, i) => Math.max(most, i.memoryUsed), 0));
   const time = (value: number | null | undefined) => (value == null ? "–" : milliseconds(value, language));
 
@@ -109,6 +119,7 @@
   function refresh() {
     details.refresh();
     if (period) activity.refresh();
+    if (period && group) coldStarts.refresh();
     list?.refresh();
     callers.refresh();
   }
@@ -148,7 +159,7 @@
       </div>
     </div>
     <div class="pair">
-      {#if list && filter.value}<div class="invocations"><Invocations {stage} {list} {filter} {numbers} origins={origins.value ?? {}} bind:shown bind:selected /></div>{/if}
+      {#if list && filter.value}<div class="invocations"><Invocations {stage} {list} {filter} {numbers} {cold} origins={origins.value ?? {}} bind:shown bind:selected /></div>{/if}
       <div class="panel config">
         <div class="bar"><strong>{t("service.config")}</strong></div>
         <dl class="scroll">

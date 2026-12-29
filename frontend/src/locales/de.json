@@ -669,6 +669,7 @@
   "invocations.searchOn": "Weiter suchen",
   "invocations.unrecognised": "CloudWatch zählt {total} Fehler, im Log sind {count} davon zu erkennen. Nicht jede Runtime schreibt Fehler ins Log.",
   "invocations.noErrors": "CloudWatch zählt in diesem Zeitraum keine Fehler.",
+  "invocations.noCold": "In diesem Zeitraum gab es keine Kaltstarts.",
   "json.window": "Ziehen verschiebt das Fenster. Ein Doppelklick stellt Größe und Position wieder her.",
   "kind.repository": "ECR-Repository",
   "repositories.count": "{count} Repositories",

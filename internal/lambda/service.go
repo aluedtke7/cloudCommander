@@ -60,6 +60,7 @@ type Service struct {
 	pageSize   int // of invocations
 	eventPages int // to read for a page of invocations, at most
 	logPages   int // of the log of an invocation, at most
+	coldPages  int // to read to count cold starts, at most
 
 	mu      sync.Mutex
 	usages  map[string]cachedUsage // by stage and ARN
@@ -82,7 +83,7 @@ func New(config func(stageID string) (aws.Config, error), allow Allow, filterPat
 
 func newService(client func(string) (clients, error), allow Allow, filterPath string) (*Service, error) {
 	filters, err := jsonfile.OpenStore[Filter](filterPath)
-	return &Service{client: client, allow: allow, filters: filters, pageSize: invocationPage, eventPages: maxEventPages, logPages: maxLogPages, usages: map[string]cachedUsage{}, running: map[string]*invoking{}}, err
+	return &Service{client: client, allow: allow, filters: filters, pageSize: invocationPage, eventPages: maxEventPages, logPages: maxLogPages, coldPages: maxColdPages, usages: map[string]cachedUsage{}, running: map[string]*invoking{}}, err
 }
 
 // Function is a function and how it is set up. It leaves out the environment
