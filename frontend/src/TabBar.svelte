@@ -35,7 +35,7 @@
   /** Go has registered the menus by these names. */
   function chooseMenu(e: MouseEvent & { currentTarget: HTMLElement }, tab: Tab) {
     workspace.menuTab = tab;
-    e.currentTarget.style.setProperty("--custom-contextmenu", (workspace.tabs.length > 1 ? "tab" : "only-tab") + (tab.split ? "-split" : ""));
+    e.currentTarget.style.setProperty("--custom-contextmenu", (workspace.tabs.length > 1 ? "tab" : "only-tab") + (tab.split ? "-split" : "") + (tab.frozen ? "-frozen" : ""));
   }
 
   function press(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
@@ -90,9 +90,10 @@
           <button type="button" class="name" aria-current={current && "page"} onclick={() => workspace.select(tab)} ondblclick={() => workspace.startRenaming(tab)}>
             <Icon name={icon} /><span>{title}</span>
             {#each stages as stage (stage.id)}<StageTag {stage} brief />{/each}
+            {#if tab.frozen}<span class="frozen" role="img" aria-label={t("tabs.frozen")} title={t("tabs.frozen.note")}><Icon name="frozen" size={13} /></span>{/if}
           </button>
         {/if}
-        {#if workspace.tabs.length > 1}
+        {#if workspace.tabs.length > 1 && !tab.frozen}
           <button type="button" class="close" aria-label="{t("menu.closeTab")}: {title}" title={current ? withKeys(t("menu.closeTab"), "closeTab") : t("menu.closeTab")} onclick={() => workspace.close(tab)}>
             <Icon name="cross" size={10} />
           </button>
@@ -191,7 +192,13 @@
     border-radius: var(--radius-control);
     --wails-draggable: no-drag;
   }
-  .tab.current > .name {
+  .frozen {
+    flex: none;
+    display: grid;
+    color: var(--accent);
+  }
+  /* The button to close the tab follows. */
+  .tab.current > .name:not(:last-child) {
     padding-right: 4px;
   }
   /* Takes the place of the icon, so that other tabs need no room for it and stay where they are. */

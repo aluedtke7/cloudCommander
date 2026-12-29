@@ -31,9 +31,10 @@ func TestSessionSurvivesRestart(t *testing.T) {
 	first, second := s.Add(Window{}), s.Add(Window{Bounds: Rect{1, 2, 900, 700}})
 	s.Place(first.ID, Rect{10, 20, 800, 600}, false)
 	s.SetTabs(first.ID, json.RawMessage(`{"tabs":[1]}`))
+	s.SetZoom(first.ID, 0.7)
 	s.Flush()
 	got := openSession(t, path).Windows()
-	if len(got) != 2 || got[0].Bounds != (Rect{10, 20, 800, 600}) || got[1].ID != second.ID {
+	if len(got) != 2 || got[0].Bounds != (Rect{10, 20, 800, 600}) || got[0].Zoom != 0.7 || got[1].ID != second.ID {
 		t.Fatalf("Windows = %+v", got)
 	}
 	var tabs struct{ Tabs []int }

@@ -7,11 +7,12 @@ import { asksForTab, Navigation, type Route } from "./navigation.svelte";
 import { isRoute, resourceOf, sameEntry } from "./routes";
 
 /**
- * What is saved of a tab: its routes with their places, and the number of the
- * active one. The links are pairs of numbers, of a pane and its follower. Only
- * a split tab may have a name.
+ * What a tab shows: its routes with their places, and the number of the active
+ * one. The links are pairs of numbers, of a pane and its follower.
  */
-type SavedTab = { name?: string; layout: Layout<Route | undefined>; active: number; links?: [number, number][] };
+type SavedViews = { layout: Layout<Route | undefined>; active: number; links?: [number, number][] };
+/** What is saved of a tab. Only a split one may have a name. */
+type SavedTab = SavedViews & { name?: string; frozen?: boolean };
 type SavedWindow = { tabs: SavedTab[]; current: number; sidebar: boolean; folded?: string[] };
 
 /** What a pane that follows a list may show: an entry, or what the user opens from there. */
@@ -101,14 +102,21 @@ export class Tab {
   /** What a tab shows that the user has opened without an entry. */
   start: Route | undefined;
   #active = $state.raw<Pane>()!;
+  /** What a frozen tab shows again once the user has left it. */
+  #frozen = $state.raw<SavedViews>();
 
   constructor(
     readonly owner: Workspace,
-    { name = "", layout, active, links = [] }: SavedTab,
+    { name = "", frozen, ...views }: SavedTab,
     /** The tab whose view was the first one here. */
     readonly source?: Tab,
   ) {
     this.name = name;
+    this.#show(views);
+    if (frozen) this.#frozen = this.shown;
+  }
+
+  #show({ layout, active, links = [] }: SavedViews) {
     this.layout = convert(layout, (route) => new Pane(this, route));
     const { panes } = this;
     this.#active = panes[active] ?? panes[0];
@@ -131,11 +139,43 @@ export class Tab {
   /** Whether the user still has to turn to an entry here. */
   get unused(): boolean {
     const { current, canGoForward } = this.pane.navigation;
+    if (this.frozen) return false;
     return !current || (!this.split && current === this.start && !canGoForward);
   }
 
   get full(): boolean {
     return !this.takes(1);
+  }
+
+  /** Whether its views stay as they are. The user may turn to other entries, but only until they leave the tab. */
+  get frozen(): boolean {
+    return !!this.#frozen;
+  }
+
+  /** Keeps what the tab shows now. Views that show nothing yet would not be restored, so they go. */
+  freeze() {
+    for (const pane of this.panes) if (!pane.navigation.current) this.close(pane);
+    this.#frozen = this.shown;
+  }
+
+  /** Lets the user change the tab again, beginning with what it shows now. */
+  unfreeze() {
+    this.#frozen = undefined;
+  }
+
+  /** The user turns to another tab. A frozen one gets back its views, which load once the user returns. */
+  leave() {
+    if (!this.#frozen) return;
+    const { panes } = this;
+    const { layout } = this.#frozen;
+    if (JSON.stringify(viewsOf(this.shown.layout)) === JSON.stringify(viewsOf(layout))) {
+      // Only the sizes may have changed, so nothing has to load again.
+      let next = 0;
+      this.layout = convert(layout, () => panes[next++]);
+      return;
+    }
+    this.#show(this.#frozen);
+    this.opened = false;
   }
 
   activate(pane: Pane) {
@@ -176,16 +216,20 @@ export class Tab {
     this.layout = resize(this.layout, path, ratio);
   }
 
-  get saved(): SavedTab {
+  /** What the tab shows now, even if it is frozen. */
+  get shown(): SavedViews {
     // Panes that show nothing yet are not restored, so they do not count.
     const kept = this.panes.filter((p) => p.navigation.current);
     const links = kept.flatMap((p, i): [number, number][] => (p.follower ? [[i, kept.indexOf(p.follower)]] : []));
     return {
-      ...(this.name && { name: this.name }),
       layout: convert(this.layout, (p) => p.navigation.current),
       active: Math.max(0, kept.indexOf(this.pane)),
       ...(links.length && { links }),
     };
+  }
+
+  get saved(): SavedTab {
+    return { ...(this.name && { name: this.name }), ...(this.#frozen ?? this.shown), ...(this.frozen && { frozen: true }) };
   }
 }
 
@@ -238,6 +282,7 @@ export class Workspace {
   }
 
   select(tab: Tab) {
+    if (tab !== this.#current) this.#current?.leave();
     this.#current = tab;
     tab.opened = true;
     this.#resume();
@@ -295,7 +340,12 @@ export class Workspace {
     this.tabs = this.tabs.toSpliced(index, 1).toSpliced(gap > index ? gap - 1 : gap, 0, tab);
   }
 
+  /** Closes a tab, unless it is frozen. */
   close(tab: Tab) {
+    if (!tab.frozen) this.#remove(tab);
+  }
+
+  #remove(tab: Tab) {
     // Go remembers the last window with its tabs.
     if (this.tabs.length === 1) return void Window.Close();
     const index = this.tabs.indexOf(tab);
@@ -304,19 +354,19 @@ export class Workspace {
   }
 
   /**
-   * Puts views next to a pane. Only a split tab changes. Any other one stays as
-   * it is, and a new tab shows its view together with the others. Returns the
+   * Puts views next to a pane. Only a split tab changes, unless it is frozen. Any
+   * other one stays as it is, and a new tab shows its views together with the others. Returns the
    * pane they are next to now, if there was room.
    */
   arrange(views: Layout<Route | undefined>, side: Side, beside: Pane): Pane | undefined {
     const { tab } = beside;
     if (!tab.takes(viewsOf(views).length)) return undefined;
-    if (tab.split || beside.asking) {
+    if (!tab.frozen && (tab.split || beside.asking)) {
       tab.insert(views, side, beside);
       return beside;
     }
-    const split = new Tab(this, tab.saved, tab);
-    const { pane } = split;
+    const split = new Tab(this, tab.shown, tab);
+    const pane = split.panes[tab.panes.indexOf(beside)];
     split.insert(views, side, pane);
     this.#add(split, tab);
     return pane;
@@ -340,10 +390,10 @@ export class Workspace {
     else this.openFollower(route, list);
   }
 
-  /** Shows another entry. If the old one was a list itself, what stood next to it belonged to that and goes as well. */
+  /** Shows another entry. If the old one was a list itself, what stood next to it belonged to that and goes as well, unless the tab is frozen. */
   #replaceEntry(pane: Pane, route: Route) {
     const { follower } = pane;
-    if (follower && JSON.stringify(route) !== JSON.stringify(pane.navigation.current)) pane.tab.close(follower);
+    if (follower && !pane.tab.frozen && JSON.stringify(route) !== JSON.stringify(pane.navigation.current)) pane.tab.close(follower);
     pane.navigation.replace(route);
   }
 
@@ -360,11 +410,11 @@ export class Workspace {
   /** Closes one of several views. A tab that shows the same as its source again is no longer needed. */
   closePane(pane: Pane) {
     const { tab } = pane;
-    if (!tab.split) return;
+    if (!tab.split || tab.frozen) return;
     tab.close(pane);
     if (!tab.split && this.renaming === tab) this.renaming = undefined;
     const { source } = tab;
-    if (tab.split || !source || !this.tabs.includes(source) || !showsSame(tab, source)) return;
+    if (!source || !this.tabs.includes(source) || !showsSame(tab, source)) return;
     this.select(source);
     this.close(tab);
   }
@@ -373,7 +423,13 @@ export class Workspace {
   async detach(tab: Tab) {
     if (this.tabs.length === 1) return;
     await openTabs([tab.saved]);
-    this.close(tab);
+    this.#remove(tab);
+  }
+
+  #toggleFrozen(tab: Tab) {
+    if (tab.frozen) tab.unfreeze();
+    else tab.freeze();
+    if (!tab.split && this.renaming === tab) this.renaming = undefined;
   }
 
   /** Carries out a command of a menu, as Go names it. */
@@ -389,11 +445,13 @@ export class Workspace {
       showTabs: () => (this.overview = this.tabs.length > 1),
       renameTab: () => this.startRenaming(tab),
       detachTab: () => this.detach(tab),
+      freezeTab: () => this.#toggleFrozen(tab),
       closeThisTab: () => this.close(menuTab),
       renameThisTab: () => this.startRenaming(menuTab),
       detachThisTab: () => this.detach(menuTab),
+      freezeThisTab: () => this.#toggleFrozen(menuTab),
       closeOtherTabs: () => {
-        this.tabs = [menuTab];
+        this.tabs = this.tabs.filter((other) => other === menuTab || other.frozen);
         this.select(menuTab);
       },
       splitRight: () => this.split("right"),
@@ -438,11 +496,13 @@ function readWindow(text: string): SavedWindow {
     // begins with an empty tab
   }
   const tabs = (Array.isArray(saved?.tabs) ? saved.tabs : []).flatMap((tab) => {
-    const layout = readLayout(tab?.layout ?? tab, isRoute);
+    const frozen = tab?.frozen === true;
+    // A frozen tab must not get lost, even if it has only the overview, which has no route.
+    const layout: Layout<Route | undefined> | undefined = readLayout(tab?.layout ?? tab, isRoute) ?? (frozen ? { view: undefined } : undefined);
     if (!layout) return [];
     const last = viewsOf(layout).length - 1;
     const name = last > 0 && typeof tab.name === "string" ? tab.name : "";
-    return [{ name, layout, active: numberUpTo(last, tab.active), links: readLinks(tab.links, last) }];
+    return [{ name, layout, active: numberUpTo(last, tab.active), links: readLinks(tab.links, last), frozen }];
   });
   const sidebar = saved?.sidebar !== false;
   const folded = (Array.isArray(saved?.folded) ? saved.folded : []).filter((list) => typeof list === "string");

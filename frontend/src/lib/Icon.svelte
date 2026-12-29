@@ -33,6 +33,7 @@
     dashboard: "M2.2 2.4h5v6.4h-5zM9 2.4h4.8v3.4H9zM9 7.6h4.8v6H9zM2.2 10.6h5v3h-5z",
     grip: "M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01",
     bolt: "M9 1.8L3.6 9H8l-1 5.2L12.4 7H8z",
+    frozen: "M8 1.8v12.4M2.6 4.9l10.8 6.2M13.4 4.9L2.6 11.1M6.2 2.8L8 4.6l1.8-1.8M6.2 13.2L8 11.4l1.8 1.8",
     download: "M8 2.2v7.6M4.8 6.8L8 10l3.2-3.2M2.6 13.4h10.8",
   };
   export type IconName = keyof typeof paths;

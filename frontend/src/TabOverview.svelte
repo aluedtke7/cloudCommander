@@ -95,8 +95,9 @@
               <strong {title}>{title}</strong>
               <span class="muted" title={note}>{note}</span>
               {#if stages.length > 1}{#each stages as s (s.id)}<StageTag stage={s} brief />{/each}{/if}
+              {#if tab.frozen}<span class="shown" role="img" aria-label={t("tabs.frozen")} title={t("tabs.frozen.note")}><Icon name="frozen" size={13} /></span>{/if}
               {#if tab === workspace.tab}<span class="shown" title={t("tabs.shown")}><Icon name="ok" size={13} /></span>{/if}
-              {#if tab === current}
+              {#if tab === current && !tab.frozen}
                 <button type="button" aria-label="{t("menu.closeTab")}: {title}" title={t("menu.closeTab")} onclick={(e) => (e.stopPropagation(), close(tab))}><Icon name="cross" size={10} /></button>
               {/if}
             </div>

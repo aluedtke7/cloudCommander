@@ -64,18 +64,14 @@ type mainWindow struct {
 	*application.WebviewWindow
 	state ViewState
 	menu  commandMenu // unused on macOS
+	// discarded is true once the user has agreed to lose the frozen tabs.
+	discarded bool
 }
 
 // openLast opens the windows of the last session, if the user wants that.
 func (w *Windows) openLast() {
-	var last []windowstate.Window
-	if w.settings.Get().Settings.RestoreWindow {
-		last = w.session.Windows()
-	}
+	last := windowsToOpen(w.session.Windows(), w.settings.Get().Settings.RestoreWindow)
 	w.session.Clear()
-	if len(last) == 0 {
-		last = []windowstate.Window{{}}
-	}
 	for i, next := range last {
 		window := w.openMain(next)
 		if i == len(last)-1 {
@@ -90,6 +86,18 @@ func (w *Windows) openLast() {
 			})
 		}
 	}
+}
+
+// windowsToOpen returns the windows for the start of the app. There is always
+// one. The text size is kept even if the user does not want the windows back.
+func windowsToOpen(last []windowstate.Window, restore bool) []windowstate.Window {
+	switch {
+	case len(last) == 0:
+		return []windowstate.Window{{}}
+	case !restore:
+		return []windowstate.Window{{Zoom: last[len(last)-1].Zoom}}
+	}
+	return last
 }
 
 // openMain creates a main window. It gets the default size if last has none.
@@ -123,11 +131,21 @@ func (w *Windows) openMain(last windowstate.Window) *mainWindow {
 	w.used = last.ID
 	w.mu.Unlock()
 
+	// Wails skips the hook when the app quits, which keeps the tabs.
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		if w.losesFrozenTabs(last.ID) {
+			event.Cancel()
+			go w.askToClose(window)
+		}
+	})
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { w.closed(last.ID) })
 	window.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) { w.turnedTo(window) })
 	var once sync.Once
 	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		once.Do(func() {
+			if level := savedZoom(last.Zoom); level != 1 {
+				setZoom(window, level)
+			}
 			if restore {
 				w.restore(window, last)
 			} else {
@@ -159,6 +177,34 @@ func (w *Windows) keyBindings(goos string) map[string]func(application.Window) {
 	return map[string]func(application.Window){
 		"alt+f4": func(application.Window) { w.app.Quit() },
 	}
+}
+
+// losesFrozenTabs reports whether closing a window would discard frozen tabs
+// without the user's consent. The last window opens again with its tabs.
+func (w *Windows) losesFrozenTabs(id string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	window := w.main[id]
+	return window != nil && !window.discarded && window.state.FrozenTabs > 0 && len(w.main) > 1
+}
+
+// askToClose closes a window with frozen tabs if the user agrees.
+func (w *Windows) askToClose(window *mainWindow) {
+	text := w.text()
+	dialog := w.app.Dialog.Question().AttachToWindow(window).SetTitle(text["closeFrozen.title"]).SetMessage(text["closeFrozen.note"])
+	dialog.AddButton(text["menu.closeWindow"]).OnClick(func() {
+		w.mu.Lock()
+		window.discarded = true
+		w.mu.Unlock()
+		go window.Close()
+	})
+	cancel := dialog.AddButton(text["button.cancel"]).SetAsCancel()
+	// Return must not discard anything. On macOS it does nothing then, and a
+	// default button would no longer react to Escape.
+	if runtime.GOOS != "darwin" {
+		cancel.SetAsDefault()
+	}
+	dialog.Show()
 }
 
 // closed forgets a window. The last one ends the app, and opens again with it.
@@ -234,15 +280,17 @@ func (w *Windows) SaveTabs(id, tabs string) error {
 }
 
 // OpenWindow opens another main window with the given tabs, or a new one if
-// they are empty. It appears a little below the one used last.
+// they are empty. It appears a little below the one used last, with the same
+// text size.
 func (w *Windows) OpenWindow(tabs string) error {
 	if tabs != "" && !json.Valid([]byte(tabs)) {
 		return errors.New("the tabs are no JSON")
 	}
 	const offset = 28
 	w.mu.Lock()
-	next := windowstate.Window{Bounds: w.session.Window(w.used).Bounds, Tabs: json.RawMessage(tabs)}
+	used := w.session.Window(w.used)
 	w.mu.Unlock()
+	next := windowstate.Window{Bounds: used.Bounds, Zoom: used.Zoom, Tabs: json.RawMessage(tabs)}
 	next.Bounds.X += offset
 	next.Bounds.Y += offset
 	window := w.openMain(next)
@@ -425,7 +473,8 @@ func (w *Windows) send(command string) {
 		w.OpenSettings("")
 	case command == actualSize || command == zoomIn || command == zoomOut:
 		if current != nil {
-			zoom(current, command)
+			// The session ignores dialogs, which begin with the actual size again.
+			zoom(current, command, func(level float64) { w.session.SetZoom(current.Name(), level) })
 		}
 	case command == closeWindow || command == closeTab && window == nil:
 		if current != nil {

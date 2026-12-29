@@ -28,6 +28,9 @@ type Window struct {
 	ID        string `json:"id"`
 	Bounds    Rect   `json:"bounds"`
 	Maximised bool   `json:"maximised"`
+	// Zoom is the text size, where 1 is the actual size and 0 means that the user
+	// has not changed it.
+	Zoom float64 `json:"zoom,omitempty"`
 	// Tabs belong to the page in the window, nothing else reads them.
 	Tabs json.RawMessage `json:"tabs,omitempty"`
 }
@@ -144,6 +147,15 @@ func (s *Session) Place(id string, bounds Rect, maximised bool) {
 		}
 		changed := w.Bounds != bounds || w.Maximised != maximised
 		w.Bounds, w.Maximised = bounds, maximised
+		return changed
+	})
+}
+
+// SetZoom records the text size of a window.
+func (s *Session) SetZoom(id string, level float64) {
+	s.change(id, func(w *Window) bool {
+		changed := w.Zoom != level
+		w.Zoom = level
 		return changed
 	})
 }

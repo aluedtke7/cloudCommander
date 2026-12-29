@@ -8,8 +8,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func TestZoomOffersTwoSmallerSizesAndTenAtMost(t *testing.T) {
-	if len(zoomLevels) > 10 || slices.Index(zoomLevels, 1) != 2 || !slices.IsSorted(zoomLevels) {
+func TestZoomOffersThreeSmallerSizes(t *testing.T) {
+	if slices.Index(zoomLevels, 1) != 3 || !slices.IsSorted(zoomLevels) {
 		t.Errorf("zoomLevels = %v", zoomLevels)
 	}
 }
@@ -60,13 +60,22 @@ func (w *fakeWindow) DispatchWailsEvent(event *application.CustomEvent) {
 func TestQuickZoomLosesNoStep(t *testing.T) {
 	for range 200 {
 		window := &fakeWindow{level: 1}
+		var saved float64
 		var wg sync.WaitGroup
 		for range 5 {
-			wg.Go(func() { zoom(window, zoomIn) })
+			wg.Go(func() { zoom(window, zoomIn, func(level float64) { saved = level }) })
 		}
 		wg.Wait()
-		if window.level != 1.5 || window.told != 1.5 {
-			t.Fatalf("level = %v, page was told %v, want 1.5", window.level, window.told)
+		if window.level != 1.5 || window.told != 1.5 || saved != 1.5 {
+			t.Fatalf("level = %v, page was told %v, saved %v, want 1.5", window.level, window.told, saved)
+		}
+	}
+}
+
+func TestSavedZoomIsOneOfTheLevels(t *testing.T) {
+	for saved, want := range map[float64]float64{0: 1, 0.7: 0.7, 1: 1, 2: 2, 0.05: 1, -1: 1, 50: 1} {
+		if got := savedZoom(saved); got != want {
+			t.Errorf("savedZoom(%v) = %v, want %v", saved, got, want)
 		}
 	}
 }

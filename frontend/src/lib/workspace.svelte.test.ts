@@ -417,3 +417,138 @@ test("a tab with a single view has no name", () => {
   w.restore(JSON.stringify({ tabs: [{ name: "x", layout: { view: machines("dev") } }] }));
   expect(w.tab.name).toBe("");
 });
+
+const lambda = (id: string): Route => ({ stageId: "dev", view: "function", function: id });
+const functions: Route = { stageId: "dev", view: "functions" };
+const shownIn = (w: Workspace, tab = w.tab) => tab.panes.map((p) => p.navigation.current);
+
+/** A frozen tab with a list and one of its entries, and an empty one before it. */
+function withFrozenTab() {
+  const w = new Workspace();
+  w.open([functions]);
+  w.showBeside(lambda("1"), w.tab.pane);
+  w.close(w.tabs[1]);
+  w.run("freezeTab");
+  return { w, frozen: w.tab };
+}
+
+test("a frozen tab returns to its state once the user has left it", () => {
+  const { w, frozen } = withFrozenTab();
+  const [list, detail] = frozen.panes;
+  w.showBeside(lambda("2"), list);
+  frozen.resize("", 0.3);
+  expect([w.tab, shownIn(w)]).toEqual([frozen, [functions, lambda("2")]]);
+  expect(viewsOf(frozen.saved.layout)).toEqual([functions, lambda("1")]);
+
+  w.select(w.tabs[0]);
+  expect([shownIn(w, frozen), frozen.opened]).toEqual([[functions, lambda("1")], false]);
+  expect(frozen.layout).toMatchObject({ ratio: 0.5 });
+  w.select(frozen);
+  expect([frozen.opened, frozen.panes[0].follower, frozen.pane]).toEqual([true, frozen.panes[1], frozen.panes[1]]);
+  expect(frozen.panes[1]).not.toBe(detail);
+
+  const { panes } = frozen;
+  frozen.resize("", 0.3);
+  w.select(w.tabs[0]); // the entries are the same, so nothing has to load again
+  expect([frozen.panes[0] === panes[0], frozen.panes[1] === panes[1], frozen.opened]).toEqual([true, true, true]);
+  expect(frozen.layout).toMatchObject({ ratio: 0.5 });
+});
+
+test("a frozen tab cannot be closed", async () => {
+  const { w, frozen } = withFrozenTab();
+  w.run("closeTab");
+  expect(w.tab).toBe(frozen);
+  w.menuTab = w.tabs[0];
+  w.run("closeOtherTabs");
+  expect(w.tabs).toHaveLength(2);
+  w.close(w.tabs[0]);
+  w.run("closeTab");
+  expect([w.tabs, mock.Close.mock.calls.length]).toEqual([[frozen], 0]);
+
+  w.open([machines("prod")]);
+  await w.detach(frozen); // it only moves
+  expect(JSON.parse(mock.OpenWindow.mock.calls[0][0]).tabs[0]).toEqual(frozen.saved);
+  expect(w.tabs).not.toContain(frozen);
+});
+
+test("the views of a frozen tab stay together", () => {
+  const { w, frozen } = withFrozenTab();
+  const [list, detail] = frozen.panes;
+  w.tab.name = "Orders";
+  w.closePane(detail);
+  expect(frozen.panes).toEqual([list, detail]);
+
+  w.showBeside(lambda("2"), list);
+  w.split("left", list);
+  expect([shownIn(w), shownIn(w, frozen)]).toEqual([
+    [undefined, functions, lambda("2")],
+    [functions, lambda("1")],
+  ]);
+  expect([w.tab.frozen, w.tab.name, w.tab.panes[1].follower]).toEqual([false, "", w.tab.panes[2]]);
+
+  w.select(frozen);
+  w.split("right");
+  w.run("closeView"); // the new tab shows the same as the frozen one again
+  expect([w.tab, w.tabs.length]).toEqual([frozen, 3]);
+});
+
+test("an entry of a frozen list keeps the view next to it", () => {
+  const other: Route = { stageId: "dev", view: "executions", stateMachine: "other" };
+  const w = new Workspace();
+  w.tab.pane.navigation.go(machines("dev"));
+  w.showBeside(executions, w.tab.pane);
+  w.showBeside(execution("1"), w.tab.panes[1]);
+  w.run("freezeTab");
+  w.showBeside(other, w.tab.panes[0]);
+  expect(shownIn(w)).toEqual([machines("dev"), other, execution("1")]);
+  w.showBeside(execution("2"), w.tab.panes[1]);
+  expect(shownIn(w)).toEqual([machines("dev"), other, execution("2")]);
+});
+
+test("restores a frozen tab as it was frozen", () => {
+  const { w, frozen } = withFrozenTab();
+  w.showBeside(lambda("2"), frozen.panes[0]);
+  const again = new Workspace();
+  again.restore(JSON.stringify(w.saved));
+  expect([shownIn(again), again.tab.frozen, again.tab.saved]).toEqual([[functions, lambda("1")], true, frozen.saved]);
+
+  const overview = new Workspace();
+  overview.run("freezeTab");
+  again.restore(JSON.stringify(overview.saved));
+  expect([again.tab.frozen, shownIn(again)]).toEqual([true, [undefined]]);
+});
+
+test("a tab that is no longer frozen keeps what it shows", () => {
+  const { w, frozen } = withFrozenTab();
+  w.showBeside(lambda("2"), frozen.panes[0]);
+  w.menuTab = frozen;
+  w.run("freezeThisTab");
+  w.select(w.tabs[0]);
+  expect([frozen.frozen, shownIn(w, frozen)]).toEqual([false, [functions, lambda("2")]]);
+  w.close(frozen);
+  expect(w.tabs).not.toContain(frozen);
+});
+
+test("freezes no views that show nothing yet", () => {
+  const w = new Workspace();
+  w.open([machines("dev"), machines("prod")]);
+  w.run("splitRight");
+  w.run("freezeTab");
+  expect(shownIn(w)).toEqual([machines("dev"), machines("prod")]);
+});
+
+test("an entry of the sidebar does not replace a frozen overview", () => {
+  const w = new Workspace();
+  w.run("freezeTab");
+  w.openEntry(machines("dev"));
+  expect(stagesOf(w)).toEqual(["", "dev"]);
+});
+
+test("freezing ends the renaming of a tab that is no longer split", () => {
+  const w = new Workspace();
+  w.tab.pane.navigation.go(machines("dev"));
+  w.run("splitRight");
+  w.run("renameTab");
+  w.run("freezeTab");
+  expect([w.tab.split, w.renaming]).toEqual([false, undefined]);
+});

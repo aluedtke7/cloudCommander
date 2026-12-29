@@ -38,6 +38,8 @@
       tabs: workspace.tabs.length,
       split: workspace.tab.split,
       full: workspace.tab.full,
+      frozen: workspace.tab.frozen,
+      frozenTabs: workspace.tabs.filter((tab) => tab.frozen).length,
       sidebarHidden: !workspace.sidebar,
       back: pane.navigation.canGoBack,
       forward: pane.navigation.canGoForward,

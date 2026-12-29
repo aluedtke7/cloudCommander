@@ -49,9 +49,11 @@
   /** Dashboards next to each other always show the same time. */
   const coupled = $derived(route?.view === "dashboard" && stagesWithDashboard(tab).length > 1);
 
+  const movable = $derived(tab.split && !tab.frozen);
+
   /** The header is the handle to move the view. */
   function grab(e: PointerEvent) {
-    if (tab.split && !(e.target as Element).closest("button")) drag.press(() => ({ pane, description: describePane(pane) }), e);
+    if (movable && !(e.target as Element).closest("button")) drag.press(() => ({ pane, description: describePane(pane) }), e);
   }
   const view = $derived(stages.views.find((v) => v.stage.id === route?.stageId));
   // Looking at the data of a step does not leave the execution, nor does another stream leave the log group.
@@ -67,7 +69,7 @@
       <Icon name="splitDown" size={13} />
     </button>
   {/if}
-  {#if tab.split}
+  {#if movable}
     <button type="button" aria-label={t("menu.closeView")} title={t("menu.closeView")} onclick={() => tab.owner.closePane(pane)}>
       <Icon name="cross" size={12} />
     </button>
@@ -79,17 +81,17 @@
 <div class="pane" onpointerdowncapture={() => tab.activate(pane)} onfocusincapture={() => tab.activate(pane)}>
   {#if pane.asking}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <header class={{ active: tab.pane === pane, handle: tab.split }} title={tab.split ? t("move.hint") : undefined} onpointerdown={grab}>
+    <header class={{ active: tab.pane === pane, handle: movable }} title={movable ? t("move.hint") : undefined} onpointerdown={grab}>
       <strong>{t("chooser.view")}</strong><span></span>{@render tools()}
     </header>
   {:else if tab.split && route?.view === "ownDashboard"}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <header class={["handle", { active: tab.pane === pane }]} title={t("move.hint")} onpointerdown={grab}>
+    <header class={{ active: tab.pane === pane, handle: movable }} title={movable ? t("move.hint") : undefined} onpointerdown={grab}>
       <strong>{t("own.title")}</strong><span></span>{@render tools()}
     </header>
   {:else if tab.split && view}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <header class={["handle", "stage-" + view.stage.color, { active: tab.pane === pane }]} title={t("move.hint")} onpointerdown={grab}>
+    <header class={["stage-" + view.stage.color, { active: tab.pane === pane, handle: movable }]} title={movable ? t("move.hint") : undefined} onpointerdown={grab}>
       <strong>{view.stage.name}</strong>
       <span>{accountId(view.stage.accountId)} · {view.stage.region}</span>
       {#if follows}<small title={t("shell.follows.note")}><Icon name="swap" size={12} />{t("shell.follows")}</small>{:else if coupled}<small title={t("dashboard.coupled.note")}><Icon name="swap" size={12} />{t("dashboard.coupled")}</small>{/if}

@@ -30,6 +30,7 @@ const (
 	detachTab   = "detachTab"
 	showTabs    = "showTabs"
 	renameTab   = "renameTab"
+	freezeTab   = "freezeTab"
 	search      = "search"
 	goBack      = "back"
 	goForward   = "forward"
@@ -43,6 +44,7 @@ const (
 	closeOtherTabs = "closeOtherTabs"
 	detachThisTab  = "detachThisTab"
 	renameThisTab  = "renameThisTab"
+	freezeThisTab  = "freezeThisTab"
 
 	// These are about the entry whose context menu is open.
 	openRight       = "openRight"
@@ -67,8 +69,12 @@ type ViewState struct {
 	Tabs int `json:"tabs"`
 	// Split is true if the tab has several views, and Full if there is no room
 	// for more.
-	Split         bool `json:"split"`
-	Full          bool `json:"full"`
+	Split bool `json:"split"`
+	Full  bool `json:"full"`
+	// Frozen is true if the views of the tab stay as they are.
+	Frozen bool `json:"frozen"`
+	// FrozenTabs is the number of such tabs in the window.
+	FrozenTabs    int  `json:"frozenTabs"`
 	SidebarHidden bool `json:"sidebarHidden"`
 	Back          bool `json:"back"`
 	Forward       bool `json:"forward"`
@@ -77,13 +83,17 @@ type ViewState struct {
 	JSON bool `json:"json"`
 }
 
+// allows reports whether a command applies. closeTab always does, although the
+// page ignores it for a frozen tab: on macOS, it also closes dialogs.
 func (s ViewState) allows(command string) bool {
 	switch command {
 	case previousTab, nextTab, showTabs, detachTab:
 		return s.Tabs > 1
 	case splitRight, splitDown:
 		return !s.Full
-	case closeView, renameTab:
+	case closeView:
+		return s.Split && !s.Frozen
+	case renameTab:
 		return s.Split
 	case goBack:
 		return s.Back
@@ -105,6 +115,10 @@ func (s ViewState) label(command string) string {
 		return "menu.showSidebar"
 	case command == sidebar:
 		return "menu.hideSidebar"
+	case command == freezeTab && s.Frozen:
+		return "menu.unfreezeTab"
+	case command == freezeTab:
+		return "menu.freezeTab"
 	}
 	return ""
 }
@@ -255,6 +269,7 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	commands.add(window, "menu.nextTab", nextTab, "Ctrl+Tab")
 	commands.add(window, "menu.showTabs", showTabs, "CmdOrCtrl+Shift+T")
 	commands.add(window, "menu.renameTab", renameTab, "")
+	commands.add(window, "menu.freezeTab", freezeTab, "")
 	commands.add(window, "menu.detachTab", detachTab, "")
 	return menu
 }
@@ -277,15 +292,50 @@ func placeMenus() map[string][]contextItem {
 }
 
 // tabMenus returns the menus for tabs, by name. Only a split tab has a name that
-// can be changed, and the only tab of a window stays there.
+// can be changed, the only tab of a window stays there, and a frozen one cannot
+// be closed.
 func tabMenus() map[string][]contextItem {
-	tab := []contextItem{{"menu.detachTab", detachThisTab}, {}, {"menu.closeTab", closeThisTab}, {"menu.closeOtherTabs", closeOtherTabs}}
-	only := []contextItem{{"menu.closeTab", closeThisTab}}
-	rename := contextItem{"menu.renameTab", renameThisTab}
-	return map[string][]contextItem{
-		"tab": tab, "tab-split": append([]contextItem{rename}, tab...),
-		"only-tab": only, "only-tab-split": append([]contextItem{rename, {}}, only...),
+	menus := map[string][]contextItem{}
+	for _, only := range []bool{false, true} {
+		for _, split := range []bool{false, true} {
+			for _, frozen := range []bool{false, true} {
+				name, items := tabMenu(only, split, frozen)
+				menus[name] = items
+			}
+		}
 	}
+	return menus
+}
+
+func tabMenu(only, split, frozen bool) (name string, items []contextItem) {
+	name = "tab"
+	if only {
+		name = "only-tab"
+	}
+	if split {
+		name += "-split"
+		items = append(items, contextItem{"menu.renameTab", renameThisTab})
+	}
+	if frozen {
+		name += "-frozen"
+		items = append(items, contextItem{"menu.unfreezeTab", freezeThisTab})
+	} else {
+		items = append(items, contextItem{"menu.freezeTab", freezeThisTab})
+	}
+	if !only {
+		items = append(items, contextItem{"menu.detachTab", detachThisTab})
+	}
+	var closing []contextItem
+	if !frozen {
+		closing = append(closing, contextItem{"menu.closeTab", closeThisTab})
+	}
+	if !only {
+		closing = append(closing, contextItem{"menu.closeOtherTabs", closeOtherTabs})
+	}
+	if len(closing) > 0 {
+		items = append(append(items, contextItem{}), closing...)
+	}
+	return name, items
 }
 
 // addContextMenus registers the menus for tabs, for entries that lead somewhere
