@@ -47,5 +47,6 @@ test("recognises the ID of an execution", () => {
   expect(readExecutionId(` ${arn} `)).toEqual({ arn, region: "eu-central-1", account: "111122223333" });
   expect(readExecutionId("arn:aws:states:eu-central-1:111122223333:execution:export/map:run-1")).toHaveProperty("arn");
   expect(readExecutionId("7f3d4dcd-1111-2222-3333-444455556666")).toEqual({ name: "7f3d4dcd-1111-2222-3333-444455556666" });
-  for (const text of ["order", "7f3d4dcd", "arn:aws:states:eu-central-1:111122223333:stateMachine:export"]) expect(readExecutionId(text)).toBeUndefined();
+  for (const name of ["import-1475050-1700000000000", "order-20418", "7f3d4dcd"]) expect(readExecutionId(` ${name} `)).toEqual({ name, guess: true });
+  for (const text of ["order", "nightly-order-export", "run-1", "order 20418", "/ecs/order-api-2", "x1".repeat(41), "arn:aws:states:eu-central-1:111122223333:stateMachine:export"]) expect(readExecutionId(text)).toBeUndefined();
 });

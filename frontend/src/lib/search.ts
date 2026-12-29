@@ -52,13 +52,15 @@ export function highlight(text: string, query: string): string[] {
   return wanted.length ? text.split(new RegExp(`(${wanted.join("|")})`, "i")) : [text];
 }
 
-/** What a pasted ID of an execution tells about it. */
-export type ExecutionId = { name: string } | { arn: string; region: string; account: string };
+/** What a pasted ID of an execution tells about it. A name that looks like others is only a guess. */
+export type ExecutionId = { name: string; guess?: boolean } | { arn: string; region: string; account: string };
 
 export function readExecutionId(text: string): ExecutionId | undefined {
   const query = text.trim();
   const [, region, account] = /^arn:[\w-]+:states:([\w-]+):(\d{12}):execution:[^\s:]+:[^\s:]+$/.exec(query) ?? [];
   if (region) return { arn: query, region, account };
   if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(_[0-9a-f-]{36})?$/i.test(query)) return { name: query };
+  // Whoever starts an execution may choose its name. These have a number to be unique. AWS does not allow the other characters.
+  if (/^[^\s<>{}[\]?*"#%\\^|~`$&,;:/]{6,80}$/.test(query) && /\d/.test(query)) return { name: query, guess: true };
   return undefined;
 }

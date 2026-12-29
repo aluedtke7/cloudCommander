@@ -17,6 +17,7 @@
   import { findResources, highlight, readExecutionId, type Found, type Hit } from "./lib/search";
   import { favourites } from "./lib/favourites.svelte";
   import { stages } from "./lib/stages.svelte";
+  import { typingPause } from "./stepfunctions/list.svelte";
   import StageTag from "./lib/StageTag.svelte";
   import { bestTabs } from "./lib/tabList";
   import { entryOf } from "./lib/tabs";
@@ -73,13 +74,16 @@
       query,
     ),
   );
-  const count = $derived(groups.reduce((n, g) => n + g.hits.length + g.more, 0));
   const more = $derived(groups.reduce((n, g) => n + g.more, 0));
 
   /** An execution whose ID the user has pasted. */
   const id = $derived(readExecutionId(query));
+  /** Whether the query may just as well be a part of another name. */
+  const guess = $derived(!!id && "guess" in id);
   const idKey = $derived(JSON.stringify(id));
   let execution = $state.raw<{ searching?: boolean; routes: Route[]; error?: string }>();
+  const foundExecutions = $derived((execution?.routes ?? []).filter((r) => inStage(r.stageId)));
+  const count = $derived(groups.reduce((n, g) => n + g.hits.length + g.more, foundExecutions.length));
   $effect(() => {
     void idKey;
     return untrack(findExecution);
@@ -94,8 +98,20 @@
       execution = { routes: owner ? [{ stageId: owner.id, view: "execution", execution: id.arn }] : [] };
       return undefined;
     }
+    const { name } = id;
     execution = { searching: true, routes: [] };
-    const searches = signedIn.map((stage) => ({ stage, call: StepFunctions.FindExecution(stage.id, id.name) }));
+    if (!guess) return findByName(name);
+    // Every search asks AWS for all state machines, so wait until the user has typed all of it.
+    let stop = () => {};
+    const timer = setTimeout(() => (stop = findByName(name)), typingPause);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }
+
+  function findByName(name: string): () => void {
+    const searches = signedIn.map((stage) => ({ stage, call: StepFunctions.FindExecution(stage.id, name) }));
     let current = true;
     Promise.allSettled(searches.map((s) => s.call)).then((results) => {
       if (!current) return;
@@ -133,7 +149,7 @@
         toRow({ key: `${stageId}|${resource.kind}|${resource.id}`, name: resource.name, places: [{ stageId, resource }] }, i ? undefined : t("shell.favourites")),
       );
     }
-    const executions = (execution?.routes ?? []).filter((r) => inStage(r.stageId)).map((route, i): Row => ({
+    const executions = foundExecutions.map((route, i): Row => ({
       key: `execution|${route.stageId}`,
       heading: i ? undefined : "Step Functions",
       icon: "flow",
@@ -227,7 +243,7 @@
       <span class="muted" role="status">
         {#if loading}
           {t("search.loading")}
-        {:else if query.trim() && !id}
+        {:else if query.trim() && (!id || guess)}
           {count === 1 ? t("search.hit") : t("search.hits", { count: number(count) })}
         {/if}
       </span>
@@ -268,9 +284,9 @@
       {#if more}<p>{t("search.more", { count: number(more) })}</p>{/if}
       {#if execution?.searching}
         <p role="status">{t("search.executions")}</p>
-      {:else if execution?.error}
+      {:else if execution?.error && !(guess && rows.length)}
         <p class="bad" role="alert">{execution.error}</p>
-      {:else if execution && !execution.routes.length}
+      {:else if execution && !execution.routes.length && !guess}
         <p role="status">{t("search.noExecution")}</p>
       {:else if !signedIn.length}
         <p>{t("search.noStage")}</p>

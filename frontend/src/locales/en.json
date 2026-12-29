@@ -531,7 +531,7 @@
   "search.noStage": "No stage is signed in.",
   "search.choose": "choose",
   "search.window": "in a new window",
-  "search.paste": "Paste an execution ID to open it",
+  "search.paste": "Paste an SFn execution ID to open it",
   "search.actions": "Actions",
   "search.executions": "Looking for the execution…",
   "search.noExecution": "No state machine has this execution",

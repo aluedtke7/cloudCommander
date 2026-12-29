@@ -531,7 +531,7 @@
   "search.noStage": "Keine Stage ist angemeldet.",
   "search.choose": "auswählen",
   "search.window": "in neuem Fenster",
-  "search.paste": "Eine Execution-ID einfügen öffnet sie direkt",
+  "search.paste": "Eine SFn Execution-ID einfügen öffnet sie direkt",
   "search.actions": "Aktionen",
   "search.executions": "Execution wird gesucht …",
   "search.noExecution": "Keine State Machine hat diese Execution",

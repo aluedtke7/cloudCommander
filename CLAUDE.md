@@ -18,6 +18,10 @@ The roadmap, architecture and open questions are in [docs/PLAN.md](docs/PLAN.md)
   done. Fix confirmed findings, then re-run the tests. Changes to documentation only do not need one.
 - **Ask when unsure.** Do not settle open product or design decisions yourself; the open ones are in docs/PLAN.md.
 - Record decisions the user makes in docs/PLAN.md.
+- **Keep README.md up to date.** It describes the features, each area with a screenshot from `screenshots/`. When a
+  change adds or alters a feature, update its text, and take the screenshots again that no longer match:
+  `node frontend/screenshots/shoot.mjs [name …]` after a build. They only show made-up data and are 1024 pixels wide
+  or high at most.
 
 ## Stack
 

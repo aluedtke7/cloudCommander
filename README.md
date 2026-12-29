@@ -1,12 +1,157 @@
 # cloudCommander
 
-Desktop app for macOS, Linux and Windows that gives quick access to AWS resources, starting with Step Functions, ECS
-and their CloudWatch Logs. It is in early development: you can sign in to
-several AWS accounts at once, look at Step Functions and the ECS tasks they start, and compare two stages side by side.
+Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
+EC2, SQS, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
 
 The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
+
+## Contents
+
+- [Features](#features)
+  - [Stages side by side](#stages-side-by-side)
+  - [Step Functions](#step-functions)
+  - [ECS](#ecs)
+  - [Lambda](#lambda)
+  - [ECR](#ecr)
+  - [EC2](#ec2)
+  - [SQS](#sqs)
+  - [Dashboards](#dashboards)
+  - [CloudWatch Logs](#cloudwatch-logs)
+  - [Search and favourites](#search-and-favourites)
+  - [Protection against changes](#protection-against-changes)
+  - [Accounts and sign-in](#accounts-and-sign-in)
+  - [Appearance](#appearance)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Permissions](#permissions)
+- [Development](#development)
+- [License](#license)
+
+## Features
+
+All data in the screenshots is made up.
+
+### Stages side by side
+
+A stage is an account and a region with a name and a color, which every view shows. A tab can be split into up to four
+views, each with a stage of its own. Click an entry of a list and its details open next to it, then follow what you
+select. "Compare with PROD" opens the same resource of the other stage.
+
+Tabs can move to windows of their own, and windows, tabs and filters are back after a restart. A tab with a snowflake is
+frozen: you can look at other entries in it, but it returns to its views when you leave it, and cannot be closed.
+
+![Executions of the same state machine in DEV and PROD, side by side in a frozen tab](screenshots/side-by-side.png)
+
+### Step Functions
+
+The list of executions shows at a glance which of them started ECS tasks or other executions, how many, and in which
+step. Filter by status, period, tasks and sub-executions, or search names and inputs. The preview below the list leads
+to the failed step.
+
+![List of executions with the ECS tasks they started, and a preview of a failed one](screenshots/executions.png)
+
+An execution shows its flow as a graph, a timeline or a list of events. The logs of the ECS tasks and Lambda functions of
+a step are one click away. You can start, stop and redrive executions.
+
+![Flow of a failed execution with the log of the ECS task that failed](screenshots/execution.png)
+
+The input and output of every step can be searched, and compared with those of another execution.
+
+![Input of a step as JSON](screenshots/execution-data.png)
+
+### ECS
+
+A cluster lists its services and tasks, and tells which execution started a task. A service shows its tasks, CPU and
+memory, deployments, events and the health of its targets. You can scale and redeploy it, and stop tasks.
+
+![Cluster with its services, and next to it the details of a service](screenshots/ecs-service.png)
+
+Compare two revisions of a task definition to see what a deployment has changed.
+
+![Differences between two revisions of a task definition](screenshots/ecs-revisions.png)
+
+### Lambda
+
+The list shows invocations, errors, duration and triggers, and marks outdated runtimes. A function lists its
+invocations with their logs, cold starts, and the execution they belong to. You can invoke it with an event of your own.
+
+![List of Lambda functions, and next to it the invocations and configuration of one](screenshots/lambda.png)
+
+### ECR
+
+See which version of an image runs in which stage, how far a stage is behind, and which vulnerabilities the scan of ECR
+has found. Images can be deleted, but not while they are in use.
+
+![Repositories with the versions in DEV and PROD, and the vulnerabilities of an image](screenshots/ecr.png)
+
+### EC2
+
+Instances with their status checks, CPU and memory, configuration, volumes and system log. You can start, stop and
+reboot them.
+
+![List of EC2 instances, and next to it the details of one](screenshots/ec2.png)
+
+### SQS
+
+Queues with their waiting messages, the age of the oldest one, and what is in the dead-letter queue (DLQ). You can
+receive, send and delete messages, purge a queue, and move messages back from the DLQ.
+
+![List of queues, and next to it the throughput and configuration of one](screenshots/sqs.png)
+
+### Dashboards
+
+The app shows the dashboards of CloudWatch with their charts, numbers, alarms and Logs Insights queries. Those of two
+stages next to each other always show the same period.
+
+![CloudWatch dashboard with numbers, alarms and charts](screenshots/dashboard.png)
+
+You can also put together dashboards of your own, whose tiles cover several stages. They are stored on your computer
+only.
+
+![Own dashboard with tiles for DEV and PROD](screenshots/own-dashboard.png)
+
+### CloudWatch Logs
+
+Browse all log groups and streams, or follow the logs of ECS tasks live. Errors and warnings are marked, and you can jump
+from one to the next. Entries with JSON open formatted, and a whole log can be saved to a file.
+
+![Log groups, and next to them the streams and the live log of one](screenshots/logs.png)
+
+### Search and favourites
+
+The search finds open tabs and resources of all stages, and executions by their ID. Mark what you often need with a star,
+and it stays at the top of the sidebar.
+
+![Search for a word in the resources of all stages](screenshots/search.png)
+
+### Protection against changes
+
+Every change needs a confirmation that names the stage, the account and the resource. For each stage, you choose between
+read-only, confirming, and confirming by typing the name of the resource, which is the default.
+
+![Question before a service in PROD is scaled, which asks for its name](screenshots/confirm.png)
+
+### Accounts and sign-in
+
+A stage signs in with IAM Identity Center, a profile of `~/.aws/config`, a role with or without MFA, or an access key.
+Access keys and tokens are kept in the keychain of the system only.
+
+![Window that adds a stage](screenshots/add-stage.png)
+
+The settings show how long each sign-in is still valid, and let you change the color, region and protection of a stage.
+
+![Settings of the accounts and stages](screenshots/settings.png)
+
+### Appearance
+
+The app follows the light or dark theme of the system. It looks like a macOS app on macOS and has a classic style on
+Windows and Linux. You can change both, and the language (English or German), in the settings.
+
+![Dark theme in the macOS style](screenshots/dark.png)
+
+![Classic style of Windows and Linux](screenshots/classic.png)
 
 ## Keyboard shortcuts
 
@@ -125,6 +270,7 @@ Linux also needs `libgtk-4-dev` and `libwebkitgtk-6.0-dev`.
 | `wails3 package` | Build the installable app, on macOS `bin/cloudCommander.app` |
 | `./install_macos.sh` | Build the app and install it in `/Applications`, on macOS |
 | `wails3 task test` | Run all tests and checks (build first) |
+| `node frontend/screenshots/shoot.mjs [name …]` | Take the screenshots for this file again with made-up data (build first, needs Chrome) |
 | `./update_deps.sh` | Update the Go modules and npm packages, then build and test |
 | `./release.sh` | Tag a new version, wait for the packages and publish the release. Asks before each step others can see |
 

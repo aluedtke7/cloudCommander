@@ -61,7 +61,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Lambda, EC2, ECR und SQS in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
 | Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |

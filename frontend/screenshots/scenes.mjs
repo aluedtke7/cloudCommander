@@ -1,0 +1,35 @@
+// What the screenshots show: the tabs of the window, and what the user does there before the picture is taken.
+import { routes as r } from "./data.mjs";
+
+const view = (route) => ({ view: route });
+const beside = (first, second, ratio = 0.5) => ({ direction: "right", ratio, first: "direction" in first ? first : view(first), second: "direction" in second ? second : view(second) });
+/** A tab with a single view, or with a layout. The second view of a list shows its entry. */
+const tab = (content, rest = {}) => ({ layout: "view" in content && "stageId" in content ? view(content) : content, active: 0, ...rest });
+const linked = { active: 1, links: [[0, 1]] };
+const others = [tab(r.functions("dev")), tab(r.queue("prod"))];
+/** A window whose current tab is the first one. */
+const window = (...tabs) => ({ tabs: [...tabs, ...others], current: 0, sidebar: true, folded: ["dev|dashboards", "dev|ecs", "dev|stepfunctions"] });
+/** Leaves more room for two views next to each other. */
+const wide = (...tabs) => ({ ...window(...tabs), sidebar: false });
+
+export const scenes = [
+  { name: "side-by-side", window: window(tab(beside(r.executions("dev"), r.executions("prod")), { name: "Orders DEV and PROD", frozen: true })) },
+  { name: "executions", window: window(tab(r.executions("dev"))), act: `find("tr", "order-20418").click(); await wait(900)` },
+  { name: "execution", window: window(tab(r.execution("dev", "Pack parcels"))) },
+  { name: "execution-data", window: window(tab(r.data("dev", "Render documents"))) },
+  { name: "ecs-service", window: wide(tab(beside(r.cluster("prod"), r.service("prod"), 0.42), linked)) },
+  { name: "ecs-revisions", window: window(tab(r.revisions("prod"))) },
+  { name: "lambda", window: wide(tab(beside(r.functions("prod"), r.function("prod"), 0.45), linked)) },
+  { name: "ecr", window: wide(tab(beside(r.repositories("dev"), r.repository("dev"), 0.5), linked)), act: `[...document.querySelectorAll("tr")].findLast((row) => row.textContent.includes("2.29.0")).click()` },
+  { name: "ec2", window: wide(tab(beside(r.instances("dev"), r.instance("dev"), 0.5), linked)) },
+  { name: "sqs", window: wide(tab(beside(r.queues("prod"), r.queue("prod"), 0.45), linked)) },
+  { name: "dashboard", window: window(tab(r.dashboard("prod"))) },
+  { name: "own-dashboard", window: window(tab(r.own())) },
+  { name: "logs", window: wide(tab(beside(r.logGroups("prod"), r.logGroup("prod"), 0.34), linked)) },
+  { name: "search", window: window(tab(r.executions("prod"))), act: `find("header button", "⌘F").click(); await wait(300); const input = find("dialog input"); input.value = "order"; input.dispatchEvent(new Event("input", { bubbles: true })); await wait(1200)` },
+  { name: "confirm", window: window(tab(r.service("prod"))), act: `find("button", "Scale").click()` },
+  { name: "settings", hash: "settings/dev", width: 940, height: 740, dialog: true },
+  { name: "add-stage", hash: "addStage", width: 800, height: 620, dialog: true },
+  { name: "classic", style: "classic", window: window(tab(r.cluster("dev"))) },
+  { name: "dark", theme: "dark", window: window(tab(beside(r.machines("prod"), r.executions("prod"), 0.36), linked)) },
+];

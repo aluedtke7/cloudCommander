@@ -194,13 +194,14 @@
     padding: 3px; /* for the outline of the chosen tile */
     overflow: auto;
   }
-  /* Small tiles take one row, charts and lists several. Small ones fill the gaps. */
+  /* Small tiles take one row, which grows with their stages. Charts and lists take several. Small ones fill the gaps. */
   .grid {
     flex: 1;
     min-width: 0;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: 96px;
+    --row: 96px;
+    grid-auto-rows: min-content; /* with an upper limit, they would only grow while there is room */
     grid-auto-flow: dense;
     align-content: start;
     gap: 10px;
@@ -208,16 +209,23 @@
   .place {
     grid-column: span var(--width);
     grid-row: span 3;
+    contain: size; /* long lists scroll, they must not make the rows higher */
     min-width: 0;
-    min-height: 0;
+    min-height: calc(3 * var(--row) + 20px); /* with the gaps */
     display: flex;
     flex-direction: column;
   }
   .place.number {
     grid-row: span 1;
+    contain: none;
+    min-height: var(--row);
+  }
+  /* Counts with its content, or the row would not grow. */
+  .place.number > :global(.tile) {
+    flex: 1 0 auto;
   }
   .editing .grid {
-    grid-auto-rows: 128px;
+    --row: 128px;
   }
   .editing .place {
     border-radius: var(--radius-panel);
@@ -270,6 +278,7 @@
     padding: 6px 12px;
   }
   .slot {
+    min-height: var(--row);
     grid-column: span 1;
     display: flex;
     align-items: center;
