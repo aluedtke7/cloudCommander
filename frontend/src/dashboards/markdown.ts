@@ -78,3 +78,10 @@ export function readMarkdown(text: string): Block[] {
   finish();
   return blocks;
 }
+
+/** Whether a text is only a heading for the widgets below it. Some people write headings as a bold line. */
+export function isHeading(text: string): boolean {
+  const blocks = readMarkdown(text).filter((b) => b.kind !== "rule");
+  const bold = blocks.length === 1 && blocks[0].kind === "paragraph" && blocks[0].spans.every((s) => s.style === "strong");
+  return bold || (blocks.length > 0 && blocks.every((b) => b.kind === "heading"));
+}

@@ -4,6 +4,7 @@
   import Button from "../lib/Button.svelte";
   import { errorText } from "../lib/format";
   import { t } from "../lib/preferences.svelte";
+  import { withKeys } from "../lib/shortcuts";
 
   /** Asks before a dashboard of the user is deleted. Nothing changes in AWS. */
   let { dashboard, onclose }: { dashboard: Own; onclose: () => void } = $props();
@@ -29,7 +30,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <footer>
     <!-- svelte-ignore a11y_autofocus -->
-    <Button autofocus onclick={() => dialog.close()}>{t("button.cancel")}</Button>
+    <Button autofocus title={withKeys(t("button.cancel"), "cancel")} onclick={() => dialog.close()}>{t("button.cancel")}</Button>
     <Button primary danger onclick={remove}>{t("own.delete.confirm")}</Button>
   </footer>
 </dialog>

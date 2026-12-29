@@ -21,7 +21,7 @@
 
   let { current }: { current: Route | undefined } = $props();
 
-  const go = (route: Route) => workspace.tab.pane.navigation.go(route);
+  const go = (route: Route) => workspace.openEntry(route);
   /** Stages may have been removed since. */
   const known = $derived(
     favourites.all.flatMap(({ stageId, resource }) => {

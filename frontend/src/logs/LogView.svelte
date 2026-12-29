@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { System } from "@wailsio/runtime";
   import { onDestroy, tick, untrack } from "svelte";
   import type { LogSource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import { Service as Logs } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/logs";
@@ -11,6 +10,7 @@
   import { number } from "../lib/localized";
   import Pill from "../lib/Pill.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
+  import { withKeys } from "../lib/shortcuts";
   import Problem from "../lib/Problem.svelte";
   import { rowKeys } from "../lib/rowKeys.svelte";
   import { stages } from "../lib/stages.svelte";
@@ -52,7 +52,6 @@
   // The menus of the app have the same commands, with shortcuts.
   const menu = useLogMenu(run);
   const entryMenu = new EntryMenu();
-  const [next, previous] = System.IsMac() ? ["⌘G", "⇧⌘G"] : ["F8", "⇧F8"];
 
   /** More lines at once make the window slow. */
   const step = 1000;
@@ -285,10 +284,10 @@
           {number(count)}
         </Pill>
       {/each}
-      <Button disabled={!targets.length && !logs.hasOlder(only)} onclick={() => jump(-1)} aria-label={t("logs.previous")} title="{t("logs.previous")} ({previous})">
+      <Button disabled={!targets.length && !logs.hasOlder(only)} onclick={() => jump(-1)} aria-label={t("logs.previous")} title={withKeys(t("logs.previous"), "previous")}>
         <Icon name="up" size={13} />
       </Button>
-      <Button disabled={!targets.length} onclick={() => jump(1)} aria-label={t("logs.next")} title="{t("logs.next")} ({next})">
+      <Button disabled={!targets.length} onclick={() => jump(1)} aria-label={t("logs.next")} title={withKeys(t("logs.next"), "next")}>
         <Icon name="down" size={13} />
       </Button>
       {#if position}<span class="muted" role="status">{t("logs.position", { count: number(position), total: number(targets.length) })}</span>{/if}

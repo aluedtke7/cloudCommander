@@ -4,6 +4,7 @@
   import Button from "../lib/Button.svelte";
   import { edges, fit, Floating } from "../lib/floating.svelte";
   import { t } from "../lib/preferences.svelte";
+  import { withKeys } from "../lib/shortcuts";
   import { compare } from "../stepfunctions/compare";
   import { readJson } from "../stepfunctions/json";
   import JsonRows from "../stepfunctions/JsonRows.svelte";
@@ -76,7 +77,7 @@
   <footer>
     <Button onclick={copy}>{t(copied === line.id ? "data.copied" : "data.copy")}</Button>
     <!-- svelte-ignore a11y_autofocus -->
-    <Button primary autofocus onclick={() => dialog.close()}>{t("button.done")}</Button>
+    <Button primary autofocus title={withKeys(t("button.done"), "cancel")} onclick={() => dialog.close()}>{t("button.done")}</Button>
   </footer>
   {#each edges as edge (edge)}
     <div class="edge {edge}" aria-hidden="true" onpointerdown={(e) => floating.press(e, edge, dialog)}></div>

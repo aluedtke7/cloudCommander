@@ -105,13 +105,7 @@ func (w *Windows) openMain(last windowstate.Window) *mainWindow {
 		MinHeight:        500,
 		BackgroundColour: windowColour(),
 		Mac:              macWindow,
-	}
-	if runtime.GOOS == "darwin" {
-		// macOS takes these keys for itself before the menu sees them.
-		options.KeyBindings = map[string]func(application.Window){
-			"ctrl+tab":       func(application.Window) { w.send(nextTab) },
-			"ctrl+shift+tab": func(application.Window) { w.send(previousTab) },
-		}
+		KeyBindings:      w.keyBindings(runtime.GOOS),
 	}
 	restore := last.Bounds.Width > 0
 	if restore {
@@ -149,6 +143,22 @@ func (w *Windows) openMain(last windowstate.Window) *mainWindow {
 		})
 	})
 	return window
+}
+
+// keyBindings returns the keys of a main window that its menu cannot have.
+func (w *Windows) keyBindings(goos string) map[string]func(application.Window) {
+	if goos == "darwin" {
+		// macOS takes these keys for itself before the menu sees them.
+		return map[string]func(application.Window){
+			"ctrl+tab":       func(application.Window) { w.send(nextTab) },
+			"ctrl+shift+tab": func(application.Window) { w.send(previousTab) },
+		}
+	}
+	// The menu item has Ctrl+Q already. Many Linux desktops take Alt+F4 for
+	// themselves and close the window instead.
+	return map[string]func(application.Window){
+		"alt+f4": func(application.Window) { w.app.Quit() },
+	}
 }
 
 // closed forgets a window. The last one ends the app, and opens again with it.

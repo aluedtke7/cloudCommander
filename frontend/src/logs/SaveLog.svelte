@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { System } from "@wailsio/runtime";
   import Button from "../lib/Button.svelte";
   import Icon from "../lib/Icon.svelte";
   import { number } from "../lib/localized";
   import { t } from "../lib/preferences.svelte";
+  import { withKeys } from "../lib/shortcuts";
   import { logSaving } from "./logSaving.svelte";
 
   /** The button that saves a whole log, and how far it is. */
@@ -17,7 +17,7 @@
   {#if logSaving.finished !== undefined}
     <span class="muted" role="status">{t("logs.saved", { count: number(logSaving.finished) })}</span>
   {/if}
-  <Button {disabled} onclick={onsave} aria-label={t("logs.save")} title="{t("logs.save")} ({System.IsMac() ? "⌘S" : "Ctrl+S"})">
+  <Button {disabled} onclick={onsave} aria-label={t("logs.save")} title={withKeys(t("logs.save"), "save")}>
     <Icon name="download" />
   </Button>
 {/if}

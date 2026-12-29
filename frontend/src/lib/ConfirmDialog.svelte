@@ -4,6 +4,7 @@
   import Button from "./Button.svelte";
   import { accountId, errorText, roleOf } from "./format";
   import { t } from "./preferences.svelte";
+  import { withKeys } from "./shortcuts";
   import { stages } from "./stages.svelte";
 
   /** Asks before something changes in AWS, as strictly as the stage wants. Go checks it again. */
@@ -86,7 +87,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <footer>
       <!-- svelte-ignore a11y_autofocus -->
-      <Button autofocus={!typing} disabled={running} onclick={() => dialog.close()}>{t("button.cancel")}</Button>
+      <Button autofocus={!typing} disabled={running} title={withKeys(t("button.cancel"), "cancel")} onclick={() => dialog.close()}>{t("button.cancel")}</Button>
       <Button type="submit" primary {danger} disabled={!ready}>{running ? t("confirm.running") : action}</Button>
     </footer>
   </form>

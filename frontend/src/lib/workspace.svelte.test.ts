@@ -320,6 +320,56 @@ test("opens a new tab for a click with ⌘", () => {
   expect([stagesOf(w), w.tab]).toEqual([["", "dev"], w.tabs[1]]);
 });
 
+test("opens an entry of the sidebar in a new tab", () => {
+  const w = new Workspace();
+  w.openEntry(machines("dev")); // the tab shows nothing yet
+  expect(stagesOf(w)).toEqual(["dev"]);
+  w.openEntry(machines("prod"));
+  expect([stagesOf(w), w.tab]).toEqual([["dev", "prod"], w.tabs[1]]);
+  expect(w.tabs[0].pane.navigation.current).toEqual(machines("dev"));
+});
+
+test("shows an entry of the sidebar in a new tab that is still unused", () => {
+  const w = new Workspace();
+  w.openEntry(machines("dev"));
+  w.run("newTab");
+  w.openEntry(machines("dev")); // the user wants it here, although another tab shows it
+  expect(w.tabs.map((t) => t.pane.navigation.current)).toEqual([machines("dev"), machines("dev")]);
+  w.run("back"); // the way forward must not get lost
+  w.openEntry(machines("prod"));
+  expect(stagesOf(w)).toEqual(["dev", "dev", "prod"]);
+});
+
+test("turns to the tab that shows an entry of the sidebar already", () => {
+  const instance = (name: string): Route => ({ stageId: "dev", view: "instance", instance: "i", name });
+  const w = new Workspace();
+  w.open([instance("old")]);
+  w.open([machines("prod")]);
+  w.openEntry(instance("new"));
+  expect([w.tabs.length, w.tab]).toEqual([3, w.tabs[1]]);
+  w.openEntry({ ...instance("new"), stageId: "prod" }); // the same name in another stage
+  expect(w.tabs).toHaveLength(4);
+
+  w.open([machines("test")]);
+  w.open([machines("test")]);
+  const { tab } = w;
+  w.openEntry(machines("test"));
+  expect([w.tabs.length, w.tab]).toEqual([6, tab]);
+  vi.stubGlobal("window", { event: { type: "click", metaKey: true } });
+  w.openEntry(machines("test"));
+  expect(w.tabs).toHaveLength(7);
+});
+
+test("leaves split tabs alone when an entry of the sidebar is opened", () => {
+  const w = new Workspace();
+  w.open([machines("dev"), machines("prod")]);
+  w.openEntry(machines("dev"));
+  expect(stagesOf(w)).toEqual(["", "dev+prod", "dev"]);
+  w.run("splitRight");
+  w.openEntry(machines("test")); // the new view asks what to show
+  expect(stagesOf(w)).toEqual(["", "dev+prod", "dev", "dev+test"]);
+});
+
 test("waits while a tab is hidden", () => {
   const w = new Workspace();
   const [first] = w.tabs;

@@ -9,6 +9,7 @@
   import { t } from "../lib/preferences.svelte";
   import AddToOwn from "./AddToOwn.svelte";
   import AlarmWidget from "./AlarmWidget.svelte";
+  import { isHeading } from "./markdown";
   import Markdown from "./Markdown.svelte";
   import MetricWidget from "./MetricWidget.svelte";
   import QueryWidget from "./QueryWidget.svelte";
@@ -17,6 +18,8 @@
   let { stage, widget, range, round, url }: { stage: Stage; widget: Widget; range: Range; round: number; /** The dashboard in the AWS console. */ url: string } = $props();
 
   const known = $derived(["metric", "alarm", "log", "text"].includes(widget.kind) && !widget.problem);
+  /** Whether it only names the widgets below it. */
+  const heading = $derived(known && widget.kind === "text" && !widget.title && isHeading(widget.markdown));
   /** What the header says besides the title. */
   const note = $derived(widget.kind === "log" ? "Logs Insights" : widget.region && widget.region !== stage.region ? widget.region : "");
 </script>
@@ -31,7 +34,7 @@
   </div>
 {/snippet}
 
-<div class="panel">
+<div class={["panel", { heading }]}>
   {#if !(known && widget.kind === "log") && (widget.title || widget.kind !== "text")}{@render bar()}{/if}
   {#if !known}
     <div class="other">
@@ -54,6 +57,19 @@
 <style>
   .panel {
     min-width: 0;
+  }
+  .panel.heading {
+    border-color: transparent;
+    background: transparent;
+  }
+  /* A row is too low for the space around other texts, which would make it scroll. */
+  .panel.heading > .scroll {
+    display: flex;
+    flex-direction: column;
+  }
+  .panel.heading > .scroll > :global(div) {
+    margin-block: auto;
+    padding-block: 0;
   }
   .panel > .bar {
     min-height: 38px;

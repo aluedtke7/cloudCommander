@@ -174,6 +174,12 @@ const fields: Record<Route["view"], string[]> = {
   logGroup: ["group"],
 };
 
+/** Whether two routes lead to the same entry. Names may change, and details such as the stream of a log group do not count. */
+export function sameEntry(a: Route, b: Route): boolean {
+  const [one, other] = [a, b] as (Route & Record<string, unknown>)[];
+  return a.stageId === b.stageId && a.view === b.view && fields[a.view].every((field) => field === "name" || one[field] === other[field]);
+}
+
 /** Another version of the app may have saved something else. */
 export function isRoute(value: unknown): value is Route {
   const route = value as Route & Record<string, unknown>;

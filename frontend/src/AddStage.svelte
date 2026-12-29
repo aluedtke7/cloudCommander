@@ -9,6 +9,7 @@
   import Group from "./lib/Group.svelte";
   import Icon from "./lib/Icon.svelte";
   import { preferences, t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
   import { regionOptions } from "./lib/regions";
   import Row from "./lib/Row.svelte";
   import { signInProblem } from "./lib/signInProblem";
@@ -175,7 +176,7 @@
     </div>
     <footer>
       <p class="error" role="alert">{form.error && signInProblem(form.error)}</p>
-      <Button onclick={() => Windows.CloseAddStage()}>{t("button.cancel")}</Button>
+      <Button title={withKeys(t("button.cancel"), "cancel")} onclick={() => Windows.CloseAddStage()}>{t("button.cancel")}</Button>
       <Button type="submit" primary disabled={!form.complete || form.adding}>
         {t(form.adding ? "addStage.checking" : "addStage.title")}
       </Button>

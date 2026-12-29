@@ -13,7 +13,7 @@
   let { current }: { current: Route | undefined } = $props();
 
   const routeOf = (id: string): Route => ({ stageId: "", view: "ownDashboard", dashboard: id });
-  const go = (id: string) => workspace.tab.pane.navigation.go(routeOf(id));
+  const go = (id: string) => workspace.openEntry(routeOf(id));
   let error = $state("");
 
   async function create() {

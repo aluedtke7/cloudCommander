@@ -7,6 +7,7 @@
   import Icon from "./lib/Icon.svelte";
   import type { Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
   import { stages } from "./lib/stages.svelte";
   import { SidebarWidth } from "./lib/sidebarWidth.svelte";
   import { workspace } from "./lib/workspace.svelte";
@@ -28,25 +29,25 @@
     <div class="titlebar">cloudCommander</div>
   {/if}
   <div class="toolbar" role="toolbar" aria-label={t("shell.toolbar")}>
-    <button type="button" disabled={!navigation.canGoBack} onclick={() => navigation.back()}>
+    <button type="button" title={withKeys(t("shell.back"), "back")} disabled={!navigation.canGoBack} onclick={() => navigation.back()}>
       <Icon name="left" />{t("shell.back")}
     </button>
-    <button type="button" disabled={!navigation.canGoForward} onclick={() => navigation.forward()}>
+    <button type="button" title={withKeys(t("shell.forward"), "forward")} disabled={!navigation.canGoForward} onclick={() => navigation.forward()}>
       <Icon name="right" />{t("shell.forward")}
     </button>
-    <button type="button" disabled={workspace.tab.full} onclick={() => workspace.run("splitRight")}>
+    <button type="button" title={withKeys(t("menu.splitRight"), "splitRight")} disabled={workspace.tab.full} onclick={() => workspace.run("splitRight")}>
       <Icon name="split" />{t("menu.splitRight")}
     </button>
-    <button type="button" disabled={workspace.tab.full} onclick={() => workspace.run("splitDown")}>
+    <button type="button" title={withKeys(t("menu.splitDown"), "splitDown")} disabled={workspace.tab.full} onclick={() => workspace.run("splitDown")}>
       <Icon name="splitDown" />{t("menu.splitDown")}
     </button>
     <button type="button" disabled={workspace.tabs.length < 2} onclick={() => workspace.run("detachTab")}>
       <Icon name="window" />{t("menu.detachTab")}
     </button>
     <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
-    <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
+    <button type="button" title={withKeys(t("shell.settings"), "settings")} onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
     <button type="button" class="find" onclick={() => workspace.run("search")}>
-      <Icon name="search" />{t("shell.search")} ({System.IsMac() ? "⌘F" : t("shell.search.key")})
+      <Icon name="search" />{withKeys(t("shell.search"), "search")}
     </button>
   </div>
   <div class="body">

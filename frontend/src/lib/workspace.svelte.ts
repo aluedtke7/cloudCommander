@@ -4,7 +4,7 @@ import { Windows } from "../../bindings/github.com/aluedtke7/cloudCommander";
 import { favourites } from "./favourites.svelte";
 import { convert, filter, insert, move, readLayout, resize, sideBySide, viewsOf, widenEntry, type Layout, type Side } from "./layout";
 import { asksForTab, Navigation, type Route } from "./navigation.svelte";
-import { isRoute, resourceOf } from "./routes";
+import { isRoute, resourceOf, sameEntry } from "./routes";
 
 /**
  * What is saved of a tab: its routes with their places, and the number of the
@@ -98,6 +98,8 @@ export class Tab {
   opened = $state(false);
   /** What the user calls a split tab. Empty if they have not named it. */
   name = $state("");
+  /** What a tab shows that the user has opened without an entry. */
+  start: Route | undefined;
   #active = $state.raw<Pane>()!;
 
   constructor(
@@ -124,6 +126,12 @@ export class Tab {
 
   get split(): boolean {
     return this.panes.length > 1;
+  }
+
+  /** Whether the user still has to turn to an entry here. */
+  get unused(): boolean {
+    const { current, canGoForward } = this.pane.navigation;
+    return !current || (!this.split && current === this.start && !canGoForward);
   }
 
   get full(): boolean {
@@ -244,6 +252,26 @@ export class Workspace {
     this.#add(new Tab(this, { layout: sideBySide(routes), active: 0 }), this.tab);
   }
 
+  /** Opens a tab for whatever the user turns to next. Until then, it shows the overview of the current stage. */
+  #openUnused() {
+    const stageId = this.tab.pane.navigation.current?.stageId;
+    this.open([stageId ? { stageId, view: "stage" } : undefined]);
+    this.tab.start = this.tab.pane.navigation.current;
+  }
+
+  /**
+   * Shows an entry of the sidebar: where the user has not chosen anything yet, or else in the
+   * tab that has only this entry, or else in a new one.
+   */
+  openEntry(route: Route) {
+    if (asksForTab(window.event)) return this.open([route]);
+    if (this.tab.unused) return this.tab.pane.navigation.go(route);
+    // If several tabs show it, the user stays in the current one.
+    const existing = [this.tab, ...this.tabs].find((tab) => !tab.split && tab.pane.navigation.current && sameEntry(tab.pane.navigation.current, route));
+    if (existing) this.select(existing);
+    else this.open([route]);
+  }
+
   #add(tab: Tab, after: Tab) {
     this.tabs = this.tabs.toSpliced(this.tabs.indexOf(after) + 1, 0, tab);
     this.select(tab);
@@ -353,9 +381,8 @@ export class Workspace {
     const { tab, menuTab = tab, menuRoute } = this;
     const turn = (by: number) => this.select(this.tabs.at((this.tabs.indexOf(tab) + by) % this.tabs.length)!);
     const { navigation } = tab.pane;
-    const { stageId } = navigation.current ?? {};
     const commands: Record<string, () => void> = {
-      newTab: () => this.open([stageId ? { stageId, view: "stage" } : undefined]),
+      newTab: () => this.#openUnused(),
       closeTab: () => this.close(tab),
       nextTab: () => turn(1),
       previousTab: () => turn(-1),

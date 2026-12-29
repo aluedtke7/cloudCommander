@@ -9,6 +9,7 @@
   import { kindOf } from "./lib/kinds";
   import type { Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
   import { iconOf, resourceOf, routeTo, titleOf } from "./lib/routes";
   import { stages } from "./lib/stages.svelte";
   import StageTag from "./lib/StageTag.svelte";
@@ -72,7 +73,7 @@
 <div class="chooser">
   <div class="content">
     <h1>{t("chooser.title")}</h1>
-    <button type="button" class="find" onclick={() => (workspace.searching = true)} {@attach focus}>
+    <button type="button" class="find" title={withKeys(t("search.title"), "search")} onclick={() => (workspace.searching = true)} {@attach focus}>
       <Icon name="search" />{t("search.hint")}
     </button>
     {#each groups as { title, entries } (title)}

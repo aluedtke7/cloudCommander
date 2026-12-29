@@ -159,6 +159,7 @@ func (c *commandMenu) show(state ViewState) {
 
 // newMenu builds the application menu, whose commands go into commands. macOS
 // shows it at the top of the screen, Windows and Linux in every main window.
+// The tooltips of the buttons repeat its shortcuts, see shortcuts.ts.
 func newMenu(text messages, commands *commandMenu) *application.Menu {
 	commands.mu.Lock()
 	commands.text, commands.items = text, map[string]*application.MenuItem{}
@@ -191,7 +192,7 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	commands.add(file, "menu.newTab", newTab, "CmdOrCtrl+T")
 	file.AddSeparator()
 	commands.add(file, "menu.closeTab", closeTab, "CmdOrCtrl+W")
-	commands.add(file, "menu.closeWindow", closeWindow, "CmdOrCtrl+Shift+W")
+	commands.add(file, "menu.closeWindow", closeWindow, "")
 	if !mac {
 		file.AddSeparator()
 		commands.add(file, "menu.settings", openSettings, "CmdOrCtrl+,")
@@ -211,13 +212,14 @@ func newMenu(text messages, commands *commandMenu) *application.Menu {
 	commands.add(edit, "menu.search", search, "CmdOrCtrl+F")
 
 	view := menu.AddSubmenu(text["menu.view"])
-	// As in Safari. In a text field, the page keeps these keys to move the caret.
-	back, forward, toggleSidebar := "Cmd+Left", "Cmd+Right", "Ctrl+Cmd+S"
+	toggleSidebar := "Ctrl+Cmd+S"
 	if !mac {
-		back, forward, toggleSidebar = "Alt+Left", "Alt+Right", "Ctrl+B"
+		toggleSidebar = "Ctrl+Shift+S"
 	}
-	commands.add(view, "shell.back", goBack, back)
-	commands.add(view, "shell.forward", goForward, forward)
+	// On macOS, Alt is the Option key. In a text field there, the page keeps
+	// these keys to move the caret by a word.
+	commands.add(view, "shell.back", goBack, "Alt+Left")
+	commands.add(view, "shell.forward", goForward, "Alt+Right")
 	view.AddSeparator()
 	commands.add(view, "menu.splitRight", splitRight, "CmdOrCtrl+D")
 	commands.add(view, "menu.splitDown", splitDown, "CmdOrCtrl+Shift+D")

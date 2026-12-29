@@ -1,10 +1,11 @@
 <script lang="ts">
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
   import StageTag from "./lib/StageTag.svelte";
   import { drag } from "./lib/drag.svelte";
   import { convert } from "./lib/layout";
-  import { allTabsKeys, describeTab, routeOf, splitTitle } from "./lib/tabs";
+  import { describeTab, routeOf, splitTitle } from "./lib/tabs";
   import { number } from "./lib/localized";
   import { workspace, type Tab } from "./lib/workspace.svelte";
   import TabOverview from "./TabOverview.svelte";
@@ -92,18 +93,18 @@
           </button>
         {/if}
         {#if workspace.tabs.length > 1}
-          <button type="button" class="close" aria-label="{t("menu.closeTab")}: {title}" title={t("menu.closeTab")} onclick={() => workspace.close(tab)}>
+          <button type="button" class="close" aria-label="{t("menu.closeTab")}: {title}" title={current ? withKeys(t("menu.closeTab"), "closeTab") : t("menu.closeTab")} onclick={() => workspace.close(tab)}>
             <Icon name="cross" size={10} />
           </button>
         {/if}
       </div>
     {/each}
   </div>
-  <button type="button" class="new" aria-label={t("menu.newTab")} title={t("menu.newTab")} onclick={() => workspace.run("newTab")}>
+  <button type="button" class="new" aria-label={t("menu.newTab")} title={withKeys(t("menu.newTab"), "newTab")} onclick={() => workspace.run("newTab")}>
     <Icon name="plus" />
   </button>
   {#if workspace.tabs.length > 1}
-    <button type="button" class="count" bind:this={counter} aria-haspopup="dialog" aria-expanded={workspace.overview} aria-label="{t("tabs.all")} ({number(workspace.tabs.length)})" title="{t("tabs.all")} ({allTabsKeys()})" onclick={() => workspace.run("showTabs")}>
+    <button type="button" class="count" bind:this={counter} aria-haspopup="dialog" aria-expanded={workspace.overview} aria-label="{t("tabs.all")} ({number(workspace.tabs.length)})" title={withKeys(t("tabs.all"), "showTabs")} onclick={() => workspace.run("showTabs")}>
       {number(workspace.tabs.length)}<Icon name="down" size={11} />
     </button>
   {/if}

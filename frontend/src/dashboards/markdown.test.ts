@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readMarkdown, spans } from "./markdown";
+import { isHeading, readMarkdown, spans } from "./markdown";
 
 test("reads parts of a line", () => {
   expect(spans("a **b** `c*d*` *e* f")).toEqual([
@@ -29,4 +29,9 @@ test("reads blocks", () => {
   ]);
   expect(readMarkdown("```\nopen")).toEqual([{ kind: "code", text: "open" }]);
   expect(readMarkdown("")).toEqual([]);
+});
+
+test("tells headings from other texts", () => {
+  for (const text of ["# Orders", "## Orders\n### Details\n---", "**Orders**"]) expect(isHeading(text)).toBe(true);
+  for (const text of ["", "---", "Orders", "# Orders\nSee the runbook", "**Orders** and more"]) expect(isHeading(text)).toBe(false);
 });

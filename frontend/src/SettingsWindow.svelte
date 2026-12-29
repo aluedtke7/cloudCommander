@@ -11,6 +11,7 @@
   import Button from "./lib/Button.svelte";
   import Icon from "./lib/Icon.svelte";
   import { preferences, t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
   import { stages } from "./lib/stages.svelte";
 
   const categories = [
@@ -122,7 +123,7 @@
     </main>
     <footer>
       <Button primary onclick={ok}>{t("button.ok")}</Button>
-      <Button onclick={() => Windows.CloseSettings()}>{t("button.cancel")}</Button>
+      <Button title={withKeys(t("button.cancel"), "cancel")} onclick={() => Windows.CloseSettings()}>{t("button.cancel")}</Button>
       <Button disabled={!changed} onclick={() => save()}>{t("button.apply")}</Button>
     </footer>
   </div>

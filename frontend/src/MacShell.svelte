@@ -6,6 +6,7 @@
   import Icon from "./lib/Icon.svelte";
   import type { Route } from "./lib/navigation.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
   import { SidebarWidth } from "./lib/sidebarWidth.svelte";
   import { workspace } from "./lib/workspace.svelte";
   import SidebarEdge from "./SidebarEdge.svelte";
@@ -16,21 +17,21 @@
   const usualWidth = 232;
   const navigation = $derived(workspace.tab.pane.navigation);
   const tools = $derived([
-    { command: "splitRight", icon: "split", label: t("menu.splitRight"), disabled: workspace.tab.full },
-    { command: "splitDown", icon: "splitDown", label: t("menu.splitDown"), disabled: workspace.tab.full },
+    { command: "splitRight", icon: "split", label: withKeys(t("menu.splitRight"), "splitRight"), disabled: workspace.tab.full },
+    { command: "splitDown", icon: "splitDown", label: withKeys(t("menu.splitDown"), "splitDown"), disabled: workspace.tab.full },
     { command: "detachTab", icon: "window", label: t("menu.detachTab"), disabled: workspace.tabs.length < 2 },
-    { command: "search", icon: "search", label: `${t("search.title")} (⌘F)` },
+    { command: "search", icon: "search", label: withKeys(t("search.title"), "search") },
   ] as const);
 </script>
 
 {#snippet leading()}
-  <button type="button" aria-label={t(workspace.sidebar ? "menu.hideSidebar" : "menu.showSidebar")} title={t(workspace.sidebar ? "menu.hideSidebar" : "menu.showSidebar")} onclick={() => workspace.run("sidebar")}>
+  <button type="button" aria-label={t(workspace.sidebar ? "menu.hideSidebar" : "menu.showSidebar")} title={withKeys(t(workspace.sidebar ? "menu.hideSidebar" : "menu.showSidebar"), "sidebar")} onclick={() => workspace.run("sidebar")}>
     <Icon name="sidebar" size={20} />
   </button>
-  <button type="button" disabled={!navigation.canGoBack} aria-label={t("shell.back")} title={t("shell.back")} onclick={() => navigation.back()}>
+  <button type="button" disabled={!navigation.canGoBack} aria-label={t("shell.back")} title={withKeys(t("shell.back"), "back")} onclick={() => navigation.back()}>
     <Icon name="left" size={20} />
   </button>
-  <button type="button" disabled={!navigation.canGoForward} aria-label={t("shell.forward")} title={t("shell.forward")} onclick={() => navigation.forward()}>
+  <button type="button" disabled={!navigation.canGoForward} aria-label={t("shell.forward")} title={withKeys(t("shell.forward"), "forward")} onclick={() => navigation.forward()}>
     <Icon name="right" size={20} />
   </button>
 {/snippet}
@@ -41,7 +42,7 @@
       <div class="titlebar leading">{@render leading()}</div>
       <div class="stages"><StageList current={route} /></div>
       <button type="button" onclick={() => Windows.OpenAddStage()}><Icon name="plus" />{t("stage.add")}</button>
-      <button type="button" onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
+      <button type="button" title={withKeys(t("shell.settings"), "settings")} onclick={() => Windows.OpenSettings("")}><Icon name="gear" />{t("shell.settings")}</button>
     </nav>
     <SidebarEdge {sidebar} usual={usualWidth} />
   {/if}

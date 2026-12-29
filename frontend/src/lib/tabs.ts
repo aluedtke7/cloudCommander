@@ -1,4 +1,3 @@
-import { System } from "@wailsio/runtime";
 import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
 import type { IconName } from "./Icon.svelte";
 import { kindOf } from "./kinds";
@@ -35,9 +34,6 @@ export function entryOf(tab: Tab): TabEntry {
   const note = tab.split ? tab.panes.map((pane) => describePane(pane).title).join(", ") : route ? kindOf(route) : "";
   return { tab, title, icon, stages, note };
 }
-
-/** The keys that open the list of all tabs. The menu in Go has the same. */
-export const allTabsKeys = (): string => (System.IsMac() ? "⇧⌘T" : t("tabs.key"));
 
 /** What a split tab is called until the user names it. */
 export const splitTitle = (tab: Tab): string => t("shell.splitView", { count: String(tab.panes.length) });

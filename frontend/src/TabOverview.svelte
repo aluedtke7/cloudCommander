@@ -2,10 +2,11 @@
   import { onMount } from "svelte";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { keysOf } from "./lib/shortcuts";
   import { stages } from "./lib/stages.svelte";
   import StageTag from "./lib/StageTag.svelte";
   import { findTabs, groupTabs } from "./lib/tabList";
-  import { allTabsKeys, entryOf } from "./lib/tabs";
+  import { entryOf } from "./lib/tabs";
   import { workspace, type Tab } from "./lib/workspace.svelte";
 
   /** Lists all tabs of the window with their full titles, below the button that opens it. */
@@ -108,7 +109,7 @@
     <footer>
       <span><kbd>↑</kbd> <kbd>↓</kbd> {t("search.choose")}</span>
       <span><kbd>Enter</kbd> {t("tabs.open")}</span>
-      <span><kbd>{allTabsKeys()}</kbd> {t("tabs.all")}</span>
+      <span><kbd>{keysOf("showTabs")}</kbd> {t("tabs.all")}</span>
     </footer>
   </div>
 </dialog>

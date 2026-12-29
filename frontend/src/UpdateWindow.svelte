@@ -6,6 +6,7 @@
   import Button from "./lib/Button.svelte";
   import type { Key } from "./lib/i18n";
   import { preferences, t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
 
   let offer = $state.raw<Offer | null>(null);
   let phase = $state<"offer" | "downloading" | "restarting">("offer");
@@ -89,7 +90,7 @@
       {#if phase === "offer"}
         <Button onclick={skip}>{t("update.skip")}</Button>
         <div>
-          <Button onclick={() => Windows.CloseUpdate()}>{t("update.later")}</Button>
+          <Button title={withKeys(t("update.later"), "cancel")} onclick={() => Windows.CloseUpdate()}>{t("update.later")}</Button>
           {#if offer.replaceable}
             <Button primary onclick={install}>{t(error ? "update.retry" : "update.install")}</Button>
           {:else}

@@ -9,6 +9,7 @@
   import { accountId } from "./lib/format";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { withKeys } from "./lib/shortcuts";
   import { shownRoute, stages } from "./lib/stages.svelte";
   import { describePane } from "./lib/tabs";
   import { providePane, type Pane } from "./lib/workspace.svelte";
@@ -59,10 +60,10 @@
 
 {#snippet tools()}
   {#if !tab.full}
-    <button type="button" aria-label={t("menu.splitRight")} title={t("menu.splitRight")} onclick={() => tab.owner.split("right", pane)}>
+    <button type="button" aria-label={t("menu.splitRight")} title={tab.pane === pane ? withKeys(t("menu.splitRight"), "splitRight") : t("menu.splitRight")} onclick={() => tab.owner.split("right", pane)}>
       <Icon name="split" size={13} />
     </button>
-    <button type="button" aria-label={t("menu.splitDown")} title={t("menu.splitDown")} onclick={() => tab.owner.split("bottom", pane)}>
+    <button type="button" aria-label={t("menu.splitDown")} title={tab.pane === pane ? withKeys(t("menu.splitDown"), "splitDown") : t("menu.splitDown")} onclick={() => tab.owner.split("bottom", pane)}>
       <Icon name="splitDown" size={13} />
     </button>
   {/if}

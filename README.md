@@ -8,6 +8,65 @@ Installed versions update themselves from the GitHub releases, after asking you.
 
 The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
 
+## Keyboard shortcuts
+
+| Action | macOS | Windows, Linux |
+|---|---|---|
+| **App and windows** | | |
+| Settings | ⌘, | Ctrl+, ¹ |
+| New window | ⌘N | Ctrl+N |
+| Minimize window | ⌘M | Ctrl+M |
+| Full screen on or off | ⌃⌘F | F11 |
+| Hide the app | ⌘H | – |
+| Hide other apps | ⌥⌘H | – |
+| Quit | ⌘Q | Ctrl+Q or Alt+F4 ² |
+| **Tabs and views** | | |
+| New tab | ⌘T | Ctrl+T |
+| Close tab | ⌘W | Ctrl+W |
+| Next tab | ⌃Tab | Ctrl+Tab |
+| Previous tab | ⌃⇧Tab | Ctrl+Shift+Tab |
+| Show all tabs | ⇧⌘T | Ctrl+Shift+T |
+| Open in a new tab, even if another tab shows it already | ⌘ and click | Ctrl and click |
+| Back | ⌥← | Alt+← |
+| Forward | ⌥→ | Alt+→ |
+| Split right | ⌘D | Ctrl+D |
+| Split down | ⇧⌘D | Ctrl+Shift+D |
+| Show or hide the sidebar | ⌃⌘S | Ctrl+Shift+S |
+| Zoom in | ⌘+ | Ctrl++ ¹ |
+| Zoom out | ⌘- | Ctrl+- ¹ |
+| Actual size | ⌘0 | Ctrl+0 |
+| **Search** | | |
+| Search resources | ⌘F | Ctrl+F |
+| Choose a result, also in the list of all tabs | ↑ ↓ | ↑ ↓ |
+| Open the chosen result or tab | Return | Enter |
+| Open the chosen result in a new window | ⌘Return | Ctrl+Enter |
+| Next match in the data of an execution or a comparison of revisions, from its search field | Return | Enter |
+| **Lists and logs** | | |
+| Previous or next entry, after a click into the list | ↑ ↓ | ↑ ↓ |
+| Previous or next log entry while one is shown as JSON | ↑ ↓ | ↑ ↓ |
+| Next error or warning in a log | ⌘G | F8 |
+| Previous error or warning in a log | ⇧⌘G | Shift+F8 |
+| Save log | ⌘S | Ctrl+S |
+| **Editing** | | |
+| Undo | ⌘Z | Ctrl+Z |
+| Redo | ⇧⌘Z | Ctrl+Shift+Z |
+| Cut | ⌘X | Ctrl+X |
+| Copy | ⌘C | Ctrl+C |
+| Paste | ⌘V | Ctrl+V |
+| Select all | ⌘A | Ctrl+A |
+| **With the focus on it** | | |
+| Change the width of the sidebar, at its edge | ← → | ← → |
+| Change the size of split views, at the line between them | ← → or ↑ ↓ | ← → or ↑ ↓ |
+| Move a tile while editing your own dashboard, at its handle | ← → ↑ ↓ | ← → ↑ ↓ |
+| Keep or discard the new name of a tab | Return or Esc | Enter or Esc |
+| **Close or cancel** | | |
+| Close a dialog, the preview of an input, the settings, or the window for a new stage or an update | Esc | Esc |
+| Cancel dragging a tab, view or sidebar entry | Esc | Esc |
+
+¹ Not on Windows: Wails 3.2.0 does not recognize these keys there. Use the menu instead.
+
+² Many Linux desktops take Alt+F4 for themselves and only close the window in front. The app quits with its last window.
+
 ## Permissions
 
 The app needs these IAM permissions to read:
@@ -64,6 +123,7 @@ Linux also needs `libgtk-4-dev` and `libwebkitgtk-6.0-dev`.
 | `wails3 dev` | Run with hot reload |
 | `wails3 build` | Build into `bin/` |
 | `wails3 package` | Build the installable app, on macOS `bin/cloudCommander.app` |
+| `./install_macos.sh` | Build the app and install it in `/Applications`, on macOS |
 | `wails3 task test` | Run all tests and checks (build first) |
 | `./update_deps.sh` | Update the Go modules and npm packages, then build and test |
 | `./release.sh` | Tag a new version, wait for the packages and publish the release. Asks before each step others can see |
