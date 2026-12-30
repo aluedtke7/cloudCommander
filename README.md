@@ -42,6 +42,12 @@ A stage is an account and a region with a name and a color, which every view sho
 views, each with a stage of its own. Click an entry of a list and its details open next to it, then follow what you
 select. "Compare with PROD" opens the same resource of the other stage.
 
+The button with the cloud opens the page of a resource in the AWS console. The browser signs in
+to the account of the stage by itself, with the same role or user: through the access portal of IAM Identity Center, or
+with a link that AWS makes for it. Such a link is valid for 15 minutes, and the console for an hour at most. Whoever gets
+the link in that time can sign in too, and it stays in the history of the browser. To have several accounts open at
+once, turn on multi-session support in the AWS console.
+
 Tabs can move to windows of their own, and windows, tabs and filters are back after a restart. A tab with a snowflake is
 frozen: you can look at other entries in it, but it returns to its views when you leave it, and cannot be closed.
 
@@ -306,6 +312,7 @@ Actions that change something always ask first, and a stage can be set to read-o
 | Lambda, invoke a function | `lambda:InvokeFunction` |
 | ECR, delete an image | `ecr:BatchDeleteImage`. The app only deletes after it has read what runs in all stages that are signed in, so it needs the permissions for that as well |
 | EC2, start, stop and reboot an instance | `ec2:StartInstances`, `ec2:StopInstances`, `ec2:RebootInstances` |
+| Open the AWS console, for a stage that signs in with the access key of a user and without a role | `sts:GetFederationToken`. Without it, the page opens in an account that the browser is signed in to |
 | SNS, send messages | `sns:Publish`, and for a topic with your own KMS key `kms:GenerateDataKey` and `kms:Decrypt` for that key |
 | SQS, look at messages | `sqs:ReceiveMessage`, `sqs:ChangeMessageVisibility`. SQS counts this as an attempt to process a message. A stage that is read-only does not allow it. The button is the confirmation, there is no dialog |
 | SQS, send and delete messages, purge a queue | `sqs:SendMessage`, `sqs:DeleteMessage`, `sqs:PurgeQueue` |

@@ -25,6 +25,7 @@ type ssoAPI interface {
 type stsAPI interface {
 	GetCallerIdentity(context.Context, *sts.GetCallerIdentityInput, ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error)
 	GetSessionToken(context.Context, *sts.GetSessionTokenInput, ...func(*sts.Options)) (*sts.GetSessionTokenOutput, error)
+	GetFederationToken(context.Context, *sts.GetFederationTokenInput, ...func(*sts.Options)) (*sts.GetFederationTokenOutput, error)
 	AssumeRole(context.Context, *sts.AssumeRoleInput, ...func(*sts.Options)) (*sts.AssumeRoleOutput, error)
 }
 
@@ -37,6 +38,8 @@ type clients struct {
 	oidc func(region string) oidcAPI
 	sso  func(region string) ssoAPI
 	sts  func(region string, credentials aws.CredentialsProvider) stsAPI
+	// web is for addresses of AWS that the SDK does not know.
+	web *http.Client
 }
 
 func awsClients() clients {
@@ -48,5 +51,6 @@ func awsClients() clients {
 		sts: func(region string, credentials aws.CredentialsProvider) stsAPI {
 			return sts.New(sts.Options{Region: region, HTTPClient: httpClient, Credentials: credentials})
 		},
+		web: httpClient,
 	}
 }

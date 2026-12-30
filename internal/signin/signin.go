@@ -108,6 +108,7 @@ type entry struct {
 	status   Status     // guarded by Service.mu
 	verified verification
 	provider aws.CredentialsProvider // guarded by Service.mu, set while signed in
+	portal   *portal                 // as provider, if there is one
 }
 
 // New returns a service that has not checked any stage yet.
@@ -205,9 +206,9 @@ func (s *Service) entry(st stage.Stage) *entry {
 
 func (s *Service) setStatus(e *entry, status Status) {
 	s.mu.Lock()
-	e.status, e.provider = status, nil
+	e.status, e.provider, e.portal = status, nil, nil
 	if status.State == StateSignedIn {
-		e.provider = e.plan.provider
+		e.provider, e.portal = e.plan.provider, e.plan.portal
 	}
 	s.mu.Unlock()
 	s.notify()

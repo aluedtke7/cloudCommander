@@ -1,11 +1,9 @@
 <script lang="ts">
-  import { Browser } from "@wailsio/runtime";
+  import ConsoleButton from "../lib/ConsoleButton.svelte";
   import type { Snippet } from "svelte";
   import type { Widget } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
   import type { Range } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/period";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
-  import Button from "../lib/Button.svelte";
-  import Icon from "../lib/Icon.svelte";
   import { t } from "../lib/preferences.svelte";
   import AddToOwn from "./AddToOwn.svelte";
   import AlarmWidget from "./AlarmWidget.svelte";
@@ -15,7 +13,7 @@
   import QueryWidget from "./QueryWidget.svelte";
 
   /** Shows a widget of CloudWatch, or says why that is not possible. */
-  let { stage, widget, range, round, url }: { stage: Stage; widget: Widget; range: Range; round: number; /** The dashboard in the AWS console. */ url: string } = $props();
+  let { stage, widget, range, round, dashboard }: { stage: Stage; widget: Widget; range: Range; round: number; /** The name of the dashboard it belongs to. */ dashboard: string } = $props();
 
   const known = $derived(["metric", "alarm", "log", "text"].includes(widget.kind) && !widget.problem);
   /** Whether it only names the widgets below it. */
@@ -40,7 +38,7 @@
     <div class="other">
       <p>{widget.problem ? t("widget.broken") : t("widget.unknown", { kind: widget.kind })}</p>
       {#if widget.problem}<p class="muted">{widget.problem}</p>{/if}
-      <Button onclick={() => Browser.OpenURL(url)}><Icon name="window" />{t("dashboard.open")}</Button>
+      <ConsoleButton {stage} place={{ stageId: stage.id, view: "dashboard", dashboard }} label={t("dashboard.open")} />
     </div>
   {:else if widget.kind === "metric"}
     <MetricWidget {stage} {widget} {range} {round} />

@@ -1,15 +1,9 @@
 import { expect, test } from "vitest";
-import { consoleUrl, inReadingOrder, latest, lookOf, widestColumn } from "./widgets";
+import { inReadingOrder, latest, lookOf, widestColumn } from "./widgets";
 
 test("chooses how to show numbers", () => {
   expect(["timeSeries", "", "singleValue", "pie", "gauge", "table"].map((view) => lookOf({ view }))).toEqual(["chart", "chart", "numbers", "bars", "bars", "bars"]);
   expect([latest({ points: null }), latest({ points: [{ at: 1, value: 2 }, { at: 2, value: 3 }] })]).toEqual([undefined, 3]);
-});
-
-test("knows the console of every partition", () => {
-  expect(consoleUrl("eu-central-1", "a b")).toBe("https://eu-central-1.console.aws.amazon.com/cloudwatch/home?region=eu-central-1#dashboards/dashboard/a%20b");
-  expect(consoleUrl("cn-north-1", "a")).toContain("https://console.amazonaws.cn/");
-  expect(consoleUrl("us-gov-west-1", "a")).toContain("https://console.amazonaws-us-gov.com/");
 });
 
 test("sorts widgets as people read them", () => {

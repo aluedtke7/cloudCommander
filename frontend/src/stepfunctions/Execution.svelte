@@ -158,7 +158,7 @@
 </script>
 
 <div class="view">
-  <ViewHeader {stage} title={nameOf(detail?.stateMachine ?? arn.split(":").at(-2) ?? "")}>
+  <ViewHeader {stage} title={nameOf(detail?.stateMachine ?? arn.split(":").at(-2) ?? "")} place={{ stageId: stage.id, view: "execution", execution: arn }}>
     {#if detail}
       <StatusLabel status={detail.execution.status} />
       <SummaryBadges summary={detail.summary} />

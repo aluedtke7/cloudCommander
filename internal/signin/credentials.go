@@ -42,6 +42,7 @@ type plan struct {
 	provider aws.CredentialsProvider
 	session  *session // needs a sign-in with the browser
 	mfa      *mfa     // needs a code
+	portal   *portal  // where the user finds the same role in the browser
 }
 
 func keySecret(id string) string { return "key|" + id }
@@ -88,6 +89,7 @@ func (s *Service) ssoPlan(session session, account, role string) plan {
 	return plan{
 		provider: aws.NewCredentialsCache(ssoRole{s.tokens, session, account, role}, early),
 		session:  &session,
+		portal:   &portal{session.startURL, account, role},
 	}
 }
 
@@ -130,6 +132,7 @@ func (s *Service) rolePlan(base plan, mfaSerial, role, region string, options fu
 		base.mfa = &mfa{service: s, key: "mfa|" + mfaSerial, serial: mfaSerial, region: region, base: base.provider}
 		base.provider = base.mfa
 	}
+	base.portal = nil // it only knows the role before
 	base.provider = aws.NewCredentialsCache(
 		stscreds.NewAssumeRoleProvider(s.clients.sts(region, base.provider), role, func(o *stscreds.AssumeRoleOptions) {
 			o.RoleSessionName = "cloudCommander"

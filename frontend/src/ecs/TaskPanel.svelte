@@ -4,6 +4,7 @@
   import Button from "../lib/Button.svelte";
   import ConfirmDialog from "../lib/ConfirmDialog.svelte";
   import { nameOf, taskName } from "../lib/format";
+  import ConsoleButton from "../lib/ConsoleButton.svelte";
   import Icon from "../lib/Icon.svelte";
   import OriginSearch from "../lib/OriginSearch.svelte";
   import PathLabel from "../lib/PathLabel.svelte";
@@ -77,6 +78,7 @@
     {#if stoppable && stage.protection !== Protection.ProtectionReadOnly}
       <Button danger onclick={() => (stopping = true)}>{t("stopTask.action")}</Button>
     {/if}
+    <ConsoleButton {stage} place={{ view: "task", cluster, task: task.arn }} />
     <Button onclick={openPage} aria-label={t("logs.open")} title={t("logs.open")}><Icon name="window" /></Button>
     <Button onclick={onclose} aria-label={t("logs.close")} title={t("logs.close")}><Icon name="cross" /></Button>
   </div>

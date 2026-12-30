@@ -9,12 +9,6 @@ export function lookOf({ view }: Pick<Widget, "view">): "chart" | "numbers" | "b
 /** The number that stands for a line: the latest one. */
 export const latest = ({ points }: Pick<Series, "points">): number | undefined => points?.at(-1)?.value;
 
-/** The address of a dashboard in the AWS console. */
-export function consoleUrl(region: string, name: string): string {
-  const [domain, console] = region.startsWith("cn-") ? ["amazonaws.cn", "console"] : region.startsWith("us-gov-") ? ["amazonaws-us-gov.com", "console"] : ["aws.amazon.com", `${region}.console`];
-  return `https://${console}.${domain}/cloudwatch/home?region=${region}#dashboards/dashboard/${encodeURIComponent(name)}`;
-}
-
 /** Sorts widgets as people read them, for places where they stand below each other. */
 export function inReadingOrder(widgets: Widget[]): Widget[] {
   return [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);

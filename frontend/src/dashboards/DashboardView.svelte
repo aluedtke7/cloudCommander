@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Browser } from "@wailsio/runtime";
   import { onDestroy, untrack } from "svelte";
   import { Service } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/dashboards";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
+  import ConsoleButton from "../lib/ConsoleButton.svelte";
   import Icon from "../lib/Icon.svelte";
   import PeriodChip from "../lib/PeriodChip.svelte";
   import PeriodForm from "../lib/PeriodForm.svelte";
@@ -14,7 +14,7 @@
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
   import { changeRange, loadRange, rangeOf } from "./ranges.svelte";
-  import { consoleUrl, inReadingOrder } from "./widgets";
+  import { inReadingOrder } from "./widgets";
   import WidgetPanel from "./WidgetPanel.svelte";
 
   /** Shows a dashboard of CloudWatch. It can only be changed in the AWS console. */
@@ -40,7 +40,6 @@
   let round = $state(0);
   /** Whether the user is choosing a period by hand. */
   let choosing = $state(false);
-  const url = $derived(consoleUrl(stage.region, name));
   const widgets = $derived(inReadingOrder(dashboard.value?.widgets ?? []));
 
   function refresh() {
@@ -50,11 +49,11 @@
 </script>
 
 <div class="view">
-  <ViewHeader {stage} title={name} resource={resourceOf({ stageId: stage.id, view: "dashboard", dashboard: name })}>
+  <ViewHeader {stage} title={name} resource={resourceOf({ stageId: stage.id, view: "dashboard", dashboard: name })} place={null}>
     {#snippet actions()}
       {#if range.value}<PeriodChip range={range.value} bind:choosing onchange={(next) => changeRange(pane.tab, next)} />{/if}
-      <Button title={t("dashboard.edit.note")} onclick={() => Browser.OpenURL(url)}><Icon name="window" />{t("dashboard.edit")}</Button>
       <Button disabled={dashboard.loading} onclick={refresh} aria-label={t("list.refresh")} title={t("list.refresh")}><Icon name="refresh" /></Button>
+      <ConsoleButton {stage} place={{ stageId: stage.id, view: "dashboard", dashboard: name }} hint={t("dashboard.edit.note")} />
     {/snippet}
   </ViewHeader>
   {#if range.value}<PeriodForm range={range.value} bind:choosing onchange={(next) => changeRange(pane.tab, next)} />{/if}
@@ -65,7 +64,7 @@
     <div class="grid">
       {#each widgets as widget, i (i)}
         <div class="place" style:--x={widget.x + 1} style:--y={widget.y + 1} style:--width={widget.width} style:--height={widget.height} style:--narrow={widget.width <= 8 ? 1 : 2}>
-          <WidgetPanel {stage} {widget} range={range.value} {round} {url} />
+          <WidgetPanel {stage} {widget} range={range.value} {round} dashboard={name} />
         </div>
       {:else}
         <p class="muted">{t("dashboard.empty")}</p>

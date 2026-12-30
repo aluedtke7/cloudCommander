@@ -2,7 +2,10 @@
   import type { Snippet } from "svelte";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import type { Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
+  import ConsoleButton from "./ConsoleButton.svelte";
+  import type { ConsolePlace } from "./consoleLinks";
   import CompareWith from "./CompareWith.svelte";
+  import { routeTo } from "./routes";
   import Star from "./Star.svelte";
   import StageTag from "./StageTag.svelte";
   import { usePane } from "./workspace.svelte";
@@ -11,6 +14,7 @@
     stage,
     title,
     resource,
+    place = resource && routeTo(stage.id, resource),
     children,
     actions,
   }: {
@@ -18,6 +22,8 @@
     title: string;
     /** What the view is about, if it can be a favourite and exist in other stages. */
     resource?: Resource;
+    /** What to open in the AWS console, by default the resource. Null if the view has a button of its own for that. */
+    place?: ConsolePlace | null;
     children?: Snippet;
     actions?: Snippet;
   } = $props();
@@ -36,6 +42,7 @@
   <div class="actions">
     {#if resource}<CompareWith {stage} {resource} />{/if}
     {@render actions?.()}
+    {#if place}<ConsoleButton {stage} {place} />{/if}
   </div>
 </header>
 

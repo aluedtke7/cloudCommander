@@ -48,10 +48,14 @@ type fakeAWS struct {
 	refreshes  int
 	registered int
 	code       string // the only valid MFA code
+	assumed    int
+	roleLife   time.Duration
+	federated  []*sts.GetFederationTokenInput
+	federation error // why AWS refuses to federate a user
 }
 
 func newFakeAWS() *fakeAWS {
-	return &fakeAWS{valid: map[string]bool{}, tokenLife: 3600, code: "123456"}
+	return &fakeAWS{valid: map[string]bool{}, tokenLife: 3600, code: "123456", roleLife: time.Hour}
 }
 
 func (f *fakeAWS) next(kind string) *string {
@@ -154,7 +158,11 @@ func (f fakeSTS) GetCallerIdentity(ctx context.Context, _ *sts.GetCallerIdentity
 	if !ok {
 		return nil, errors.New("InvalidClientTokenId")
 	}
-	return &sts.GetCallerIdentityOutput{Account: &account, Arn: aws.String("arn:aws:sts::" + account + ":assumed-role/x")}, nil
+	arn := "arn:aws:sts::" + account + ":assumed-role/x"
+	if c.SessionToken == "" {
+		arn = "arn:aws:iam::" + account + ":user/x"
+	}
+	return &sts.GetCallerIdentityOutput{Account: &account, Arn: &arn}, nil
 }
 
 func (f fakeSTS) GetSessionToken(ctx context.Context, in *sts.GetSessionTokenInput, _ ...func(*sts.Options)) (*sts.GetSessionTokenOutput, error) {
@@ -174,6 +182,18 @@ func (f fakeSTS) GetSessionToken(ctx context.Context, in *sts.GetSessionTokenInp
 	}}, nil
 }
 
+func (f fakeSTS) GetFederationToken(ctx context.Context, in *sts.GetFederationTokenInput, _ ...func(*sts.Options)) (*sts.GetFederationTokenOutput, error) {
+	c, err := f.credentials.Retrieve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if c.SessionToken != "" {
+		return nil, errors.New("cannot call GetFederationToken with session credentials")
+	}
+	f.federated = append(f.federated, in)
+	return &sts.GetFederationTokenOutput{Credentials: &ststypes.Credentials{AccessKeyId: &c.AccessKeyID, SecretAccessKey: aws.String("s"), SessionToken: aws.String("user")}}, f.federation
+}
+
 func (f fakeSTS) AssumeRole(ctx context.Context, in *sts.AssumeRoleInput, _ ...func(*sts.Options)) (*sts.AssumeRoleOutput, error) {
 	c, err := f.credentials.Retrieve(ctx)
 	if err != nil {
@@ -185,9 +205,12 @@ func (f fakeSTS) AssumeRole(ctx context.Context, in *sts.AssumeRoleInput, _ ...f
 	if strings.HasSuffix(*in.RoleArn, "NeedsMFA") && c.SessionToken != "mfa" {
 		return nil, errors.New("AccessDenied")
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.assumed++
 	return &sts.AssumeRoleOutput{Credentials: &ststypes.Credentials{
 		AccessKeyId: aws.String("key-" + strings.Split(*in.RoleArn, ":")[4]), SecretAccessKey: aws.String("s"),
-		SessionToken: aws.String("role"), Expiration: aws.Time(time.Now().Add(time.Hour)),
+		SessionToken: aws.String("role"), Expiration: aws.Time(time.Now().Add(f.roleLife)),
 	}, AssumedRoleUser: &ststypes.AssumedRoleUser{Arn: in.RoleArn, AssumedRoleId: aws.String("x")}}, nil
 }
 
