@@ -12,6 +12,8 @@ export function kindOfResource({ kind, parent }: Resource): string {
       return t("kind.cluster");
     case Kind.LogGroup:
       return t("kind.logGroup");
+    case Kind.TaskDefinition:
+      return "Task Definition";
     case Kind.Function:
       return t("kind.function");
     case Kind.Repository:
@@ -20,6 +22,8 @@ export function kindOfResource({ kind, parent }: Resource): string {
       return t("kind.instance");
     case Kind.Queue:
       return t("kind.queue");
+    case Kind.Parameter:
+      return t("kind.parameter");
     case Kind.Dashboard:
       return t("kind.dashboard");
     default:
@@ -31,6 +35,7 @@ export function kindOfResource({ kind, parent }: Resource): string {
 export function kindOf(route: Route): string {
   if (route.view === "execution") return t("kind.execution");
   if (route.view === "logs") return "Logs";
+  if (route.view === "parameterComparison") return t("comparison.title");
   if (route.view === "ownDashboard") return t("own.title");
   const resource = resourceOf(route);
   return resource ? kindOfResource(resource) : "";

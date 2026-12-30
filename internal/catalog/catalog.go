@@ -24,6 +24,9 @@ const (
 	Instance     Kind = "instance"
 	Queue        Kind = "queue"
 	Dashboard    Kind = "dashboard"
+	Parameter    Kind = "parameter"
+	// TaskDefinition is a family of revisions.
+	TaskDefinition Kind = "taskDefinition"
 )
 
 // lifetime is how long names are used before they are read again.
@@ -32,7 +35,7 @@ const lifetime = 5 * time.Minute
 // Resource is something in a stage that has a view of its own.
 type Resource struct {
 	Kind Kind   `json:"kind"`
-	ID   string `json:"id"` // the ARN, the name of a log group or a dashboard, the ID of an instance or the URL of a queue
+	ID   string `json:"id"` // the ARN, the name of a log group, a dashboard, a parameter or a task definition, the ID of an instance or the URL of a queue
 	Name string `json:"name"`
 	// Parent is the ARN of the cluster that a service runs in.
 	Parent string `json:"parent"`

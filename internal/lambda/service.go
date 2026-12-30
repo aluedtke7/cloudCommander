@@ -134,19 +134,31 @@ func (s *Service) Functions(ctx context.Context, stageID string) ([]Function, er
 	if err != nil {
 		return nil, err
 	}
-	functions := []Function{}
-	pages := lambda.NewListFunctionsPaginator(c.lambda, &lambda.ListFunctionsInput{})
+	configurations, err := configurations(ctx, c.lambda)
+	if err != nil {
+		return nil, err
+	}
+	functions := make([]Function, len(configurations))
+	for i, f := range configurations {
+		functions[i] = newFunction(f)
+	}
+	return functions, nil
+}
+
+// configurations returns the functions of a stage by name, as Lambda describes
+// them.
+func configurations(ctx context.Context, client lambdaAPI) ([]types.FunctionConfiguration, error) {
+	var found []types.FunctionConfiguration
+	pages := lambda.NewListFunctionsPaginator(client, &lambda.ListFunctionsInput{})
 	for pages.HasMorePages() {
 		page, err := pages.NextPage(ctx)
 		if err != nil {
 			return nil, err
 		}
-		for _, f := range page.Functions {
-			functions = append(functions, newFunction(f))
-		}
+		found = append(found, page.Functions...)
 	}
-	slices.SortFunc(functions, func(a, b Function) int {
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	slices.SortFunc(found, func(a, b types.FunctionConfiguration) int {
+		return strings.Compare(strings.ToLower(aws.ToString(a.FunctionName)), strings.ToLower(aws.ToString(b.FunctionName)))
 	})
-	return functions, nil
+	return found, nil
 }

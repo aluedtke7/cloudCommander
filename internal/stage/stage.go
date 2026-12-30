@@ -71,6 +71,10 @@ type Stage struct {
 	Region     string     `json:"region"`
 	Protection Protection `json:"protection"`
 	Login      Login      `json:"login"`
+	// PathName is what the stage is called in the names of parameters, such as
+	// "prod" in /prod/orders/db. A comparison replaces it by that of the other
+	// stage. Empty if the names are the same everywhere.
+	PathName string `json:"pathName,omitempty"`
 }
 
 var (
@@ -87,10 +91,11 @@ var ErrUnknown = errors.New("unknown stage")
 func (s Stage) normalised() Stage {
 	for _, field := range []*string{
 		&s.Name, &s.AccountID, &s.Region, &s.Login.StartURL, &s.Login.SSORegion, &s.Login.RoleName,
-		&s.Login.Profile, &s.Login.RoleARN, &s.Login.MFASerial, &s.Login.AccessKeyID,
+		&s.Login.Profile, &s.Login.RoleARN, &s.Login.MFASerial, &s.Login.AccessKeyID, &s.PathName,
 	} {
 		*field = strings.TrimSpace(*field)
 	}
+	s.PathName = strings.Trim(s.PathName, "/")
 	switch s.Protection {
 	case ProtectionReadOnly, ProtectionConfirm:
 	default:
@@ -134,6 +139,8 @@ func (s Stage) Validate() error {
 		return fmt.Errorf("%q is not a region", s.Region)
 	case s.AccountID != "" && !accountPattern.MatchString(s.AccountID):
 		return fmt.Errorf("%q is not an account ID", s.AccountID)
+	case strings.Contains(s.PathName, "/"):
+		return fmt.Errorf("%q is more than one part of a path", s.PathName)
 	}
 	return s.Login.Validate()
 }

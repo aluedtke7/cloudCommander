@@ -12,12 +12,13 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
+	"github.com/aluedtke7/cloudCommander/internal/parameters"
 	"github.com/aluedtke7/cloudCommander/internal/sqs"
 	"github.com/aluedtke7/cloudCommander/internal/stepfunctions"
 )
 
 // resourceSources lets the catalog list what the AWS services know.
-func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
 	return map[catalog.Kind]catalog.Source{
 		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
 			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
@@ -27,6 +28,9 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		}),
 		catalog.ECSService: source(containers.ServiceNames, func(s ecs.ServiceName) catalog.Resource {
 			return catalog.Resource{Kind: catalog.ECSService, ID: s.ARN, Name: s.Name, Parent: s.Cluster}
+		}),
+		catalog.TaskDefinition: source(containers.Families, func(name string) catalog.Resource {
+			return catalog.Resource{Kind: catalog.TaskDefinition, ID: name, Name: name}
 		}),
 		catalog.LogGroup: source(containerLogs.Groups, func(g logs.Group) catalog.Resource {
 			return catalog.Resource{Kind: catalog.LogGroup, ID: g.Name, Name: g.Name}
@@ -42,6 +46,9 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		}),
 		catalog.Queue: source(queues.Names, func(q sqs.QueueName) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Queue, ID: q.URL, Name: q.Name}
+		}),
+		catalog.Parameter: source(settings.Names, func(name string) catalog.Resource {
+			return catalog.Resource{Kind: catalog.Parameter, ID: name, Name: name}
 		}),
 		catalog.Dashboard: source(boards.List, func(d dashboards.Entry) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Dashboard, ID: d.Name, Name: d.Name}

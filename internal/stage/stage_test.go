@@ -54,6 +54,15 @@ func TestStagesSurviveRestart(t *testing.T) {
 	}
 }
 
+func TestPathNameIsOnePart(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "stages.json"))
+	typed := dev()
+	typed.PathName = " /dev/ "
+	if got, err := s.Put(typed); err != nil || got.PathName != "dev" {
+		t.Errorf("PathName = %q, %v, want dev", got.PathName, err)
+	}
+}
+
 func TestPutRejects(t *testing.T) {
 	s := open(t, filepath.Join(t.TempDir(), "stages.json"))
 	if _, err := s.Put(dev()); err != nil {
@@ -68,6 +77,7 @@ func TestPutRejects(t *testing.T) {
 		"http start URL":   func(s *Stage) { s.Login.StartURL = "http://example.awsapps.com/start" },
 		"SSO region":       func(s *Stage) { s.Login.SSORegion = "" },
 		"no role":          func(s *Stage) { s.Login.RoleName = "" },
+		"path":             func(s *Stage) { s.PathName = "shop/prod" },
 		"unknown method":   func(s *Stage) { s.Login.Method = "password" },
 		"no profile":       func(s *Stage) { s.Login = Login{Method: MethodProfile} },
 		"malformed role":   func(s *Stage) { s.Login = Login{Method: MethodRole, Profile: "p", RoleARN: "Deploy"} },

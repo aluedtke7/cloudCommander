@@ -16,7 +16,7 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "functions" | "repositories" | "instances" | "queues" | "dashboards" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "queues" | "parameters" | "dashboards" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /**
    * With data, it shows what went into that step and what came out; "" stands for the whole execution.
@@ -27,6 +27,10 @@ export type Route = { stageId: string } & (
   | { view: "service"; cluster: string; service: string }
   /** Compares the revisions a service has used, latest first. */
   | { view: "revisions"; cluster: string; service: string; deployed: string[] }
+  /** A task definition by its name, without a revision. With json, it shows that revision as JSON; "" stands for the latest one. */
+  | { view: "taskDefinition"; family: string; json?: string }
+  /** Compares a revision, given as family:revision, with others of the same task definition. */
+  | { view: "definitionRevisions"; family: string; revision: string }
   | { view: "function"; function: string }
   /** By its ARN. */
   | { view: "repository"; repository: string }
@@ -34,6 +38,10 @@ export type Route = { stageId: string } & (
   | { view: "instance"; instance: string; name: string }
   /** By its URL. */
   | { view: "queue"; queue: string }
+  /** By its name. */
+  | { view: "parameter"; parameter: string }
+  /** Compares the parameters in a folder with those of another stage. */
+  | { view: "parameterComparison"; folder: string; other: string }
   /** A dashboard of CloudWatch, by its name. */
   | { view: "dashboard"; dashboard: string }
   /** A dashboard of the user, by its ID. It belongs to no stage, so stageId is empty. */

@@ -39,6 +39,7 @@ type fakeAWS struct {
 	running     []types.Task
 	stopped     []types.Task
 	definitions map[string]*types.TaskDefinition
+	families    []string
 	deployments []types.ServiceDeploymentBrief
 	targets     []balancertypes.TargetHealthDescription
 	metrics     map[string][]float64

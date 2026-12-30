@@ -18,6 +18,7 @@ import (
 
 	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
+	"github.com/aluedtke7/cloudCommander/internal/memo"
 )
 
 type ecsAPI interface {
@@ -28,6 +29,7 @@ type ecsAPI interface {
 	ListTasks(context.Context, *ecs.ListTasksInput, ...func(*ecs.Options)) (*ecs.ListTasksOutput, error)
 	DescribeTasks(context.Context, *ecs.DescribeTasksInput, ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error)
 	DescribeTaskDefinition(context.Context, *ecs.DescribeTaskDefinitionInput, ...func(*ecs.Options)) (*ecs.DescribeTaskDefinitionOutput, error)
+	ListTaskDefinitionFamilies(context.Context, *ecs.ListTaskDefinitionFamiliesInput, ...func(*ecs.Options)) (*ecs.ListTaskDefinitionFamiliesOutput, error)
 	ListTaskDefinitions(context.Context, *ecs.ListTaskDefinitionsInput, ...func(*ecs.Options)) (*ecs.ListTaskDefinitionsOutput, error)
 	ListServiceDeployments(context.Context, *ecs.ListServiceDeploymentsInput, ...func(*ecs.Options)) (*ecs.ListServiceDeploymentsOutput, error)
 	UpdateService(context.Context, *ecs.UpdateServiceInput, ...func(*ecs.Options)) (*ecs.UpdateServiceOutput, error)
@@ -72,9 +74,11 @@ type Service struct {
 	client  func(stageID string) (clients, error)
 	allow   Allow
 	filters *jsonfile.Store[Filter]
+	uses    memo.Memo[[]DefinitionUse] // by stage
 
 	mu          sync.Mutex
 	definitions map[string]*types.TaskDefinition // a revision never changes
+	settings    map[string][]setting             // by cluster and revision
 }
 
 // Allow reports whether a resource of a stage may be changed. typed is what the
@@ -100,7 +104,7 @@ func New(config func(stageID string) (aws.Config, error), allow Allow, filterPat
 
 func newService(client func(string) (clients, error), allow Allow, filterPath string) (*Service, error) {
 	filters, err := jsonfile.OpenStore[Filter](filterPath)
-	return &Service{client: client, allow: allow, filters: filters, definitions: map[string]*types.TaskDefinition{}}, err
+	return &Service{client: client, allow: allow, filters: filters, definitions: map[string]*types.TaskDefinition{}, settings: map[string][]setting{}}, err
 }
 
 // ClusterInfo is a cluster with its numbers.

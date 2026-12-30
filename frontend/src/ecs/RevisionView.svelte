@@ -3,13 +3,14 @@
   import { Service, type Revision } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
-  import { dateTime, nameOf } from "../lib/format";
+  import { dateTime } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { Loader } from "../lib/loader.svelte";
   import Pill from "../lib/Pill.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
+  import type { Route } from "../lib/navigation.svelte";
   import { useNavigation } from "../lib/workspace.svelte";
   import { compare } from "../stepfunctions/compare";
   import DifferenceList from "../stepfunctions/DifferenceList.svelte";
@@ -18,18 +19,22 @@
   import { revisionBefore, revisionsToOffer } from "./tasks";
 
   const navigation = useNavigation();
-  /** Compares two revisions of the task definition of a service, or shows the only one. */
+  /** Compares two revisions of a task definition, or shows the only one. */
   let {
     stage,
-    cluster,
-    service,
+    title,
     deployed,
+    current,
+    back,
   }: {
     stage: Stage;
-    cluster: string;
-    service: string;
-    /** The revisions the service uses or has used, latest first. */
+    title: string;
+    /** The revisions that matter most, such as those a service has used, latest first. It begins with the first one. */
     deployed: string[];
+    /** The revision that is in use, if it is about a service. */
+    current?: string;
+    /** Where the user has come from. */
+    back: { label: string; route: Route };
   } = $props();
 
   const uid = $props.id();
@@ -72,7 +77,7 @@
     <label for="{uid}-{id}">{t(single ? "revision.shown" : id === "left" ? "revision.from" : "revision.to")}</label>
     <select id="{uid}-{id}" class="control" value={name} onchange={(e) => (chosen = { ...chosen, [id]: e.currentTarget.value })}>
       {#each offered as revision (revision)}
-        <option value={revision}>{revision}{revision === deployed[0] ? ` (${t("status.current")})` : ""}</option>
+        <option value={revision}>{revision}{revision === current ? ` (${t("status.current")})` : ""}</option>
       {/each}
     </select>
     {#if loader.value?.registered}
@@ -87,10 +92,10 @@
 {/snippet}
 
 <div class="view">
-  <ViewHeader {stage} title={nameOf(service)}>
+  <ViewHeader {stage} {title}>
     <span class="muted">{t(single ? "tasks.definition" : "revision.title")}</span>
     {#snippet actions()}
-      <Button onclick={() => navigation.go({ stageId: stage.id, view: "service", cluster, service })}>{t("revision.back")}</Button>
+      <Button onclick={() => navigation.go(back.route)}>{back.label}</Button>
     {/snippet}
   </ViewHeader>
   {#if left.error}<Problem error={left.error} retry={() => load(left, older)} />{/if}

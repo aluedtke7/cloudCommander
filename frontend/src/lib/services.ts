@@ -8,6 +8,7 @@ export const services = [
   { service: "ecr", view: "repositories", label: "ECR", kind: Kind.Repository, closed: true },
   { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster, closed: false },
   { service: "lambda", view: "functions", label: "Lambda", kind: Kind.Function, closed: true },
+  { service: "parameters", view: "parameters", label: "Parameter Store", kind: Kind.Parameter, closed: true },
   { service: "sqs", view: "queues", label: "SQS", kind: Kind.Queue, closed: true },
   { service: "stepfunctions", view: "stateMachines", label: "Step Functions", kind: Kind.StateMachine, closed: false },
 ] as const;

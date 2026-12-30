@@ -16,6 +16,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/lambda v1.122.2
 	github.com/aws/aws-sdk-go-v2/service/sfn v1.55.3
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.55.3
+	github.com/aws/aws-sdk-go-v2/service/ssm v1.86.3
 	github.com/aws/aws-sdk-go-v2/service/sso v1.41.3
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.3
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.3

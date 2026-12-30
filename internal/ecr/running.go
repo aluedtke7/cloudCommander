@@ -125,7 +125,7 @@ type stageUses struct {
 // uses remembers an error as well. It takes many calls to find out that a
 // permission is missing, and every repository asks for the same.
 func (s *Service) uses(ctx context.Context, stageID string, since time.Time) ([]Use, error) {
-	found, err := s.running.get(ctx, stageID, since, func() (stageUses, error) {
+	found, err := s.running.Get(ctx, stageID, since, func() (stageUses, error) {
 		var all []Use
 		var errs []error
 		for _, source := range s.options.Sources {

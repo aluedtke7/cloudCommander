@@ -78,6 +78,8 @@ export function bytes(size: number, language: string): string {
 
 /** Names the role or user behind the ARN of a session, without what AWS adds for SSO. */
 export function roleOf(identity: string): string {
+  // The path of a user comes before its name.
+  if (/^arn:[^:]+:iam::\d+:user\//.test(identity)) return nameOf(identity);
   const [, name = identity] = identity.split("/");
   return name.replace(/^AWSReservedSSO_(.+)_[0-9a-f]+$/, "$1");
 }

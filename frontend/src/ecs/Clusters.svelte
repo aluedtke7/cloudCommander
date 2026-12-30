@@ -15,6 +15,7 @@
   import { searchOf } from "../lib/searches.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
+  import EcsLists from "./EcsLists.svelte";
 
   const pane = usePane();
   let { stage }: { stage: Stage } = $props();
@@ -48,8 +49,8 @@
   {#if clusters.error}<Problem error={clusters.error} retry={load} />{/if}
   <div class="panel">
     <div class="bar">
+      <EcsLists stageId={stage.id} shown="clusters" count={clusters.value ? visible.length : undefined} />
       <input class="control search" type="search" aria-label={t("clusters.search")} placeholder={t("clusters.search")} bind:value={search.text} />
-      {#if clusters.value}<span>{t("clusters.count", { count: number(visible.length) })}</span>{/if}
     </div>
     <div class="scroll" {@attach rowKeys(`clusters|${stage.id}`, beside.step)}>
       <table>

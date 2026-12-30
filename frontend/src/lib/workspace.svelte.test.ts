@@ -212,10 +212,12 @@ test("the entry of every list follows it", () => {
     [{ stageId: "dev", view: "dashboards" }, { stageId: "dev", view: "dashboard", dashboard: "d" }],
     [{ stageId: "dev", view: "logGroups" }, { stageId: "dev", view: "logGroup", group: "g" }],
     [{ stageId: "dev", view: "cluster", cluster: "c" }, { stageId: "dev", view: "service", cluster: "c", service: "s" }],
+    [{ stageId: "dev", view: "taskDefinitions" }, { stageId: "dev", view: "taskDefinition", family: "f" }],
     [{ stageId: "dev", view: "functions" }, { stageId: "dev", view: "function", function: "f" }],
     [{ stageId: "dev", view: "repositories" }, { stageId: "dev", view: "repository", repository: "r" }],
     [{ stageId: "dev", view: "instances" }, { stageId: "dev", view: "instance", instance: "i", name: "n" }],
     [{ stageId: "dev", view: "queues" }, { stageId: "dev", view: "queue", queue: "q" }],
+    [{ stageId: "dev", view: "parameters" }, { stageId: "dev", view: "parameter", parameter: "/p" }],
   ];
   for (const [list, entry] of lists) {
     const w = new Workspace();

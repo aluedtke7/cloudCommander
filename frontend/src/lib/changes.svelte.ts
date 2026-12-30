@@ -12,9 +12,14 @@ export class Changes {
     this.#latest = Date.now();
   }
 
+  /** Whether AWS may still report what was before the latest change. */
+  get settling(): boolean {
+    return Date.now() - this.#latest < settling;
+  }
+
   /** How long to wait before looking again. It is shorter while something changes, or should have changed. */
   pause(isChanging: boolean): number {
-    if (Date.now() - this.#latest < settling) return 5_000;
+    if (this.settling) return 5_000;
     return isChanging ? 10_000 : 60_000;
   }
 }

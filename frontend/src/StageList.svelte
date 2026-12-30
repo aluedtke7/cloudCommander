@@ -7,7 +7,7 @@
   import type { Route } from "./lib/navigation.svelte";
   import { offerPlaces } from "./lib/placeMenu";
   import { t } from "./lib/preferences.svelte";
-  import { iconOf, resourceOf, routeTo, serviceOf } from "./lib/routes";
+  import { iconOf, routeTo, sameResource, serviceOf } from "./lib/routes";
   import { services } from "./lib/services";
   import { SidebarResources } from "./lib/sidebarResources.svelte";
   import { stages } from "./lib/stages.svelte";
@@ -29,8 +29,7 @@
       return stage ? [{ stage, resource, route: routeTo(stageId, resource) }] : [];
     }),
   );
-  const resource = $derived(resourceOf(current));
-  const isCurrent = (route: Route) => route.stageId === current?.stageId && !!resource && resource.id === resourceOf(route)?.id;
+  const isCurrent = (route: Route) => sameResource(route, current);
   const favouritesPlace = "|favourites";
   const stagesPlace = "|stages";
   /** Whether a list is open. Those that begin closed are remembered once they are open. */

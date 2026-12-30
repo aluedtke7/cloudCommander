@@ -5,7 +5,7 @@ import type { Route } from "./navigation.svelte";
 import { ownNames } from "./ownNames.svelte";
 
 /** The services with views of their own, in the order in which the search shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sqs", "dashboards", "logs"] as const;
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sqs", "parameters", "dashboards", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -19,6 +19,9 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "cluster":
     case "service":
     case "revisions":
+    case "taskDefinitions":
+    case "taskDefinition":
+    case "definitionRevisions":
       return "ecs";
     case "functions":
     case "function":
@@ -32,6 +35,10 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "queues":
     case "queue":
       return "sqs";
+    case "parameters":
+    case "parameter":
+    case "parameterComparison":
+      return "parameters";
     case "dashboards":
     case "dashboard":
       return "dashboards";
@@ -51,6 +58,8 @@ export function titleOf(route: Route): string {
       return "Step Functions";
     case "clusters":
       return "ECS";
+    case "taskDefinitions":
+      return "Task Definitions";
     case "functions":
       return "Lambda";
     case "repositories":
@@ -59,6 +68,8 @@ export function titleOf(route: Route): string {
       return "EC2";
     case "queues":
       return "SQS";
+    case "parameters":
+      return "Parameter Store";
     case "dashboards":
       return "Dashboards";
     case "logGroups":
@@ -72,6 +83,9 @@ export function titleOf(route: Route): string {
     case "service":
     case "revisions":
       return nameOf(route.service);
+    case "taskDefinition":
+    case "definitionRevisions":
+      return route.family;
     case "function":
       return nameOf(route.function);
     case "repository":
@@ -80,6 +94,10 @@ export function titleOf(route: Route): string {
       return route.name;
     case "queue":
       return nameOf(route.queue);
+    case "parameter":
+      return route.parameter;
+    case "parameterComparison":
+      return route.folder;
     case "dashboard":
       return route.dashboard;
     case "ownDashboard":
@@ -94,7 +112,8 @@ export function titleOf(route: Route): string {
 export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
   if (route.view === "ownDashboard") return "dashboard";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sqs: "queue", dashboards: "dashboard", logs: "lines" } as const;
+  if (route.view === "taskDefinitions" || route.view === "taskDefinition" || route.view === "definitionRevisions") return "document";
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sqs: "queue", parameters: "parameter", dashboards: "dashboard", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
@@ -106,6 +125,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "cluster", cluster: id };
     case Kind.ECSService:
       return { stageId, view: "service", cluster: parent, service: id };
+    case Kind.TaskDefinition:
+      return { stageId, view: "taskDefinition", family: id };
     case Kind.Function:
       return { stageId, view: "function", function: id };
     case Kind.Repository:
@@ -114,6 +135,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "instance", instance: id, name };
     case Kind.Queue:
       return { stageId, view: "queue", queue: id };
+    case Kind.Parameter:
+      return { stageId, view: "parameter", parameter: id };
     case Kind.Dashboard:
       return { stageId, view: "dashboard", dashboard: id };
     case Kind.LogGroup:
@@ -132,6 +155,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Cluster, id: route.cluster, name: nameOf(route.cluster), parent: "" };
     case "service":
       return { kind: Kind.ECSService, id: route.service, name: nameOf(route.service), parent: route.cluster };
+    case "taskDefinition":
+      return { kind: Kind.TaskDefinition, id: route.family, name: route.family, parent: "" };
     case "function":
       return { kind: Kind.Function, id: route.function, name: nameOf(route.function), parent: "" };
     case "repository":
@@ -140,6 +165,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Instance, id: route.instance, name: route.name, parent: "" };
     case "queue":
       return { kind: Kind.Queue, id: route.queue, name: nameOf(route.queue), parent: "" };
+    case "parameter":
+      return { kind: Kind.Parameter, id: route.parameter, name: route.parameter, parent: "" };
     case "dashboard":
       return { kind: Kind.Dashboard, id: route.dashboard, name: route.dashboard, parent: "" };
     case "logGroup":
@@ -148,15 +175,23 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
   return undefined;
 }
 
+/** Whether two routes are about the same resource. Those of different kinds may have the same ID, as some are only names. */
+export function sameResource(a: Route | undefined, b: Route | undefined): boolean {
+  const [one, other] = [resourceOf(a), resourceOf(b)];
+  return !!one && !!other && a!.stageId === b!.stageId && one.kind === other.kind && one.id === other.id;
+}
+
 /** What a route needs besides its stage, to tell whether a saved one is usable. */
 const fields: Record<Route["view"], string[]> = {
   stage: [],
   stateMachines: [],
   clusters: [],
+  taskDefinitions: [],
   functions: [],
   repositories: [],
   instances: [],
   queues: [],
+  parameters: [],
   dashboards: [],
   logGroups: [],
   executions: ["stateMachine"],
@@ -164,10 +199,14 @@ const fields: Record<Route["view"], string[]> = {
   cluster: ["cluster"],
   service: ["cluster", "service"],
   revisions: ["cluster", "service", "deployed"],
+  taskDefinition: ["family"],
+  definitionRevisions: ["family", "revision"],
   function: ["function"],
   repository: ["repository"],
   instance: ["instance", "name"],
   queue: ["queue"],
+  parameter: ["parameter"],
+  parameterComparison: ["folder", "other"],
   dashboard: ["dashboard"],
   ownDashboard: ["dashboard"],
   logs: ["target"],

@@ -51,6 +51,15 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Aktionen für Queues | DLQ zurückspielen, Nachricht senden, einzelne Nachrichten löschen und Queue leeren. Alle mit Rückfrage nach der Schutzstufe der Stage |
 | Dashboards | Beides: die Dashboards aus CloudWatch, nur lesend, und eigene, in der App zusammengestellte über mehrere Stages |
 | Entwürfe für Queues und Dashboards | Am 27.12.2026 freigegeben. Zuerst werden die Queues gebaut, danach die Dashboards |
+| Entwürfe für Parameter Store, Secrets Manager und SNS | Am 30.12.2026 freigegeben |
+| Task Definitions | Am 30.12.2026 entschieden: Umschalter in ECS statt eigener Eintrag in der Seitenleiste. Ein Klick zeigt Container, Verwendung und Revisionen. Nur ansehen, Aktionen vielleicht später |
+| Aktionen für Parameter | Wert ändern, frühere Version wiederherstellen und löschen. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Aktionen für Secrets | Wert ändern, jetzt rotieren und mit Frist zum Löschen vormerken. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Aktionen für Topics | Nachricht senden, mit Rückfrage nach der Schutzstufe der Stage. Sie nennt vorher die Abonnements, die die Nachricht nach ihren Filtern bekommen |
+| Anlegen | Neue Parameter, Secrets und Topics legt die App nicht an |
+| Geheime Werte | Secrets und Parameter vom Typ SecureString bleiben verborgen, bis man sie auf Knopfdruck anzeigt, auch im Vergleich. Danach verbergen sie sich von selbst wieder. Passwörter in einem Secret lassen sich einzeln aufdecken. Das geht auch in Stages mit „nur lesen“, weil es nichts ändert |
+| Vergleich von Parametern | Ein ganzer Ordner in einer Tabelle mit beiden Stages: gleich, unterschiedlich, fehlt oder nicht verglichen |
+| Namen von Parametern im Vergleich | Zuerst zählt der genau gleiche Name. Sonst gilt die Einstellung „Stage im Pfad“ beider Stages: Mit `dev` und `prod` entspricht `/dev/orders/…` in DEV `/prod/orders/…` in PROD. Verglichen werden nur ganze Pfadteile, an jeder Stelle im Pfad. Entwurf am 30.12.2026 freigegeben |
 | Überschriften in Dashboards | Textwidgets aus CloudWatch, die nur eine Überschrift oder eine fette Zeile enthalten, haben keinen Rahmen. Andere Texte behalten ihn |
 | Dashboards nebeneinander | Zeigen immer denselben Zeitraum und markieren denselben Zeitpunkt |
 | Zeitraum der Dashboards | Je Stage gemerkt, eigene Dashboards merken ihren selbst. Voreinstellung 3 Stunden |
@@ -58,10 +67,10 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
-| Lambda, EC2, ECR und SQS in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Lambda, EC2, ECR, SQS und Parameter Store in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
+| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -82,7 +91,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues, Parameter, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -143,8 +152,7 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 ### Weitere Ansichten
 
 - **Suche:** Die App lädt die Namen der Ressourcen je Stage und durchsucht sie lokal, damit Treffer sofort erscheinen.
-  Neue Ressourcen tauchen deshalb erst nach der nächsten Aktualisierung auf, spätestens nach 5 Minuten. Task-Definitionen
-  folgen, sobald sie eine eigene Ansicht haben.
+  Neue Ressourcen tauchen deshalb erst nach der nächsten Aktualisierung auf, spätestens nach 5 Minuten.
 - **Log-Gruppen:** Jede Log-Gruppe lässt sich öffnen. Gezeigt wird der neueste Log-Stream, die übrigen stehen daneben.
 - **Ein- und Ausgaben:** Ein Schritt lässt sich zwischen zwei Executions vergleichen, auch zwischen DEV und PROD.
 - **Zeitachse:** Sie entsteht aus den Zeitstempeln im Verlauf der Execution. Kurze Schritte werden zusammengefasst.
@@ -154,6 +162,10 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
   Tasks tragen den Vermerk „Stopped with cloudCommander“.
 - **Neu deployen:** Es startet ein Deployment mit derselben
   Revision oder einer anderen, die man in der Rückfrage wählt, zum Beispiel einer früheren.
+- **Task Definitions:** Ein Umschalter in ECS wechselt zwischen Clustern und Task Definitions. `ListTaskDefinitionFamilies` nennt nur die Namen,
+  Revision und Größe liest die App einzeln für die sichtbaren Zeilen. „Verwendet von“ kommt aus Services und laufenden Tasks und gilt eine
+  Minute. State Machines und Zeitpläne, die Tasks starten, kennt ECS nicht. Umgebungsvariablen zeigen nur der Vergleich der Revisionen und
+  die JSON-Ansicht. Diese gibt eine Revision so wieder, wie `DescribeTaskDefinition` sie liefert, auch zum Kopieren.
 - **Revisionen:** Im ECS-Service lassen sich zwei Revisionen der Task-Definition vergleichen. Gibt es nur eine, wird sie
   allein gezeigt. Container, Variablen und
   Secrets sind dabei nach Namen geordnet. Angaben, die sich in jeder Revision unterscheiden, sind ausgelassen.
@@ -262,6 +274,45 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 - **Mögliche Ursache:** Die Lambda-Funktionen, die aus den Quellen einer DLQ lesen, mit ihren Fehlern der letzten 24 Stunden.
 - **Name zum Bestätigen:** Der Name der Queue.
 
+### Parameter Store
+
+- **Liste:** Ordner nach dem Pfad im Namen, wahlweise flach. Normale Werte stehen in der Liste, die Suche findet auch sie.
+- **Verwendet von:** ECS-Services und Tasks aus den `secrets` ihrer Task-Definitionen, auch denen für das Log, dazu ECS und Lambda, wenn der
+  Name oder der ARN in einer Umgebungsvariable steht. Von den Variablen behält die App nur Werte, die mit `/` beginnen oder ein ARN von SSM
+  sind, denn andere können geheim sein. Wer einen ganzen Ordner liest, wird nicht erkannt. Das Ergebnis gilt je Stage eine Minute.
+- **Version eines Tasks:** Aus seiner Startzeit und dem Verlauf. Wurde der Parameter geändert, während der Task startete, gilt sie als unklar.
+  Eine neue Version mit gleichem Wert zählt nicht als alter Wert, bei geheimen Werten weiß die App das nicht.
+- **Werte der Liste:** Je zehn auf einmal. Verbietet eine Richtlinie einen davon, fehlen vermutlich alle zehn. Die Oberfläche muss das
+  sagen. Die Detailansicht liest jeden Wert einzeln und zeigt ihn trotzdem.
+- **Geheime Werte vergleichen:** Go entschlüsselt beide und meldet nur, ob sie gleich sind. Die Oberfläche bekommt sie dabei nie.
+- **Aktualisieren:** Die Liste liest alle 5 Minuten neu, weil sich alle im Account das Abfragelimit teilen. Nach einer Änderung liest sie eine
+  Minute lang alle 20 Sekunden.
+- **Alter Wert:** ECS liest Parameter und Secrets nur beim Start eines Tasks. Tasks, die vor der letzten Änderung gestartet sind, laufen
+  noch mit dem alten Wert, die App bietet dann ein neues Deployment an. Welchen Wert eine Lambda-Funktion nutzt, ist nicht bekannt.
+- **Wiederherstellen** schreibt den alten Wert als neue Version.
+- **Ändern** schickt alles außer dem Wert unverändert mit, vor allem den KMS-Schlüssel. Sonst nähme AWS den Standardschlüssel. Hat inzwischen
+  jemand anderes den Parameter geändert, lehnt Go ab. AWS selbst prüft das nicht.
+- **Ändern, Wiederherstellen und Löschen** laufen ohne automatische Wiederholungen des SDK.
+- **Löschen** gilt sofort und für alle Versionen. Die Rückfrage nennt, wer den Parameter verwendet, denn ohne ihn startet ECS keine neuen Tasks.
+- **Name zum Bestätigen:** Der ganze Name mit Pfad.
+
+### Secrets Manager
+
+- **Rotation:** AWS nennt keinen Fehlschlag. Liegt die nächste Rotation in der Vergangenheit, gilt sie als überfällig. Eine Version, die nur
+  `AWSPENDING` ist, zeigt eine angefangene Rotation. Von dort geht es zum Log der Funktion, die rotiert.
+- **Zuletzt abgerufen:** AWS nennt nur den Tag. Ab 90 Tagen ist das Secret markiert.
+- **Anzeigen:** Auch die Namen der Felder kennt die App erst nach dem Abruf. AWS protokolliert ihn in CloudTrail.
+- **Löschen:** Nur mit Frist von 7 bis 30 Tagen, Voreinstellung 30. So lange lässt es sich zurücknehmen.
+- **Name zum Bestätigen:** Der Name des Secrets.
+
+### SNS
+
+- **Zahlen:** Veröffentlicht, zugestellt, gefiltert und fehlgeschlagen kommen aus CloudWatch, nur je Topic und nicht je Abonnement.
+- **Mögliche Ursache:** Liegen in der Dead-Letter-Queue eines Abonnements Nachrichten, nennt die App es als wahrscheinlichen Grund für Fehler.
+- **Vorschau beim Senden:** Die App wertet die Filter der Abonnements selbst aus.
+- **Senden** läuft ohne automatische Wiederholungen des SDK, wie bei SQS.
+- **Name zum Bestätigen:** Der Name des Topics.
+
 ### Dashboards aus CloudWatch
 
 - **Quelle:** `GetDashboard` liefert den Aufbau als JSON. `internal/dashboards/body.go` löst die Kurzschreibweise der Metriken (`"."` und
@@ -304,8 +355,11 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 | 11 | EC2: Instanzen, Prüfungen, CPU und Speicher, Systemprotokoll, Starten, Stoppen, Neu starten | Eine Instanz mit fehlgeschlagener Prüfung ist in der Liste erkennbar, ihr Systemprotokoll steht daneben |
 | 12 | SQS: Queues, Verlauf, Nachrichten, Dead-Letter-Queues, Senden, Löschen, Leeren, Zurückspielen | Von einer DLQ geht es mit einem Klick zu der Funktion, an der die Nachrichten scheitern |
 | 13 | Dashboards aus CloudWatch und eigene über mehrere Stages | Dasselbe Dashboard steht für DEV und PROD nebeneinander, ein eigenes zeigt beide auf einer Seite |
+| 14 | Parameter Store: Ordner, Verlauf, „Verwendet von“, Vergleich zwischen Stages, Ändern, Wiederherstellen, Löschen | Nach einer Änderung ist sichtbar, welche ECS-Tasks noch mit dem alten Wert laufen |
+| 15 | Secrets Manager: Liste, Werte auf Knopfdruck, Versionen, Rotation, Ändern, Rotieren, Löschen | Von einer überfälligen Rotation geht es mit einem Klick zum Log der Funktion, die rotiert |
+| 16 | SNS: Topics, Abonnements mit Filtern, Verlauf, Senden | Bei fehlgeschlagenen Zustellungen ist erkennbar, welches Abonnement vermutlich scheitert |
 
-Die Meilensteine 9 bis 13 laufen in denselben Schritten ab, jeder Schritt ergibt einen eigenen Commit:
+Die Meilensteine 9 bis 16 laufen in denselben Schritten ab, jeder Schritt ergibt einen eigenen Commit:
 
 1. Go-Paket mit Liste und Details, zuerst die Tests mit nachgebautem AWS. Prüfung: Seiten, Drosselung, fehlende Rechte und
    abgelaufene Anmeldung sind abgedeckt.
@@ -399,3 +453,4 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 ## Offene Fragen
 
 - **Version 1.0:** Erscheint sie vor Lambda, ECR und EC2 oder erst mit ihnen?
+- **Reihenfolge der Meilensteine 14 bis 16:** Vorschlag wie nummeriert, weil Parameter Store und Secrets Manager viel gemeinsam haben.

@@ -49,7 +49,7 @@ func (s *Service) DeleteImage(ctx context.Context, stageID, repository, digest, 
 	if err != nil {
 		return err
 	}
-	s.listed.forget()
+	s.listed.Forget()
 	for _, f := range out.Failures {
 		if f.FailureCode != types.ImageFailureCodeImageNotFound { // then the SDK has repeated the request
 			return fmt.Errorf("%s: %s", f.FailureCode, aws.ToString(f.FailureReason))

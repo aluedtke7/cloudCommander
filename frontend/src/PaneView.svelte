@@ -5,10 +5,13 @@
   import Clusters from "./ecs/Clusters.svelte";
   import RevisionView from "./ecs/RevisionView.svelte";
   import ServiceView from "./ecs/ServiceView.svelte";
+  import TaskDefinitions from "./ecs/TaskDefinitions.svelte";
+  import TaskDefinitionView from "./ecs/TaskDefinitionView.svelte";
   import { drag } from "./lib/drag.svelte";
   import { accountId } from "./lib/format";
   import Icon from "./lib/Icon.svelte";
   import { t } from "./lib/preferences.svelte";
+  import { titleOf } from "./lib/routes";
   import { withKeys } from "./lib/shortcuts";
   import { shownRoute, stages } from "./lib/stages.svelte";
   import { describePane } from "./lib/tabs";
@@ -21,6 +24,9 @@
   import { stagesWithDashboard } from "./dashboards/ranges.svelte";
   import Queues from "./sqs/Queues.svelte";
   import QueueView from "./sqs/QueueView.svelte";
+  import ParameterComparison from "./parameters/ParameterComparison.svelte";
+  import Parameters from "./parameters/Parameters.svelte";
+  import ParameterView from "./parameters/ParameterView.svelte";
   import Repositories from "./ecr/Repositories.svelte";
   import RepositoryView from "./ecr/RepositoryView.svelte";
   import Functions from "./lambda/Functions.svelte";
@@ -56,8 +62,8 @@
     if (movable && !(e.target as Element).closest("button")) drag.press(() => ({ pane, description: describePane(pane) }), e);
   }
   const view = $derived(stages.views.find((v) => v.stage.id === route?.stageId));
-  // Looking at the data of a step does not leave the execution, nor does another stream leave the log group.
-  const place = $derived(JSON.stringify({ ...route, data: undefined, step: undefined, invocation: undefined, stream: undefined }));
+  // Looking at the data of a step does not leave the execution, nor does another stream leave the log group, nor JSON the task definition.
+  const place = $derived(JSON.stringify({ ...route, data: undefined, step: undefined, invocation: undefined, stream: undefined, json: undefined }));
 </script>
 
 {#snippet tools()}
@@ -121,7 +127,24 @@
       {:else if route.view === "service"}
         <ServiceView stage={view.stage} cluster={route.cluster} service={route.service} />
       {:else if route.view === "revisions"}
-        <RevisionView stage={view.stage} cluster={route.cluster} service={route.service} deployed={route.deployed} />
+        <RevisionView
+          stage={view.stage}
+          title={titleOf(route)}
+          deployed={route.deployed}
+          current={route.deployed[0]}
+          back={{ label: t("revision.back"), route: { stageId: route.stageId, view: "service", cluster: route.cluster, service: route.service } }}
+        />
+      {:else if route.view === "taskDefinitions"}
+        <TaskDefinitions stage={view.stage} />
+      {:else if route.view === "taskDefinition"}
+        <TaskDefinitionView stage={view.stage} family={route.family} json={route.json} />
+      {:else if route.view === "definitionRevisions"}
+        <RevisionView
+          stage={view.stage}
+          title={route.family}
+          deployed={[route.revision]}
+          back={{ label: t("definitions.back"), route: { stageId: route.stageId, view: "taskDefinition", family: route.family } }}
+        />
       {:else if route.view === "functions"}
         <Functions stage={view.stage} />
       {:else if route.view === "function"}
@@ -138,6 +161,12 @@
         <Queues stage={view.stage} />
       {:else if route.view === "queue"}
         <QueueView stage={view.stage} url={route.queue} />
+      {:else if route.view === "parameters"}
+        <Parameters stage={view.stage} />
+      {:else if route.view === "parameter"}
+        <ParameterView stage={view.stage} name={route.parameter} />
+      {:else if route.view === "parameterComparison"}
+        <ParameterComparison stage={view.stage} folder={route.folder} other={route.other} />
       {:else if route.view === "dashboards"}
         <Dashboards stage={view.stage} />
       {:else if route.view === "dashboard"}

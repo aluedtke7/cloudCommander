@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { Service, type Match, type Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
+  import type { Match, Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
   import { State } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "./Button.svelte";
+  import { counterpart } from "./counterpart";
   import Icon from "./Icon.svelte";
   import { Loader } from "./loader.svelte";
   import { t } from "./preferences.svelte";
@@ -27,7 +28,7 @@
 
   async function compare(other: Stage) {
     chosen = other;
-    await search.load(Service.Counterpart(other.id, resource));
+    await search.load(counterpart(stage, other, resource));
     if (search.value?.found) pane.tab.owner.arrange({ view: routeTo(other.id, search.value.resource) }, "right", pane);
   }
 </script>

@@ -1,4 +1,5 @@
-package ecr
+// Package memo remembers what was read from AWS, so that views do not ask again.
+package memo
 
 import (
 	"context"
@@ -6,9 +7,9 @@ import (
 	"time"
 )
 
-// memo remembers what was read, by key. Calls for the same key wait for each
+// Memo remembers what was read, by key. Calls for the same key wait for each
 // other, so that all but the first one find the answer there.
-type memo[T any] struct {
+type Memo[T any] struct {
 	mu      sync.Mutex
 	entries map[string]*entry[T]
 }
@@ -19,10 +20,10 @@ type entry[T any] struct {
 	read  time.Time // when it began; zero if there is no value
 }
 
-// get returns a value that was read after a point in time. One with the same time
+// Get returns a value that was read after a point in time. One with the same time
 // may be older, because the clock of Windows moves in steps, so it is read again.
 // It does not keep a value that comes with an error.
-func (m *memo[T]) get(ctx context.Context, key string, since time.Time, read func() (T, error)) (T, error) {
+func (m *Memo[T]) Get(ctx context.Context, key string, since time.Time, read func() (T, error)) (T, error) {
 	m.mu.Lock()
 	if m.entries == nil {
 		m.entries = map[string]*entry[T]{}
@@ -52,7 +53,8 @@ func (m *memo[T]) get(ctx context.Context, key string, since time.Time, read fun
 	return value, err
 }
 
-func (m *memo[T]) forget() {
+// Forget makes the next call read again, whatever the key.
+func (m *Memo[T]) Forget() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.entries = nil

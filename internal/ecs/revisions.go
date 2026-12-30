@@ -130,6 +130,9 @@ func plain(v reflect.Value) any {
 		if v.IsNil() {
 			return nil
 		}
+		if v.Elem().Kind() == reflect.String {
+			return v.Elem().String() // it is set, even if it is empty
+		}
 		return plain(v.Elem())
 	case reflect.Struct:
 		if t, ok := v.Interface().(time.Time); ok {

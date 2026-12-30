@@ -64,6 +64,7 @@ test("names who is signed in", () => {
   expect(roleOf(`${session}AWSReservedSSO_OperationsAccess_0123456789abcdef/anna`)).toBe("OperationsAccess");
   expect(roleOf(`${session}deploy_team/anna`)).toBe("deploy_team");
   expect(roleOf("arn:aws:iam::111122223333:user/anna")).toBe("anna");
+  expect(roleOf("arn:aws:iam::111122223333:user/team/anna")).toBe("anna");
   expect(roleOf("arn:aws:iam::111122223333:root")).toBe("arn:aws:iam::111122223333:root");
 });
 

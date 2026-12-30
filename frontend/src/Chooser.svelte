@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { CancellablePromise } from "@wailsio/runtime";
   import { onDestroy, onMount } from "svelte";
-  import { Service as Catalog } from "../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
   import { State } from "../bindings/github.com/aluedtke7/cloudCommander/internal/signin";
   import type { Stage } from "../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { counterpart } from "./lib/counterpart";
   import { favourites } from "./lib/favourites.svelte";
   import Icon from "./lib/Icon.svelte";
   import { kindOf } from "./lib/kinds";
@@ -30,10 +30,11 @@
   const calls: CancellablePromise<unknown>[] = [];
   onMount(() => {
     const resource = resourceOf(origin);
-    if (!resource) return;
+    const here = known.get(origin?.stageId ?? "");
+    if (!resource || !here) return;
     for (const { stage, status } of stages.views) {
-      if (stage.id === origin?.stageId || status.state !== State.StateSignedIn) continue;
-      const call = Catalog.Counterpart(stage.id, resource);
+      if (stage.id === here.id || status.state !== State.StateSignedIn) continue;
+      const call = counterpart(here, stage, resource);
       calls.push(call);
       call.then(
         (match) => match.found && (counterparts = [...counterparts, routeTo(stage.id, match.resource)]),

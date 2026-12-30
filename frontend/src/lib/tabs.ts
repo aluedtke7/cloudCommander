@@ -49,6 +49,12 @@ export function routeOf(pane: Pane): Route | undefined {
 }
 
 function stagesOf(routes: (Route | undefined)[]): Stage[] {
-  const ids = new Set(routes.flatMap((route) => (route?.view === "ownDashboard" ? (ownNames.all[route.dashboard]?.stages ?? []) : [route?.stageId])));
+  const ids = new Set(routes.flatMap(stageIdsOf));
   return stages.views.map((v) => v.stage).filter((stage) => ids.has(stage.id));
+}
+
+function stageIdsOf(route: Route | undefined): (string | undefined)[] {
+  if (route?.view === "ownDashboard") return ownNames.all[route.dashboard]?.stages ?? [];
+  if (route?.view === "parameterComparison") return [route.stageId, route.other];
+  return [route?.stageId];
 }

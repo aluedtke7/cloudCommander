@@ -163,6 +163,23 @@
           {/each}
         </div>
       </Group>
+      <Group title="Parameter Store">
+        <div>
+          <Row label={t("stage.pathName")} for="path-name">
+            <input
+              id="path-name"
+              class="control"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              aria-describedby="path-name-note"
+              value={stage.pathName ?? ""}
+              onchange={(e) => onchange({ ...stage, pathName: e.currentTarget.value })}
+            />
+          </Row>
+          <p id="path-name-note" class="note">{t("stage.pathName.note")}</p>
+        </div>
+      </Group>
       <div><Button danger onclick={remove}>{t("stage.remove")}</Button></div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     </div>
@@ -240,6 +257,10 @@
     display: flex;
     gap: 9px;
   }
+  .note {
+    margin-top: 6px;
+  }
+  .note,
   .options p {
     font-size: var(--note-size);
   }

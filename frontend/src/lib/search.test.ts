@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { findResources, highlight, readExecutionId, type Found } from "./search";
 
 vi.mock("../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog", () => ({
-  Kind: { StateMachine: "stateMachine", Cluster: "cluster", ECSService: "service", Function: "function", Repository: "repository", Instance: "instance", Queue: "queue", Dashboard: "dashboard", LogGroup: "logGroup" },
+  Kind: { StateMachine: "stateMachine", Cluster: "cluster", ECSService: "service", TaskDefinition: "taskDefinition", Function: "function", Repository: "repository", Instance: "instance", Queue: "queue", Dashboard: "dashboard", LogGroup: "logGroup" },
 }));
 
 const found = (stageId: string, kind: string, name: string, parent = "") =>

@@ -252,6 +252,39 @@ function queues(stage) {
   ];
 }
 const queueAt = (stage, url) => queues(stage).find((q) => q.url === url) ?? queues(stage)[1];
+// Task definitions
+
+const families = ["customer-mailing", "invoice-export", "nightly-import", "parcel-packer", "shop-api", "shop-search", "shop-web", "shop-worker", "thumbnail-batch"];
+function definitionOf(stage, family) {
+  const revision = 121; // as in the list of revisions
+  const large = seedOf(family) % 2 === 0;
+  const image = (name, tag) => `111122223333.dkr.ecr.${region}.amazonaws.com/${name}:${tag}`;
+  return {
+    name: `${family}:${revision}`, family, revision, registered: ago((2 + (seedOf(family) % 60)) * day), registeredBy: role(stage, "deploy-pipeline"), cpu: large ? "1024" : "512", memory: large ? "2048" : "1024", networkMode: "awsvpc",
+    launchTypes: ["FARGATE"], platform: "LINUX ARM64", taskRole: `arn:aws:iam::${account(stage)}:role/${family}-task`, executionRole: `arn:aws:iam::${account(stage)}:role/ecs-execution`,
+    containers: [{ name: family, image: image(family.replace("-", "/"), "2.28.0"), essential: true, ports: ["8080/tcp"], logGroup: `/ecs/${family}` }, { name: "metrics", image: image("tools/metrics-agent", "1.9"), essential: false, ports: [], logGroup: "" }],
+  };
+}
+
+// Parameter Store
+
+const role = (stage, name) => `arn:aws:sts::${account(stage)}:assumed-role/${name}/session`;
+function parameters(stage) {
+  const prod = stage === "prod";
+  const parameter = (name, value, number = 1, age = 200 * day, by = "terraform", type = "String") => ({ name, type, number, secret: type === "SecureString", value: type === "SecureString" ? null : value, changed: ago(age), changedBy: role(stage, by) });
+  const secret = (name, number, age) => parameter(name, null, number, age, "Operator", "SecureString");
+  return [
+    parameter("/billing/currency", "EUR"), secret("/billing/provider-key", 2, 90 * day), parameter("/billing/reminder-days", prod ? "14" : "1", 3, 40 * day),
+    parameter("/orders/allowed-countries", "DE,AT,CH", 2, 140 * day, "terraform", "StringList"), parameter("/orders/db/host", `orders.db.${stage}.example.com`, 3, 77 * day), parameter("/orders/db/name", "orders"),
+    parameter("/orders/db/pool-size", prod ? "40" : "10", 7, 3 * hour, "deploy-pipeline"), parameter("/orders/db/user", "orders_app"), parameter("/orders/feature/express-checkout", prod ? "false" : "true", 4, 5 * day, "deploy-pipeline"),
+    parameter("/orders/feature/gift-cards", "false"), ...(prod ? [] : [parameter("/orders/feature/pickup-points", "true", 1, 2 * day, "deploy-pipeline")]), parameter("/orders/log-level", prod ? "warn" : "debug", 6, 13 * day, "Operator"),
+    secret("/orders/payment/api-key", 5, 9 * day), parameter("/orders/payment/endpoint", prod ? "https://pay.example.com/v2" : "https://pay-test.example.com/v2", 2, 180 * day), parameter("/orders/payment/retries", "3"),
+    parameter("/shared/support-mail", "support@example.com"), parameter("/shared/time-zone", "Europe/Berlin"), parameter("/shipping/cut-off", "16:00", 2, 60 * day), secret("/shipping/label-token", 1, 30 * day),
+  ];
+}
+const parameterAt = (stage, name) => parameters(stage).find((p) => p.name === name) ?? parameters(stage)[0];
+const versionsOf = (p) => [{ ...p }, ...["20", "25", "20"].slice(0, p.number - 1).map((value, i) => ({ ...p, number: p.number - 1 - i, value: p.secret ? null : value, changed: ago((28 + 40 * i) * day), changedBy: p.changedBy.replace("deploy-pipeline", ["deploy-pipeline", "Operator", "terraform"][i]) }))];
+
 const queueAge = { orders: 96, "orders-dead": 3 * 86400, "parcel-events.fifo": 14, "price-updates": 4 };
 const messages = Array.from({ length: 4 }, (_, i) => ({ id: uuid(`message${i}`), receipt: `receipt${i}`, body: JSON.stringify({ orderId: String(20390 + i * 7), reason: "address incomplete", country: ["DE", "AT", "CH", "DE"][i] }), sent: ago((i * 7 + 3) * hour), receives: 6, group: "", attributes: [{ name: "source", value: "shop-web" }] }));
 
@@ -303,6 +336,8 @@ function resources(stage, kind) {
     case "function": return list(functions(stage).map((f) => f.name), (n) => functionArn(stage, n));
     case "repository": return list(repositoryNames, (n) => repository(stage, n).arn);
     case "instance": return instances(stage).map((i) => ({ kind, id: i.id, name: i.name, parent: "" }));
+    case "parameter": return list(parameters(stage).map((p) => p.name), (n) => n);
+    case "taskDefinition": return list(families, (n) => n);
     case "queue": return list(queues(stage).map((q) => q.name), (n) => queueUrl(stage, n));
     case "dashboard": return list(["Shop", "Warehouse"], (n) => n);
     case "logGroup": return list(logGroupNames.map(([n]) => n), (n) => n);
@@ -319,6 +354,8 @@ export const routes = {
   cluster: (stageId) => ({ stageId, view: "cluster", cluster: cluster(stageId) }),
   service: (stageId, name = "shop-api") => ({ stageId, view: "service", cluster: cluster(stageId), service: serviceArn(stageId, name) }),
   revisions: (stageId) => ({ stageId, view: "revisions", cluster: cluster(stageId), service: serviceArn(stageId, "shop-api"), deployed: ["shop-api:118", "shop-api:117"] }),
+  taskDefinitions: (stageId) => ({ stageId, view: "taskDefinitions" }),
+  taskDefinition: (stageId, family = "shop-api") => ({ stageId, view: "taskDefinition", family }),
   functions: (stageId) => ({ stageId, view: "functions" }),
   function: (stageId, name = "check-order") => ({ stageId, view: "function", function: functionArn(stageId, name) }),
   repositories: (stageId) => ({ stageId, view: "repositories" }),
@@ -327,6 +364,9 @@ export const routes = {
   instance: (stageId) => ({ stageId, view: "instance", instance: instances(stageId)[1].id, name: "build-runner-1" }),
   queues: (stageId) => ({ stageId, view: "queues" }),
   queue: (stageId, name = "orders") => ({ stageId, view: "queue", queue: queueUrl(stageId, name) }),
+  parameters: (stageId) => ({ stageId, view: "parameters" }),
+  parameter: (stageId, name = "/orders/db/pool-size") => ({ stageId, view: "parameter", parameter: name }),
+  parameterComparison: (stageId, other) => ({ stageId, view: "parameterComparison", folder: "/orders", other }),
   dashboard: (stageId) => ({ stageId, view: "dashboard", dashboard: "Shop" }),
   own: () => ({ stageId: "", view: "ownDashboard", dashboard: ownId }),
   logGroups: (stageId) => ({ stageId, view: "logGroups" }),
@@ -371,6 +411,16 @@ const answers = (scene) => ({
   "ecs.Details": (stage, _, id) => serviceDetail(stage, id),
   "ecs.Health": (stage) => ({ cpu: 41.6, memory: 63.2, minimum: 2, maximum: 12, healthy: stage === "prod" ? 6 : 2, unhealthy: 0, metricsError: "", scalingError: "", targetsError: "" }),
   "ecs.ServiceNames": (stage) => services(stage).map((s) => ({ arn: s.arn, name: s.name, cluster: cluster(stage) })),
+  "ecs.Families": () => families,
+  "ecs.Definition": (stage, name) => definitionOf(stage, name.split(":")[0]),
+  "ecs.DefinitionJSON": (stage, name) => {
+    const { family, revision, cpu, memory, networkMode, taskRole, executionRole, containers } = definitionOf(stage, name.split(":")[0]);
+    return JSON.stringify({
+      containerDefinitions: containers.map((c) => ({ cpu: 0, environment: [{ name: "CACHE_TTL", value: "300" }, { name: "LOG_LEVEL", value: "info" }], essential: c.essential, image: c.image, name: c.name, portMappings: c.ports.map((p) => ({ containerPort: parseInt(p), protocol: "tcp" })) })),
+      cpu, executionRoleArn: executionRole, family, memory, networkMode, requiresCompatibilities: ["FARGATE"], revision, status: "ACTIVE", taskRoleArn: taskRole,
+    });
+  },
+  "ecs.DefinitionUses": (stage) => services(stage).map((s) => ({ definition: s.definition, cluster: cluster(stage), service: s.arn, name: s.name, tasks: s.running })),
   "ecs.Revisions": (_, family) => Array.from({ length: 8 }, (_, i) => `${family}:${121 - i}`),
   "ecs.Revision": (_, name) => revision(name),
   "ecs.LogSources": (_, tasks) => tasks.map((t) => ({ task: t.arn, container: "parcel-packer", region, group: "/ecs/parcel-packer", stream: t.arn, problem: "" })),
@@ -409,6 +459,19 @@ const answers = (scene) => ({
   "ec2.Activity": () => ({ cpu: { latest: 37.4, at: ago(3 * minute), history: curve("cpu", 36, 38, 40) }, memory: { latest: 58.1, at: ago(3 * minute), history: curve("memory", 36, 57, 10) }, memoryError: "" }),
   "ec2.Console": () => ({ text: ["Booting Linux on physical CPU 0x0", "systemd[1]: Reached target Network is Online", "cloud-init[1842]: Cloud-init finished", "Amazon Linux 2023", "build-runner-1 login:"].map((line, i) => `[${String(3 + i * 2.4).slice(0, 4).padStart(5)}] ${line}`).join("\n"), updated: ago(18 * day) }),
 
+  "parameters.Parameters": (stage) => ({ parameters: parameters(stage), valuesError: "" }),
+  "parameters.Filter": () => ({ kinds: [], ...noFilter, flat: false, open: ["/orders", "/orders/db", "/orders/payment"] }),
+  "parameters.Details": (stage, name) => {
+    const parameter = parameterAt(stage, name);
+    return { parameter, arn: arn("ssm", stage, `parameter${name}`), description: "Connections of each task to the database", tier: "Standard", dataType: "text", kmsKey: parameter.secret ? "alias/aws/ssm" : "", tags: [{ key: "managed-by", value: "terraform" }, { key: "team", value: "orders" }], versions: versionsOf(parameter), valueError: "", tagsError: "", versionsError: "" };
+  },
+  "parameters.Uses": (stage, name) => {
+    const use = (kind, name, variable, hours, rest = {}) => ({ kind, arn: kind === "function" ? functionArn(stage, name) : serviceArn(stage, name), name, cluster: kind === "function" ? "" : cluster(stage), variables: [variable], atStart: true, selector: "", tasks: hours.map((h) => ({ created: ago(h * hour), started: ago(h * hour - minute) })), ...rest });
+    const known = name.endsWith("pool-size") ? [use("service", "shop-api", "DB_POOL_SIZE", [50, 50, 49, 49]), use("service", "shop-worker", "DB_POOL_SIZE", [2, 2]), use("function", "check-order", "POOL_PARAMETER", [], { atStart: false })] : [];
+    return { uses: known, error: "" };
+  },
+  "parameters.Reveal": () => "made-up-value",
+  "parameters.SameSecrets": (_, __, pairs) => Object.fromEntries(pairs.map(({ name }) => [name, false])),
   "sqs.Queues": (stage) => ({ queues: queues(stage), consumersError: "" }),
   "sqs.Filter": () => ({ kinds: [], ...noFilter }),
   "sqs.Names": (stage) => queues(stage).map(({ url, name }) => ({ url, name })),

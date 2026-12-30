@@ -13,6 +13,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
+	"github.com/aluedtke7/cloudCommander/internal/parameters"
 	"github.com/aluedtke7/cloudCommander/internal/secret"
 	"github.com/aluedtke7/cloudCommander/internal/signin"
 	"github.com/aluedtke7/cloudCommander/internal/sqs"
@@ -52,6 +53,8 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	}
 	var names *catalog.Service
 	var images *ecr.Service
+	var parameterStore *parameters.Service
+	var containers *ecs.Service
 	service := signin.New(signin.Options{
 		Stages:      stages,
 		Secrets:     secret.NewVault(secret.Keychain{Service: keychainEntry}),
@@ -67,6 +70,8 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 			if names != nil {
 				names.Forget()
 				images.Forget()
+				parameterStore.Forget()
+				containers.Forget()
 			}
 			app.Event.Emit(stagesChangedEvent, views)
 		},
@@ -76,7 +81,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without filters", "error", err)
 	}
-	containers, err := ecs.New(service.Config, service.Allow, filepath.Join(configDir, "ecs-filters.json"))
+	containers, err = ecs.New(service.Config, service.Allow, filepath.Join(configDir, "ecs-filters.json"))
 	if err != nil {
 		app.Logger.Error("start without ECS filters", "error", err)
 	}
@@ -103,13 +108,17 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without SQS filters", "error", err)
 	}
+	parameterStore, err = parameters.New(service.Config, service.Allow, parameterUses(containers, functions), filepath.Join(configDir, "parameter-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without filters of the Parameter Store", "error", err)
+	}
 	boards, err := dashboards.New(service.Config, dashboards.Paths{
 		Ranges: filepath.Join(configDir, "dashboard-ranges.json"), Own: filepath.Join(configDir, "dashboards.json"),
 	}, func(all []dashboards.Own) { app.Event.Emit(dashboardsChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without dashboards", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, boards), filepath.Join(configDir, "favourites.json"),
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, boards), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -123,6 +132,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(images))
 	app.RegisterService(application.NewService(servers))
 	app.RegisterService(application.NewService(queues))
+	app.RegisterService(application.NewService(parameterStore))
 	app.RegisterService(application.NewService(boards))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)

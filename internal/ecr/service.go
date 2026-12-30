@@ -16,6 +16,7 @@ import (
 
 	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
+	"github.com/aluedtke7/cloudCommander/internal/memo"
 )
 
 // api has no BatchGetImage on purpose. ECR takes it for the pull of an image,
@@ -39,9 +40,9 @@ type Service struct {
 	client  func(stageID string) (api, error)
 	filters *jsonfile.Store[Filter]
 
-	listed  memo[[]Image]   // by repository
-	scans   memo[Scan]      // by repository and digest
-	running memo[stageUses] // by stage
+	listed  memo.Memo[[]Image]   // by repository
+	scans   memo.Memo[Scan]      // by repository and digest
+	running memo.Memo[stageUses] // by stage
 }
 
 // Options are what the service needs from others.
@@ -178,13 +179,13 @@ func keyOf(stageID string, repository Repository) string { return stageID + "|" 
 //
 //wails:ignore
 func (s *Service) Forget() {
-	s.listed.forget()
-	s.scans.forget()
-	s.running.forget()
+	s.listed.Forget()
+	s.scans.Forget()
+	s.running.Forget()
 }
 
 func (s *Service) images(ctx context.Context, stageID string, repository Repository, since time.Time) ([]Image, error) {
-	return s.listed.get(ctx, keyOf(stageID, repository), since, func() ([]Image, error) {
+	return s.listed.Get(ctx, keyOf(stageID, repository), since, func() ([]Image, error) {
 		client, err := s.client(stageID)
 		if err != nil {
 			return nil, err
@@ -246,7 +247,7 @@ func (s *Service) Overview(ctx context.Context, stageID string, repository Repos
 	if o.Newest == nil {
 		return o, nil
 	}
-	scan, err := s.scans.get(ctx, keyOf(stageID, repository)+"|"+o.Newest.Digest, since, func() (Scan, error) {
+	scan, err := s.scans.Get(ctx, keyOf(stageID, repository)+"|"+o.Newest.Digest, since, func() (Scan, error) {
 		return s.Scan(ctx, stageID, repository.Name, o.Newest.Digest)
 	})
 	if err != nil {

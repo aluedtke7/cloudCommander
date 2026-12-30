@@ -230,7 +230,7 @@ func TestAnErrorIsReadOnceUnlessTheCallerIsGone(t *testing.T) {
 		return found[0].Error
 	}
 	read(t.Context()) // the images are known now
-	s.running.forget()
+	s.running.Forget()
 	gone, leave := context.WithCancel(t.Context())
 	leave()
 	f.usesRead = 0

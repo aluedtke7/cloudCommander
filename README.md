@@ -1,7 +1,7 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
-EC2, SQS, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+EC2, SQS, Parameter Store, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
 stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
@@ -18,6 +18,7 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
   - [ECR](#ecr)
   - [EC2](#ec2)
   - [SQS](#sqs)
+  - [Parameter Store](#parameter-store)
   - [Dashboards](#dashboards)
   - [CloudWatch Logs](#cloudwatch-logs)
   - [Search and favourites](#search-and-favourites)
@@ -68,6 +69,11 @@ memory, deployments, events and the health of its targets. You can scale and red
 
 ![Cluster with its services, and next to it the details of a service](screenshots/ecs-service.png)
 
+ECS also has a list of all task definitions, with what uses them. The details show the containers with their images, the
+roles and all active revisions. Every revision can also be shown and copied as JSON.
+
+![List of task definitions, and next to it the containers and revisions of one](screenshots/ecs-definitions.png)
+
 Compare two revisions of a task definition to see what a deployment has changed.
 
 ![Differences between two revisions of a task definition](screenshots/ecs-revisions.png)
@@ -99,6 +105,20 @@ Queues with their waiting messages, the age of the oldest one, and what is in th
 receive, send and delete messages, purge a queue, and move messages back from the DLQ.
 
 ![List of queues, and next to it the throughput and configuration of one](screenshots/sqs.png)
+
+### Parameter Store
+
+Parameters in folders or as a flat list, with their values, which the search finds too. The details show the earlier
+versions, and which ECS services and Lambda functions use the parameter. If tasks still run with an old value, you see
+it and can redeploy their service. You can change the value, restore an earlier version and delete the parameter. Secret values stay hidden until you ask for one, and hide again after a minute.
+
+![Folders with parameters, and next to them the value of one and what uses it](screenshots/parameters.png)
+
+Compare a folder with the same one of another stage to see what differs and what is missing. If the names contain the
+stage, such as `/dev/orders` and `/prod/orders`, enter its name in the settings of both stages. Secret values can be
+compared without showing them.
+
+![Parameters of DEV and PROD in one table, with those that differ or are missing](screenshots/parameter-comparison.png)
 
 ### Dashboards
 
@@ -219,21 +239,24 @@ The app needs these IAM permissions to read:
 | Service | Actions |
 |---|---|
 | Step Functions | `states:ListStateMachines`, `states:DescribeStateMachine`, `states:ListExecutions`, `states:DescribeExecution`, `states:DescribeStateMachineForExecution`, `states:GetExecutionHistory`, `states:DescribeMapRun` |
-| ECS | `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitions`, `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` |
+| ECS | `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition`, `ecs:ListTaskDefinitionFamilies`, `ecs:ListTaskDefinitions`, `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` |
 | Lambda | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListAliases`, `lambda:ListEventSourceMappings`, `lambda:GetPolicy`, `logs:FilterLogEvents`, `cloudwatch:GetMetricData` |
 | ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
+| Parameter Store | `ssm:DescribeParameters`, `ssm:GetParameters`, `ssm:GetParameterHistory`, `ssm:ListTagsForResource`, and `ssm:GetParameter` to show a secret value |
 | Dashboards | `cloudwatch:ListDashboards`, `cloudwatch:GetDashboard`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, `logs:StartQuery`, `logs:GetQueryResults`, `logs:StopQuery`, `logs:FilterLogEvents` |
 | CloudWatch Logs | `logs:GetLogEvents`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams` |
 | Numbers of a service | `cloudwatch:GetMetricData`, `application-autoscaling:DescribeScalableTargets`, `elasticloadbalancing:DescribeTargetHealth` |
 
 Without `logs:DescribeLogGroups` and `logs:DescribeLogStreams`, only the list of log groups is missing. Without the last row, and without `ecs:ListServiceDeployments`, `ecs:DescribeServiceRevisions` and
 `ecs:ListTaskDefinitions`, only these parts are missing in the view of a service.
+Without `ecs:ListTaskDefinitionFamilies`, only the list of task definitions is missing, also in the search.
 Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPolicy`, a function has no aliases or triggers, and without `logs:FilterLogEvents` no invocations.
 Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.
+Of the permissions for the Parameter Store, only `ssm:DescribeParameters` is needed to list the parameters. Without the others, only these parts are missing. To tell what uses a parameter, the app needs the permissions to read ECS and `lambda:ListFunctions`. Task definitions and functions come with their environment variables. For this, the app only keeps those that look like the name of a parameter, in memory and not on disk. To show or compare secret values that are encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
 Your own dashboards only need the permissions for what their tiles show. AWS charges for the numbers of CloudWatch that dashboards ask for, and for the data that a query of Logs Insights scans. The app asks for numbers every 5 minutes while you look at them, and runs a query when you open its dashboard or change the period, once it is on the screen, and again when you click on its button.
 To tell which stage runs an image, the app also needs `lambda:GetFunction` for functions made of a container image, and the permissions for ECS. The answer to `lambda:GetFunction` includes the environment variables of a function. The app does not use or store them.
 
@@ -250,8 +273,10 @@ Actions that change something always ask first, and a stage can be set to read-o
 | SQS, look at messages | `sqs:ReceiveMessage`, `sqs:ChangeMessageVisibility`. SQS counts this as an attempt to process a message. A stage that is read-only does not allow it. The button is the confirmation, there is no dialog |
 | SQS, send and delete messages, purge a queue | `sqs:SendMessage`, `sqs:DeleteMessage`, `sqs:PurgeQueue` |
 | SQS, move messages back from a dead-letter queue | `sqs:StartMessageMoveTask`, `sqs:CancelMessageMoveTask` for that queue, which also needs `sqs:ReceiveMessage` and `sqs:DeleteMessage`, and `sqs:SendMessage` for the queues the messages came from |
+| Parameter Store, change a value and restore an earlier one | `ssm:PutParameter`, and `ssm:GetParameter` to restore. AWS keeps up to 100 versions |
+| Parameter Store, delete a parameter | `ssm:DeleteParameter`. AWS cannot bring it back |
 
-If the data of a state machine is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too. The same applies to the messages of a queue, and sending some also needs `kms:GenerateDataKey`.
+If the data of a state machine is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too. The same applies to the messages of a queue, and sending some also needs `kms:GenerateDataKey`. To change secret parameters, `kms:Encrypt` is needed, and `kms:GenerateDataKey` for those of the advanced tier.
 
 ## Development
 
