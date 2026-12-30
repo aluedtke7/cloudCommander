@@ -17,6 +17,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/secret"
 	"github.com/aluedtke7/cloudCommander/internal/secretsmanager"
 	"github.com/aluedtke7/cloudCommander/internal/signin"
+	"github.com/aluedtke7/cloudCommander/internal/sns"
 	"github.com/aluedtke7/cloudCommander/internal/sqs"
 	"github.com/aluedtke7/cloudCommander/internal/stage"
 	"github.com/aluedtke7/cloudCommander/internal/stepfunctions"
@@ -112,6 +113,10 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without SQS filters", "error", err)
 	}
+	topics, err := sns.New(service.Config, service.Allow, filepath.Join(configDir, "sns-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without SNS filters", "error", err)
+	}
 	// What uses parameters and secrets.
 	settingUses := []uses.Source{containers.References, functions.References}
 	parameterStore, err = parameters.New(service.Config, service.Allow, settingUses, filepath.Join(configDir, "parameter-filters.json"))
@@ -128,7 +133,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without dashboards", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, boards), filepath.Join(configDir, "favourites.json"),
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, topics, boards), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -144,6 +149,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(queues))
 	app.RegisterService(application.NewService(parameterStore))
 	app.RegisterService(application.NewService(secrets))
+	app.RegisterService(application.NewService(topics))
 	app.RegisterService(application.NewService(boards))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)

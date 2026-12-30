@@ -26,6 +26,7 @@ const (
 	Dashboard    Kind = "dashboard"
 	Parameter    Kind = "parameter"
 	Secret       Kind = "secret"
+	Topic        Kind = "topic"
 	// TaskDefinition is a family of revisions.
 	TaskDefinition Kind = "taskDefinition"
 )

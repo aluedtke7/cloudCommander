@@ -1,7 +1,7 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
-EC2, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+EC2, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
 stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
@@ -17,6 +17,7 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
   - [Lambda](#lambda)
   - [ECR](#ecr)
   - [EC2](#ec2)
+  - [SNS](#sns)
   - [SQS](#sqs)
   - [Parameter Store](#parameter-store)
   - [Secrets Manager](#secrets-manager)
@@ -99,6 +100,20 @@ Instances with their status checks, CPU and memory, configuration, volumes and s
 reboot them.
 
 ![List of EC2 instances, and next to it the details of one](screenshots/ec2.png)
+
+### SNS
+
+Topics with who receives their messages, how much was published in the last three hours, and how many deliveries have
+failed. You see subscriptions that nobody has confirmed, and topics that nobody listens to. The details show the filters
+of the subscriptions and their dead-letter queues. If deliveries fail, a dead-letter queue with messages tells which
+subscription is the likely cause.
+
+![List of topics, and next to it the deliveries and subscriptions of one](screenshots/sns.png)
+
+You can send a message. Before you do, the app tells which subscriptions will get it according to their filters, and why
+the others will not.
+
+![Dialog to send a message, with those who will get it](screenshots/sns-send.png)
 
 ### SQS
 
@@ -260,6 +275,7 @@ The app needs these IAM permissions to read:
 | Lambda | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListAliases`, `lambda:ListEventSourceMappings`, `lambda:GetPolicy`, `logs:FilterLogEvents`, `cloudwatch:GetMetricData` |
 | ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
+| SNS | `sns:ListTopics`, `sns:ListSubscriptions`, `sns:GetTopicAttributes`, `sns:ListSubscriptionsByTopic`, `sns:GetSubscriptionAttributes`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, and `sqs:GetQueueUrl`, `sqs:GetQueueAttributes` for dead-letter queues |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
 | Parameter Store | `ssm:DescribeParameters`, `ssm:GetParameters`, `ssm:GetParameterHistory`, `ssm:ListTagsForResource`, and `ssm:GetParameter` to show a secret value, or any value in a window |
 | Secrets Manager | `secretsmanager:ListSecrets`, `secretsmanager:DescribeSecret`, `secretsmanager:ListSecretVersionIds`, `secretsmanager:GetSecretValue` to show a value or change single fields, and to change something `secretsmanager:PutSecretValue`, `secretsmanager:RotateSecret`, `secretsmanager:DeleteSecret` and `secretsmanager:RestoreSecret` |
@@ -273,6 +289,7 @@ Without `ecs:ListTaskDefinitionFamilies`, only the list of task definitions is m
 Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPolicy`, a function has no aliases or triggers, and without `logs:FilterLogEvents` no invocations.
 Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
+Of the permissions for SNS, only `sns:ListTopics` is needed for the list and `sns:GetTopicAttributes` for the details. Without the others, only these parts are missing. AWS allows only 30 of some of these calls a second for the whole account, so the app spreads them out and reads the first 100 subscriptions of a topic.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.
 Of the permissions for the Parameter Store, only `ssm:DescribeParameters` is needed to list the parameters. Without the others, only these parts are missing. To tell what uses a parameter or a secret, the app needs the permissions to read ECS and `lambda:ListFunctions`. Task definitions and functions come with their environment variables. For this, the app only keeps those that look like the name of a parameter, or are the name or the ARN of a secret, in memory and not on disk. To show or compare secret values that are encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
 Of the permissions for the Secrets Manager, `secretsmanager:ListSecrets` is needed for the list and `secretsmanager:DescribeSecret` for the details. Without `secretsmanager:ListSecretVersionIds`, only the dates of the versions are missing. To open the log of a rotation, the app needs `lambda:GetFunctionConfiguration`. To show a value that is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too, and to change it `kms:GenerateDataKey`. To start a rotation, you also need `lambda:InvokeFunction` for the function that rotates.
@@ -289,6 +306,7 @@ Actions that change something always ask first, and a stage can be set to read-o
 | Lambda, invoke a function | `lambda:InvokeFunction` |
 | ECR, delete an image | `ecr:BatchDeleteImage`. The app only deletes after it has read what runs in all stages that are signed in, so it needs the permissions for that as well |
 | EC2, start, stop and reboot an instance | `ec2:StartInstances`, `ec2:StopInstances`, `ec2:RebootInstances` |
+| SNS, send messages | `sns:Publish`, and for a topic with your own KMS key `kms:GenerateDataKey` and `kms:Decrypt` for that key |
 | SQS, look at messages | `sqs:ReceiveMessage`, `sqs:ChangeMessageVisibility`. SQS counts this as an attempt to process a message. A stage that is read-only does not allow it. The button is the confirmation, there is no dialog |
 | SQS, send and delete messages, purge a queue | `sqs:SendMessage`, `sqs:DeleteMessage`, `sqs:PurgeQueue` |
 | SQS, move messages back from a dead-letter queue | `sqs:StartMessageMoveTask`, `sqs:CancelMessageMoveTask` for that queue, which also needs `sqs:ReceiveMessage` and `sqs:DeleteMessage`, and `sqs:SendMessage` for the queues the messages came from |

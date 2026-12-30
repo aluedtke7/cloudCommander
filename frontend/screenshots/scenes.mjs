@@ -24,6 +24,12 @@ export const scenes = [
   { name: "ecr", window: wide(tab(beside(r.repositories("dev"), r.repository("dev"), 0.5), linked)), act: `[...document.querySelectorAll("tr")].findLast((row) => row.textContent.includes("2.29.0")).click()` },
   { name: "ec2", window: wide(tab(beside(r.instances("dev"), r.instance("dev"), 0.5), linked)) },
   { name: "sqs", window: wide(tab(beside(r.queues("prod"), r.queue("prod"), 0.45), linked)) },
+  { name: "sns", window: wide(tab(beside(r.topics("prod"), r.topic("prod"), 0.45), linked)) },
+  {
+    name: "sns-send",
+    window: window(tab(r.topic("dev"))),
+    act: `const type = (field, value) => { field.value = value; field.dispatchEvent(new Event("input", { bubbles: true })); }; find("button", "Send").click(); await wait(400); type(document.querySelector("dialog textarea"), JSON.stringify({ orderId: "B-20418", dryRun: true }, null, 2)); find("dialog button", "Add attribute").click(); await wait(100); const [name, value] = document.querySelectorAll("dialog .pair input"); type(name, "type"); type(value, "created"); await wait(500)`,
+  },
   { name: "parameters", window: wide(tab(beside(r.parameters("prod"), r.parameter("prod"), 0.5), linked)) },
   { name: "parameter-comparison", window: window(tab(r.parameterComparison("dev", "prod"))) },
   { name: "secrets", window: wide(tab(beside(r.secrets("prod"), r.secret("prod"), 0.5), linked)), act: `[...document.querySelectorAll(".bar button")].find((button) => button.textContent.trim() === "Show").click(); await wait(500)` },

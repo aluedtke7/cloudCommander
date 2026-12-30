@@ -5,7 +5,7 @@ import type { Route } from "./navigation.svelte";
 import { ownNames } from "./ownNames.svelte";
 
 /** The services with views of their own, in the order in which the search shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sns", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -32,6 +32,9 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "instances":
     case "instance":
       return "ec2";
+    case "topics":
+    case "topic":
+      return "sns";
     case "queues":
     case "queue":
       return "sqs";
@@ -73,6 +76,8 @@ export function titleOf(route: Route): string {
       return "SQS";
     case "parameters":
       return "Parameter Store";
+    case "topics":
+      return "SNS";
     case "secrets":
       return "Secrets Manager";
     case "dashboards":
@@ -99,6 +104,8 @@ export function titleOf(route: Route): string {
       return route.name;
     case "queue":
       return nameOf(route.queue);
+    case "topic":
+      return nameOf(route.topic);
     case "parameter":
       return route.parameter;
     case "secret":
@@ -120,7 +127,7 @@ export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
   if (route.view === "ownDashboard") return "dashboard";
   if (route.view === "taskDefinitions" || route.view === "taskDefinition" || route.view === "definitionRevisions") return "document";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sns: "topic", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
@@ -144,6 +151,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "queue", queue: id };
     case Kind.Parameter:
       return { stageId, view: "parameter", parameter: id };
+    case Kind.Topic:
+      return { stageId, view: "topic", topic: id };
     case Kind.Secret:
       return { stageId, view: "secret", secret: id };
     case Kind.Dashboard:
@@ -176,6 +185,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Queue, id: route.queue, name: nameOf(route.queue), parent: "" };
     case "parameter":
       return { kind: Kind.Parameter, id: route.parameter, name: route.parameter, parent: "" };
+    case "topic":
+      return { kind: Kind.Topic, id: route.topic, name: nameOf(route.topic), parent: "" };
     case "secret":
       return { kind: Kind.Secret, id: route.secret, name: secretName(route.secret), parent: "" };
     case "dashboard":
@@ -204,6 +215,7 @@ const fields: Record<Route["view"], string[]> = {
   queues: [],
   parameters: [],
   secrets: [],
+  topics: [],
   dashboards: [],
   logGroups: [],
   executions: ["stateMachine"],
@@ -219,6 +231,7 @@ const fields: Record<Route["view"], string[]> = {
   queue: ["queue"],
   parameter: ["parameter"],
   secret: ["secret"],
+  topic: ["topic"],
   parameterComparison: ["folder", "other"],
   dashboard: ["dashboard"],
   ownDashboard: ["dashboard"],

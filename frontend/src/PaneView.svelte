@@ -22,6 +22,8 @@
   import Dashboards from "./dashboards/Dashboards.svelte";
   import OwnDashboard from "./dashboards/OwnDashboard.svelte";
   import { stagesWithDashboard } from "./dashboards/ranges.svelte";
+  import Topics from "./sns/Topics.svelte";
+  import TopicView from "./sns/TopicView.svelte";
   import Queues from "./sqs/Queues.svelte";
   import QueueView from "./sqs/QueueView.svelte";
   import ParameterComparison from "./parameters/ParameterComparison.svelte";
@@ -169,6 +171,10 @@
         <ParameterView stage={view.stage} name={route.parameter} />
       {:else if route.view === "parameterComparison"}
         <ParameterComparison stage={view.stage} folder={route.folder} other={route.other} />
+      {:else if route.view === "topics"}
+        <Topics stage={view.stage} />
+      {:else if route.view === "topic"}
+        <TopicView stage={view.stage} arn={route.topic} />
       {:else if route.view === "secrets"}
         <Secrets stage={view.stage} />
       {:else if route.view === "secret"}

@@ -67,10 +67,10 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
-| Lambda, EC2, ECR, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Lambda, EC2, ECR, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
+| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -91,7 +91,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -334,8 +334,19 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 ### SNS
 
 - **Zahlen:** Veröffentlicht, zugestellt, gefiltert und fehlgeschlagen kommen aus CloudWatch, nur je Topic und nicht je Abonnement.
-- **Mögliche Ursache:** Liegen in der Dead-Letter-Queue eines Abonnements Nachrichten, nennt die App es als wahrscheinlichen Grund für Fehler.
-- **Vorschau beim Senden:** Die App wertet die Filter der Abonnements selbst aus.
+- **Mögliche Ursache:** Liegen in der Dead-Letter-Queue eines Abonnements Nachrichten, nennt die App es als wahrscheinlichen Grund für Fehler,
+  aber nur, wenn in den letzten 3 Stunden Zustellungen gescheitert sind. Sonst können die Nachrichten alt sein.
+- **E-Mail-Adressen** zählt die Liste nur. Die Details nennen sie.
+- **Aktualisieren:** Die Liste alle 5 Minuten, die Details jede Minute, bei mehr als 20 Abonnements alle 5.
+- **Vorschau beim Senden:** Die App wertet die Filter der Abonnements selbst aus, nach der Dokumentation von AWS. Wo diese schweigt, zum Beispiel ob
+  der Text „5“ zur Zahl 5 passt, antwortet sie mit „unsicher“. Bei `anything-but` und Listen widersprechen sich dort Text und Beispiele. Die App
+  folgt den Beispielen: Ein Element, das nicht ausgeschlossen ist, genügt. Attribute haben einen Typ, denn Zahlenvergleiche brauchen `Number`.
+- **Abonnements in der Liste:** `ListSubscriptions` nennt alle des Accounts auf einmal, aber nicht die anderer Accounts. Bevor die App sagt, dass
+  niemand empfängt, fragt sie beim Topic nach der Anzahl. Die Details kennen alle, höchstens die ersten 100, denn jedes braucht eine eigene Abfrage. AWS erlaubt
+  davon 30 je Sekunde für den ganzen Account, deshalb verteilt die App sie.
+- **Rechte anderer Accounts:** Filter und Dead-Letter-Queue eines fremden Abonnements sind meist nicht lesbar. Das steht dann beim Abonnement.
+- **Adressen:** Von einer URL gibt es zusätzlich nur den Host als Namen, weil ihr Pfad geheim sein kann. Kennwörter darin entfernt Go.
+- **Alarme:** Die an das Topic melden, auch zusammengesetzte.
 - **Senden** läuft ohne automatische Wiederholungen des SDK, wie bei SQS.
 - **Name zum Bestätigen:** Der Name des Topics.
 

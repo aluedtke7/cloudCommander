@@ -16,7 +16,7 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "queues" | "parameters" | "secrets" | "dashboards" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "topics" | "queues" | "parameters" | "secrets" | "dashboards" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /**
    * With data, it shows what went into that step and what came out; "" stands for the whole execution.
@@ -38,6 +38,8 @@ export type Route = { stageId: string } & (
   | { view: "instance"; instance: string; name: string }
   /** By its URL. */
   | { view: "queue"; queue: string }
+  /** By its ARN. */
+  | { view: "topic"; topic: string }
   /** By its name. */
   | { view: "parameter"; parameter: string }
   /** Compares the parameters in a folder with those of another stage. */

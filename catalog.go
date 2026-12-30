@@ -14,12 +14,13 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/parameters"
 	"github.com/aluedtke7/cloudCommander/internal/secretsmanager"
+	"github.com/aluedtke7/cloudCommander/internal/sns"
 	"github.com/aluedtke7/cloudCommander/internal/sqs"
 	"github.com/aluedtke7/cloudCommander/internal/stepfunctions"
 )
 
 // resourceSources lets the catalog list what the AWS services know.
-func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, topics *sns.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
 	return map[catalog.Kind]catalog.Source{
 		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
 			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
@@ -53,6 +54,9 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		}),
 		catalog.Secret: source(secrets.Names, func(s secretsmanager.SecretName) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Secret, ID: s.ARN, Name: s.Name}
+		}),
+		catalog.Topic: source(topics.Names, func(t sns.TopicName) catalog.Resource {
+			return catalog.Resource{Kind: catalog.Topic, ID: t.ARN, Name: t.Name}
 		}),
 		catalog.Dashboard: source(boards.List, func(d dashboards.Entry) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Dashboard, ID: d.Name, Name: d.Name}

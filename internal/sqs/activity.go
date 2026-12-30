@@ -106,20 +106,7 @@ func histories(ctx context.Context, client metrics.API, start time.Time, queries
 			Dimensions: []types.Dimension{metrics.Dimension("QueueName", q.queue)},
 		}
 	}
-	answers, err := metrics.Read(ctx, client, start, start.Add(history), all)
-	if err != nil {
-		return nil, err
-	}
-	found := make([][]*float64, len(queries))
-	for i, points := range answers {
-		found[i] = make([]*float64, history/step)
-		for _, p := range points {
-			if k := int(p.At.Sub(start) / step); k >= 0 && k < len(found[i]) {
-				found[i][k] = &p.Value
-			}
-		}
-	}
-	return found, nil
+	return metrics.Histories(ctx, client, start, step, int(history/step), all)
 }
 
 // latest returns the last number of a history, unless it is too old.

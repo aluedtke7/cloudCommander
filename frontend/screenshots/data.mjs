@@ -252,6 +252,39 @@ function queues(stage) {
   ];
 }
 const queueAt = (stage, url) => queues(stage).find((q) => q.url === url) ?? queues(stage)[1];
+
+// SNS
+
+const topicArn = (stage, name) => arn("sns", stage, name);
+const target = (stage, protocol, name, endpoint, rest = {}) => ({ arn: `${topicArn(stage, "x")}:${hex(name, 8)}`, protocol, name, endpoint, pending: false, owner: account(stage), ...rest });
+const toQueue = (stage, name) => target(stage, "sqs", name, arn("sqs", stage, name));
+const toFunction = (stage, name) => target(stage, "lambda", name, functionArn(stage, name));
+const toEmail = (stage, name, pending = false) => target(stage, "email", name, name, { pending });
+const toHost = (stage, name) => target(stage, "https", name, `https://${name}/events`);
+function topics(stage) {
+  const topic = (name, subscriptions, others = null) => ({ arn: topicArn(stage, name), name, fifo: name.endsWith(".fifo"), subscriptions, others });
+  return [
+    topic("customer-changed", [toFunction(stage, "sync-prices"), toHost(stage, "crm.example.com")]), topic("deploy-finished", [toFunction(stage, "check-order")]), topic("image-uploaded", [toQueue(stage, "image-uploads")]),
+    topic("ops-alerts", [toFunction(stage, "check-order"), toEmail(stage, "ops@example.com"), toEmail(stage, "on-call@example.com", true)]),
+    topic("order-events", [toQueue(stage, "orders"), toQueue(stage, "order-metrics"), toFunction(stage, "check-order"), toQueue(stage, "fraud-check"), toHost(stage, "partner.example.com")]),
+    topic("parcel-events.fifo", [toQueue(stage, "parcel-events.fifo")]), topic("payment-events", [toQueue(stage, "payments"), toQueue(stage, "fraud-check")]), topic("price-changed", [], 0), topic("stock-low", [toQueue(stage, "price-updates")]),
+  ];
+}
+const topicLoad = { "customer-changed": 12, "deploy-finished": 0.1, "image-uploaded": 5, "ops-alerts": 0.1, "order-events": 36, "parcel-events.fifo": 27, "payment-events": 18, "price-changed": 7 };
+const published = (name) => curve(name, 36, topicLoad[name] ?? 0, topicLoad[name] ?? 0).map(Math.round);
+const failedDeliveries = (name) => Array.from({ length: 36 }, (_, i) => (name === "order-events" && i > 21 ? 1 + (i % 4) : 0));
+function topicDetails(stage, id) {
+  const topic = topics(stage).find((t) => t.arn === id) ?? topics(stage)[4];
+  const dead = (name, messages) => ({ arn: arn("sqs", stage, name), name, url: queueUrl(stage, name), messages, error: "" });
+  const more = { "order-events": [
+    { filterPolicy: '{"type":["created"]}' }, {}, { filterPolicy: '{"type":["created","shipped"]}' },
+    { filterPolicy: '{"amount":[{"numeric":[">",500]}]}', deadLetter: dead("fraud-check-dead", 0) }, { filterPolicy: '{"partner":["true"]}', deadLetter: dead("partner-dead", 38) },
+  ] }[topic.name] ?? [];
+  return {
+    topic: { arn: topic.arn, name: topic.name, fifo: topic.fifo }, displayName: "", owner: account(stage), kmsKey: "alias/aws/sns", contentDeduplication: false, more: false, alarms: [{ name: "orders-failed-high", state: "OK" }], subscriptionsError: "", alarmsError: "",
+    subscriptions: topic.subscriptions.map((s, i) => ({ ...s, filterPolicy: "", filterScope: "MessageAttributes", raw: false, deadLetter: null, error: "", ...more[i] })),
+  };
+}
 // Task definitions
 
 const families = ["customer-mailing", "invoice-export", "nightly-import", "parcel-packer", "shop-api", "shop-search", "shop-web", "shop-worker", "thumbnail-batch"];
@@ -358,6 +391,7 @@ function resources(stage, kind) {
     case "parameter": return list(parameters(stage).map((p) => p.name), (n) => n);
     case "taskDefinition": return list(families, (n) => n);
     case "secret": return list(secrets(stage).filter((s) => !s.deleted).map((s) => s.name), (n) => secretArn(stage, n));
+    case "topic": return list(topics(stage).map((t) => t.name), (n) => topicArn(stage, n));
     case "queue": return list(queues(stage).map((q) => q.name), (n) => queueUrl(stage, n));
     case "dashboard": return list(["Shop", "Warehouse"], (n) => n);
     case "logGroup": return list(logGroupNames.map(([n]) => n), (n) => n);
@@ -382,6 +416,8 @@ export const routes = {
   repository: (stageId, name = "tools/parcel-packer") => ({ stageId, view: "repository", repository: repository(stageId, name).arn }),
   instances: (stageId) => ({ stageId, view: "instances" }),
   instance: (stageId) => ({ stageId, view: "instance", instance: instances(stageId)[1].id, name: "build-runner-1" }),
+  topics: (stageId) => ({ stageId, view: "topics" }),
+  topic: (stageId, name = "order-events") => ({ stageId, view: "topic", topic: topicArn(stageId, name) }),
   queues: (stageId) => ({ stageId, view: "queues" }),
   queue: (stageId, name = "orders") => ({ stageId, view: "queue", queue: queueUrl(stageId, name) }),
   parameters: (stageId) => ({ stageId, view: "parameters" }),
@@ -509,6 +545,19 @@ const answers = (scene) => ({
     return { uses: name === "billing/db" ? [use("service", "billing-api", "DB_PASSWORD", [2, 2, 2]), use("service", "billing-export", "DB_PASSWORD", [41]), use("function", "send-invoice", "DB_SECRET", [], { atStart: false })] : [], error: "" };
   },
   "secretsmanager.Reveal": () => ({ text: JSON.stringify({ username: "billing_app", password: "made-up", host: "billing.db.example.com", port: 5432 }), binary: false }),
+  "sns.Topics": (stage) => ({ topics: topics(stage), subscriptionsError: "" }),
+  "sns.Filter": () => ({ kinds: [], ...noFilter }),
+  "sns.Numbers": (_, names) => Object.fromEntries(names.map((name) => [name, { published: published(name), failed: failedDeliveries(name) }])),
+  "sns.Details": (stage, id) => topicDetails(stage, id),
+  "sns.Activity": (_, name) => ({ published: published(name), failed: failedDeliveries(name), delivered: published(name).map((n) => Math.round(n * 2.2)), filtered: published(name).map((n) => Math.round(n * 2.7)), start: ago(3 * hour), step: 300 }),
+  // The real answer comes from Go. This one knows as much as the picture needs.
+  "sns.Recipients": (subscriptions, draft) => subscriptions.map(({ filterPolicy }) => {
+    if (!filterPolicy) return { answer: "yes", reason: "", key: "" };
+    const [[key, wanted]] = Object.entries(JSON.parse(filterPolicy));
+    const value = draft.attributes.find((a) => a.name === key)?.value;
+    if (value === undefined) return { answer: "no", reason: "missing", key };
+    return wanted.includes(value) ? { answer: "yes", reason: "", key: "" } : { answer: "no", reason: "different", key };
+  }),
   "sqs.Queues": (stage) => ({ queues: queues(stage), consumersError: "" }),
   "sqs.Filter": () => ({ kinds: [], ...noFilter }),
   "sqs.Names": (stage) => queues(stage).map(({ url, name }) => ({ url, name })),

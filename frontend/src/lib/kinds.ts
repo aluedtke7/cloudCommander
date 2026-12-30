@@ -24,6 +24,8 @@ export function kindOfResource({ kind, parent }: Resource): string {
       return t("kind.queue");
     case Kind.Parameter:
       return t("kind.parameter");
+    case Kind.Topic:
+      return t("kind.topic");
     case Kind.Secret:
       return "Secret";
     case Kind.Dashboard:

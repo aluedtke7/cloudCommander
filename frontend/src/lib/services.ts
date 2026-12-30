@@ -10,6 +10,7 @@ export const services = [
   { service: "lambda", view: "functions", label: "Lambda", kind: Kind.Function, closed: true },
   { service: "parameters", view: "parameters", label: "Parameter Store", kind: Kind.Parameter, closed: true },
   { service: "secrets", view: "secrets", label: "Secrets Manager", kind: Kind.Secret, closed: true },
+  { service: "sns", view: "topics", label: "SNS", kind: Kind.Topic, closed: true },
   { service: "sqs", view: "queues", label: "SQS", kind: Kind.Queue, closed: true },
   { service: "stepfunctions", view: "stateMachines", label: "Step Functions", kind: Kind.StateMachine, closed: false },
 ] as const;

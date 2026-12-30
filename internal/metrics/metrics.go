@@ -75,6 +75,26 @@ func Read(ctx context.Context, client API, start, end time.Time, queries []Query
 	return answers, nil
 }
 
+// Histories returns count numbers for every query, one per step from start on,
+// oldest first. They are nil for steps without a number. The periods of the
+// queries must be the step.
+func Histories(ctx context.Context, client API, start time.Time, step time.Duration, count int, queries []Query) ([][]*float64, error) {
+	answers, err := Read(ctx, client, start, start.Add(time.Duration(count)*step), queries)
+	if err != nil {
+		return nil, err
+	}
+	found := make([][]*float64, len(queries))
+	for i, points := range answers {
+		found[i] = make([]*float64, count)
+		for _, p := range points {
+			if k := int(p.At.Sub(start) / step); k >= 0 && k < count {
+				found[i][k] = &p.Value
+			}
+		}
+	}
+	return found, nil
+}
+
 // about names what a query is about.
 func about(q Query) string {
 	if len(q.Dimensions) == 0 {

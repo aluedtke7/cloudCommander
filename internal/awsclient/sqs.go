@@ -10,6 +10,7 @@ import (
 // SQS has what the app uses of SQS.
 type SQS struct {
 	listQueues                   call[sqs.ListQueuesInput, sqs.ListQueuesOutput, sqs.Options]
+	getQueueUrl                  call[sqs.GetQueueUrlInput, sqs.GetQueueUrlOutput, sqs.Options]
 	getQueueAttributes           call[sqs.GetQueueAttributesInput, sqs.GetQueueAttributesOutput, sqs.Options]
 	listDeadLetterSourceQueues   call[sqs.ListDeadLetterSourceQueuesInput, sqs.ListDeadLetterSourceQueuesOutput, sqs.Options]
 	receiveMessage               call[sqs.ReceiveMessageInput, sqs.ReceiveMessageOutput, sqs.Options]
@@ -27,6 +28,7 @@ func NewSQS(config aws.Config) SQS {
 	client := sqs.NewFromConfig(config)
 	return SQS{
 		listQueues:                   client.ListQueues,
+		getQueueUrl:                  client.GetQueueUrl,
 		getQueueAttributes:           client.GetQueueAttributes,
 		listDeadLetterSourceQueues:   client.ListDeadLetterSourceQueues,
 		receiveMessage:               client.ReceiveMessage,
@@ -42,6 +44,10 @@ func NewSQS(config aws.Config) SQS {
 
 func (c SQS) ListQueues(ctx context.Context, in *sqs.ListQueuesInput, options ...func(*sqs.Options)) (*sqs.ListQueuesOutput, error) {
 	return c.listQueues(ctx, in, options...)
+}
+
+func (c SQS) GetQueueUrl(ctx context.Context, in *sqs.GetQueueUrlInput, options ...func(*sqs.Options)) (*sqs.GetQueueUrlOutput, error) {
+	return c.getQueueUrl(ctx, in, options...)
 }
 
 func (c SQS) GetQueueAttributes(ctx context.Context, in *sqs.GetQueueAttributesInput, options ...func(*sqs.Options)) (*sqs.GetQueueAttributesOutput, error) {
