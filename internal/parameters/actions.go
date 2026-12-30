@@ -91,9 +91,11 @@ func (s *Service) Delete(ctx context.Context, stageID, name, typed string) error
 }
 
 func reveal(ctx context.Context, client ssmAPI, name string, number int64) (string, error) {
-	out, err := client.GetParameter(ctx, &ssm.GetParameterInput{Name: aws.String(fmt.Sprintf("%s:%d", name, number)), WithDecryption: aws.Bool(true)})
+	out, err := client.GetParameter(ctx, &ssm.GetParameterInput{Name: aws.String(versionName(name, number)), WithDecryption: aws.Bool(true)})
 	if err != nil {
 		return "", err
 	}
 	return aws.ToString(out.Parameter.Value), nil
 }
+
+func versionName(name string, number int64) string { return fmt.Sprintf("%s:%d", name, number) }

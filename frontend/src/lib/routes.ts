@@ -1,11 +1,11 @@
 import { Kind, type Resource } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/catalog";
-import { executionName, nameOf, path, repositoryName } from "./format";
+import { executionName, nameOf, path, repositoryName, secretName } from "./format";
 import type { IconName } from "./Icon.svelte";
 import type { Route } from "./navigation.svelte";
 import { ownNames } from "./ownNames.svelte";
 
 /** The services with views of their own, in the order in which the search shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sqs", "parameters", "dashboards", "logs"] as const;
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -39,6 +39,9 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "parameter":
     case "parameterComparison":
       return "parameters";
+    case "secrets":
+    case "secret":
+      return "secrets";
     case "dashboards":
     case "dashboard":
       return "dashboards";
@@ -70,6 +73,8 @@ export function titleOf(route: Route): string {
       return "SQS";
     case "parameters":
       return "Parameter Store";
+    case "secrets":
+      return "Secrets Manager";
     case "dashboards":
       return "Dashboards";
     case "logGroups":
@@ -96,6 +101,8 @@ export function titleOf(route: Route): string {
       return nameOf(route.queue);
     case "parameter":
       return route.parameter;
+    case "secret":
+      return secretName(route.secret);
     case "parameterComparison":
       return route.folder;
     case "dashboard":
@@ -113,7 +120,7 @@ export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
   if (route.view === "ownDashboard") return "dashboard";
   if (route.view === "taskDefinitions" || route.view === "taskDefinition" || route.view === "definitionRevisions") return "document";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sqs: "queue", parameters: "parameter", dashboards: "dashboard", logs: "lines" } as const;
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
@@ -137,6 +144,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "queue", queue: id };
     case Kind.Parameter:
       return { stageId, view: "parameter", parameter: id };
+    case Kind.Secret:
+      return { stageId, view: "secret", secret: id };
     case Kind.Dashboard:
       return { stageId, view: "dashboard", dashboard: id };
     case Kind.LogGroup:
@@ -167,6 +176,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Queue, id: route.queue, name: nameOf(route.queue), parent: "" };
     case "parameter":
       return { kind: Kind.Parameter, id: route.parameter, name: route.parameter, parent: "" };
+    case "secret":
+      return { kind: Kind.Secret, id: route.secret, name: secretName(route.secret), parent: "" };
     case "dashboard":
       return { kind: Kind.Dashboard, id: route.dashboard, name: route.dashboard, parent: "" };
     case "logGroup":
@@ -192,6 +203,7 @@ const fields: Record<Route["view"], string[]> = {
   instances: [],
   queues: [],
   parameters: [],
+  secrets: [],
   dashboards: [],
   logGroups: [],
   executions: ["stateMachine"],
@@ -206,6 +218,7 @@ const fields: Record<Route["view"], string[]> = {
   instance: ["instance", "name"],
   queue: ["queue"],
   parameter: ["parameter"],
+  secret: ["secret"],
   parameterComparison: ["folder", "other"],
   dashboard: ["dashboard"],
   ownDashboard: ["dashboard"],

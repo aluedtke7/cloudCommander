@@ -17,6 +17,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
 	"github.com/aws/smithy-go"
+
+	"github.com/aluedtke7/cloudCommander/internal/uses"
 )
 
 const (
@@ -34,7 +36,7 @@ type fakeAWS struct {
 	tags       map[string][]types.Tag
 	denied     map[string]error // by call, or by call and name of the parameter
 	other      *fakeAWS         // the stage "other"
-	sources    []ReferenceSource
+	references []uses.Reference // what the only source finds
 
 	// meanwhile happens after the parameters have been described.
 	meanwhile func()
@@ -112,10 +114,11 @@ func (f *fakeAWS) GetParameter(_ context.Context, in *ssm.GetParameterInput, _ .
 	if err := f.denied["GetParameter"]; err != nil {
 		return nil, err
 	}
-	name, selector, _ := strings.Cut(*in.Name, ":")
-	for _, v := range f.parameters[name] {
-		if strconv.FormatInt(v.Version, 10) == selector {
-			return &ssm.GetParameterOutput{Parameter: &types.Parameter{Value: value(v, in.WithDecryption)}}, nil
+	name, selector, chosen := strings.Cut(*in.Name, ":")
+	versions := f.parameters[name]
+	for i, v := range versions {
+		if strconv.FormatInt(v.Version, 10) == selector || !chosen && i == len(versions)-1 {
+			return &ssm.GetParameterOutput{Parameter: &types.Parameter{Value: value(v, in.WithDecryption), Type: v.Type, Version: v.Version}}, nil
 		}
 	}
 	return nil, &types.ParameterVersionNotFound{}
@@ -163,7 +166,7 @@ func newFixture(t *testing.T) (*Service, *fakeAWS) {
 			return f.other, nil
 		}
 		return f, nil
-	}, allow, f.sources, filepath.Join(t.TempDir(), "filters.json"))
+	}, allow, []uses.Source{f.find}, filepath.Join(t.TempDir(), "filters.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,5 +375,26 @@ func TestFilter(t *testing.T) {
 	}
 	if got := s.Filter("prod"); got.Search != "" {
 		t.Errorf("the filter of another stage is %+v", got)
+	}
+}
+
+func TestContent(t *testing.T) {
+	s, f := newFixture(t)
+	f.set("/key", types.ParameterTypeSecureString, "old")
+	f.set("/key", types.ParameterTypeSecureString, "new")
+	f.set("/size", types.ParameterTypeString, "40")
+	for _, test := range []struct {
+		name   string
+		number int64
+		want   Content
+	}{
+		{"/key", 0, Content{"new", true, 2}}, {"/key", 1, Content{"old", true, 1}}, {"/size", 0, Content{"40", false, 1}},
+	} {
+		if got, err := s.Content(t.Context(), "dev", test.name, test.number); err != nil || got != test.want {
+			t.Errorf("Content of %s:%d = %+v, %v, want %+v", test.name, test.number, got, err, test.want)
+		}
+	}
+	if _, err := s.Content(t.Context(), "dev", "/gone", 0); err == nil {
+		t.Error("no error for a parameter that does not exist")
 	}
 }

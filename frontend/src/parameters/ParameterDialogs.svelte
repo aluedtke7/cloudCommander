@@ -6,7 +6,7 @@
   import { t } from "../lib/preferences.svelte";
   import Warning from "../lib/Warning.svelte";
   import { breaksJson, withLineBreaksOf } from "./edit";
-  import type { Users } from "./uses";
+  import type { Users } from "../uses/uses";
 
   /** Asks before a parameter is changed or deleted. */
   let {

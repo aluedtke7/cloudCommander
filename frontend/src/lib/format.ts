@@ -59,6 +59,11 @@ export function executionName(arn: string): string {
   return `${machine} / ${shortName(name)}`;
 }
 
+/** Names a secret. AWS adds a hyphen and six characters to the name in the ARN. */
+export function secretName(arn: string): string {
+  return arn.slice(arn.indexOf(":secret:") + ":secret:".length).replace(/-[A-Za-z0-9]{6}$/, "");
+}
+
 /** Names an ECS task briefly. */
 export function taskName(arn: string): string {
   return `Task ${nameOf(arn).slice(0, 8)}`;

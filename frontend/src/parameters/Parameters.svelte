@@ -17,7 +17,7 @@
   import { signedInStages, stages } from "../lib/stages.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
-  import { changes, listPause } from "./changes.svelte";
+  import { changes } from "./changes.svelte";
   import { filterOf } from "./filter";
   import { isOfKind, matches, treeRows } from "./parameters";
 
@@ -33,7 +33,7 @@
   const filter = filterOf(stage.id);
   const list = new Polled(
     () => Service.Parameters(stage.id),
-    listPause,
+    () => changes.listPause(),
   );
   untrack(() => {
     filter.load();

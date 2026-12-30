@@ -1,7 +1,7 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
-EC2, SQS, Parameter Store, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+EC2, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
 stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
@@ -19,6 +19,7 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
   - [EC2](#ec2)
   - [SQS](#sqs)
   - [Parameter Store](#parameter-store)
+  - [Secrets Manager](#secrets-manager)
   - [Dashboards](#dashboards)
   - [CloudWatch Logs](#cloudwatch-logs)
   - [Search and favourites](#search-and-favourites)
@@ -111,6 +112,7 @@ receive, send and delete messages, purge a queue, and move messages back from th
 Parameters in folders or as a flat list, with their values, which the search finds too. The details show the earlier
 versions, and which ECS services and Lambda functions use the parameter. If tasks still run with an old value, you see
 it and can redeploy their service. You can change the value, restore an earlier version and delete the parameter. Secret values stay hidden until you ask for one, and hide again after a minute.
+The context menu shows a value in a window, with JSON in a readable form.
 
 ![Folders with parameters, and next to them the value of one and what uses it](screenshots/parameters.png)
 
@@ -119,6 +121,21 @@ stage, such as `/dev/orders` and `/prod/orders`, enter its name in the settings 
 compared without showing them.
 
 ![Parameters of DEV and PROD in one table, with those that differ or are missing](screenshots/parameter-comparison.png)
+
+### Secrets Manager
+
+Secrets with their rotation and when somebody has read them last, so overdue rotations and forgotten secrets stand out.
+The details show the versions, and whether a rotation has stopped halfway. A value stays hidden until you ask for it, and
+hides again after a minute. Passwords and other fields that may be confidential are uncovered one by one.
+The context menu shows the whole content in a window, with JSON in a readable form.
+
+You also see which ECS services and Lambda functions use the secret, and which tasks still run with an old value. If a
+rotation is overdue or has stopped, one click takes you to the log of the function that rotates.
+
+You can change the value, start a rotation, and mark a secret for deletion or take that back. When you change single
+fields, the others stay hidden and as they are.
+
+![List of secrets, and next to it the uncovered fields of one and what uses it](screenshots/secrets.png)
 
 ### Dashboards
 
@@ -244,7 +261,8 @@ The app needs these IAM permissions to read:
 | ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
-| Parameter Store | `ssm:DescribeParameters`, `ssm:GetParameters`, `ssm:GetParameterHistory`, `ssm:ListTagsForResource`, and `ssm:GetParameter` to show a secret value |
+| Parameter Store | `ssm:DescribeParameters`, `ssm:GetParameters`, `ssm:GetParameterHistory`, `ssm:ListTagsForResource`, and `ssm:GetParameter` to show a secret value, or any value in a window |
+| Secrets Manager | `secretsmanager:ListSecrets`, `secretsmanager:DescribeSecret`, `secretsmanager:ListSecretVersionIds`, `secretsmanager:GetSecretValue` to show a value or change single fields, and to change something `secretsmanager:PutSecretValue`, `secretsmanager:RotateSecret`, `secretsmanager:DeleteSecret` and `secretsmanager:RestoreSecret` |
 | Dashboards | `cloudwatch:ListDashboards`, `cloudwatch:GetDashboard`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, `logs:StartQuery`, `logs:GetQueryResults`, `logs:StopQuery`, `logs:FilterLogEvents` |
 | CloudWatch Logs | `logs:GetLogEvents`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams` |
 | Numbers of a service | `cloudwatch:GetMetricData`, `application-autoscaling:DescribeScalableTargets`, `elasticloadbalancing:DescribeTargetHealth` |
@@ -256,7 +274,8 @@ Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPo
 Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.
-Of the permissions for the Parameter Store, only `ssm:DescribeParameters` is needed to list the parameters. Without the others, only these parts are missing. To tell what uses a parameter, the app needs the permissions to read ECS and `lambda:ListFunctions`. Task definitions and functions come with their environment variables. For this, the app only keeps those that look like the name of a parameter, in memory and not on disk. To show or compare secret values that are encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
+Of the permissions for the Parameter Store, only `ssm:DescribeParameters` is needed to list the parameters. Without the others, only these parts are missing. To tell what uses a parameter or a secret, the app needs the permissions to read ECS and `lambda:ListFunctions`. Task definitions and functions come with their environment variables. For this, the app only keeps those that look like the name of a parameter, or are the name or the ARN of a secret, in memory and not on disk. To show or compare secret values that are encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
+Of the permissions for the Secrets Manager, `secretsmanager:ListSecrets` is needed for the list and `secretsmanager:DescribeSecret` for the details. Without `secretsmanager:ListSecretVersionIds`, only the dates of the versions are missing. To open the log of a rotation, the app needs `lambda:GetFunctionConfiguration`. To show a value that is encrypted with your own KMS key, `kms:Decrypt` for that key is needed too, and to change it `kms:GenerateDataKey`. To start a rotation, you also need `lambda:InvokeFunction` for the function that rotates.
 Your own dashboards only need the permissions for what their tiles show. AWS charges for the numbers of CloudWatch that dashboards ask for, and for the data that a query of Logs Insights scans. The app asks for numbers every 5 minutes while you look at them, and runs a query when you open its dashboard or change the period, once it is on the screen, and again when you click on its button.
 To tell which stage runs an image, the app also needs `lambda:GetFunction` for functions made of a container image, and the permissions for ECS. The answer to `lambda:GetFunction` includes the environment variables of a function. The app does not use or store them.
 

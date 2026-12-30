@@ -16,7 +16,7 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "queues" | "parameters" | "dashboards" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "queues" | "parameters" | "secrets" | "dashboards" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /**
    * With data, it shows what went into that step and what came out; "" stands for the whole execution.
@@ -42,6 +42,8 @@ export type Route = { stageId: string } & (
   | { view: "parameter"; parameter: string }
   /** Compares the parameters in a folder with those of another stage. */
   | { view: "parameterComparison"; folder: string; other: string }
+  /** By its ARN. */
+  | { view: "secret"; secret: string }
   /** A dashboard of CloudWatch, by its name. */
   | { view: "dashboard"; dashboard: string }
   /** A dashboard of the user, by its ID. It belongs to no stage, so stageId is empty. */

@@ -119,3 +119,28 @@ func (s *Service) Reveal(ctx context.Context, stageID, name string, number int64
 	}
 	return reveal(ctx, client, name, number)
 }
+
+// Content is the value of a version, whether it is secret or not.
+type Content struct {
+	Text   string `json:"text"`
+	Secret bool   `json:"secret"`
+	Number int64  `json:"number"`
+}
+
+// Content returns the value of a version, or with 0 that of the current one. As
+// with Reveal, the app calls it only if the user asks for the value.
+func (s *Service) Content(ctx context.Context, stageID, name string, number int64) (Content, error) {
+	client, err := s.client(stageID)
+	if err != nil {
+		return Content{}, err
+	}
+	if number != 0 {
+		name = versionName(name, number)
+	}
+	out, err := client.GetParameter(ctx, &ssm.GetParameterInput{Name: &name, WithDecryption: aws.Bool(true)})
+	if err != nil {
+		return Content{}, err
+	}
+	p := out.Parameter
+	return Content{Text: aws.ToString(p.Value), Secret: p.Type == types.ParameterTypeSecureString, Number: p.Version}, nil
+}

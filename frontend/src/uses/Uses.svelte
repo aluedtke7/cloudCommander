@@ -1,8 +1,9 @@
 <script lang="ts">
+  import type { CancellablePromise } from "@wailsio/runtime";
   import { onDestroy, untrack } from "svelte";
   import { Service as Containers, type ServiceDetail } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/ecs";
-  import { Service, UseKind, type Details, type Use } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/parameters";
   import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { Kind, type TaskStart, type Use, type Uses } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/uses";
   import RedeployDialog from "../ecs/RedeployDialog.svelte";
   import { nameOf } from "../lib/format";
   import Icon, { type IconName } from "../lib/Icon.svelte";
@@ -14,13 +15,25 @@
   import Problem from "../lib/Problem.svelte";
   import Warning from "../lib/Warning.svelte";
   import { usePane } from "../lib/workspace.svelte";
-  import { taskGroups, usersOf, type TaskGroup, type Users } from "./uses";
+  import { usersOf, type TaskGroup, type Users } from "./uses";
 
-  /** Shows what uses a parameter, and which tasks still have an old value. */
-  let { stage, details }: { stage: Stage; details: Details } = $props();
+  /** Shows what uses a parameter or a secret, and which tasks still have an old value. */
+  let {
+    stage,
+    load,
+    groupsOf,
+    canRedeploy = true,
+  }: {
+    stage: Stage;
+    /** Asks AWS. With fresh, whatever is known. */
+    load: (fresh: boolean) => CancellablePromise<Uses>;
+    /** Tells which values tasks got when they were started. */
+    groupsOf: (tasks: TaskStart[]) => TaskGroup[];
+    /** Whether new tasks could start at all. */
+    canRedeploy?: boolean;
+  } = $props();
 
   const { navigation } = usePane();
-  const parameter = $derived(details.parameter);
 
   /** While a deployment replaces the tasks, looking again soon is worth it. */
   const deploymentTime = 10 * 60_000;
@@ -28,7 +41,7 @@
   const isDeploying = () => Date.now() - deployed < deploymentTime;
   let fresh = false;
   const uses = new Polled(
-    () => Service.Uses(stage.id, parameter.name, details.arn, fresh || isDeploying()),
+    () => load(fresh || isDeploying()),
     () => (isDeploying() ? 15_000 : 300_000),
   );
   untrack(() => uses.refresh());
@@ -38,7 +51,7 @@
     service.cancel();
   });
 
-  /** Who is affected if the parameter gets a new value, or is deleted. */
+  /** Who is affected if the setting gets a new value, or is deleted. */
   export function users(deletion: boolean): Users {
     return usersOf(uses.value, deletion);
   }
@@ -51,22 +64,23 @@
   }
 
   const rows = $derived(
-    (uses.value?.uses ?? []).map((use) => ({ use, groups: use.atStart && !use.selector ? taskGroups(use.tasks ?? [], parameter, details.versions ?? []) : [] })),
+    (uses.value?.uses ?? []).map((use) => ({ use, groups: use.atStart && !use.selector ? groupsOf(use.tasks ?? []) : [] })),
   );
   const outdated = $derived(new Set(rows.filter((row) => isOutdated(row.groups)).map((row) => row.use.name)));
   const isOutdated = (groups: TaskGroup[]) => groups.some((g) => g.state === "old");
 
-  const icons: Record<string, IconName> = { [UseKind.UseService]: "box", [UseKind.UseTask]: "box", [UseKind.UseFunction]: "lambda" };
+  const icons: Record<string, IconName> = { [Kind.Service]: "box", [Kind.Task]: "box", [Kind.Function]: "lambda" };
   const keyOf = ({ kind, arn, name, cluster, selector, atStart }: Use) => [kind, arn, name, cluster, selector, atStart].join("|");
 
   function routeOf({ kind, arn, cluster }: Use): Route {
-    if (kind === UseKind.UseFunction) return { stageId: stage.id, view: "function", function: arn };
-    if (kind === UseKind.UseService) return { stageId: stage.id, view: "service", cluster, service: arn };
+    if (kind === Kind.Function) return { stageId: stage.id, view: "function", function: arn };
+    if (kind === Kind.Service) return { stageId: stage.id, view: "service", cluster, service: arn };
     return { stageId: stage.id, view: "cluster", cluster };
   }
 
   function textOf({ state, number: version, count }: TaskGroup): string {
     if (state === "unclear") return t("uses.tasks.unclear", { count: number(count) });
+    if (version === undefined && state === "current") return t("uses.tasks.current", { count: number(count) });
     if (version === undefined) return t("uses.tasks.older", { count: number(count) });
     return t("uses.tasks", { count: number(count), version: number(version) });
   }
@@ -124,7 +138,7 @@
                   {:else}
                     <span class="muted">{t("uses.tasks.none")}</span>
                   {/each}
-                  {#if use.kind === UseKind.UseService && isOutdated(groups) && stage.protection !== Protection.ProtectionReadOnly}
+                  {#if use.kind === Kind.Service && canRedeploy && isOutdated(groups) && stage.protection !== Protection.ProtectionReadOnly}
                     <button type="button" class="link" disabled={service.loading} onclick={() => redeploy(use)}>{t("uses.redeploy")}</button>
                   {/if}
                 {/if}

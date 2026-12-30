@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bytes, roleOf, accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName, milliseconds, repositoryName } from "./format";
+import { secretName, bytes, roleOf, accountId, duration, errorText, executionName, hoursAndMinutes, localInput, nameOf, path, shortName, taskName, milliseconds, repositoryName } from "./format";
 import { regionOptions } from "./regions";
 
 test("groups account IDs", () => {
@@ -74,4 +74,9 @@ test("writes very short durations in milliseconds", () => {
 
 test("keeps the slashes in the name of a repository", () => {
   expect(repositoryName("arn:aws:ecr:eu-central-1:111122223333:repository/base/python")).toBe("base/python");
+});
+
+test("names secrets without what AWS adds", () => {
+  const arn = "arn:aws:secretsmanager:eu-central-1:111122223333:secret:";
+  expect(["orders/db-AbC123", "api-token-x9Y8z7", "a-secret-Qwerty"].map((s) => secretName(arn + s))).toEqual(["orders/db", "api-token", "a-secret"]);
 });

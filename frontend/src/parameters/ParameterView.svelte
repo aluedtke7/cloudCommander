@@ -4,20 +4,23 @@
   import { Service, type Version } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/parameters";
   import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
+  import { contentMenu } from "../lib/contentMenu.svelte";
   import { dateTime, roleOf } from "../lib/format";
   import Icon from "../lib/Icon.svelte";
   import { number } from "../lib/localized";
   import { Polled } from "../lib/polled.svelte";
   import { preferences, t } from "../lib/preferences.svelte";
   import Problem from "../lib/Problem.svelte";
+  import { Revealed } from "../lib/revealed.svelte";
   import { resourceOf } from "../lib/routes";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
+  import Uses from "../uses/Uses.svelte";
+  import { usersOf } from "../uses/uses";
   import { changes } from "./changes.svelte";
+  import { parameterContent } from "./content";
   import ParameterDialogs from "./ParameterDialogs.svelte";
-  import { Revealed } from "./revealed.svelte";
-  import Uses from "./Uses.svelte";
-  import { usersOf } from "./uses";
+  import { taskGroups } from "./uses";
 
   const { navigation } = usePane();
   let { stage, name }: { stage: Stage; name: string } = $props();
@@ -27,7 +30,7 @@
     () => Service.Details(stage.id, name),
     () => changes.pause(false),
   );
-  const revealed = new Revealed();
+  const revealed = new Revealed<number, string>();
   untrack(() => details.refresh());
   onDestroy(() => {
     details.stop();
@@ -77,6 +80,18 @@
     revealed.show(version, Service.Reveal(stage.id, name, version));
   }
 
+  let valuePanel = $state<HTMLElement>();
+  /** Chooses the menu for the version below the pointer, or else for the current one. */
+  function offerMenu(e: MouseEvent & { currentTarget: HTMLElement }) {
+    const at = e.target as Element;
+    // A dialog has fields to type in, and their usual menu can paste.
+    if (at.closest("dialog")) return e.currentTarget.style.removeProperty("--custom-contextmenu");
+    const row = at.closest<HTMLElement>("[data-version]")?.dataset.version;
+    const version = (row && d?.versions?.find((v) => v.number === Number(row))) || p;
+    const onValue = !!row || !!valuePanel?.contains(at);
+    contentMenu.offer(e, version && !deleted ? parameterContent(stage.id, name, version.number) : undefined, version && onValue ? valueOf(version) : undefined);
+  }
+
   let copied = $state("");
   async function copy(text: string) {
     await Clipboard.SetText(text);
@@ -84,7 +99,9 @@
   }
 </script>
 
-<div class="view">
+<!-- The button above the value opens the same window for the keyboard. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="view" onmousedown={contentMenu.rememberSelection} oncontextmenu={offerMenu}>
   <ViewHeader {stage} title={name} resource={resourceOf({ stageId: stage.id, view: "parameter", parameter: name })}>
     {#snippet actions()}
       {#if p && changeable && !deleted}
@@ -101,11 +118,12 @@
     {#if details.error}<Problem error={details.error} retry={() => details.refresh()} />{/if}
     {#if revealed.error}<Problem error={revealed.error} title={t("parameter.show.failed")} retry={() => reveal(asked)} />{/if}
     {#if d && p}
-      <div class="panel">
+      <div class="panel" bind:this={valuePanel}>
         <div class="bar">
           <strong>{t("parameter.value")}</strong>
           <span class="muted">{t("parameter.version.of", { number: number(p.number) })} · {p.type}{#if p.secret && value !== undefined}, {t("parameter.hides", { seconds: number(revealed.left) })}{/if}</span>
           <span class="space"></span>
+          <Button aria-label={t("menu.showContent")} title={t("menu.showContent")} onclick={() => (contentMenu.opened = parameterContent(stage.id, name, p.number))}><Icon name="document" /></Button>
           {#if value !== undefined}<Button onclick={() => copy(value)}>{t(copied === value ? "parameter.copied" : "parameter.copy")}</Button>{/if}
           {#if p.secret}
             {#if value === undefined}
@@ -123,7 +141,12 @@
           <p class="muted" title={d.valueError}>{t("service.unreadable")}{#if d.valueError}: {d.valueError}{/if}</p>
         {/if}
       </div>
-      <Uses bind:this={uses} {stage} details={d} />
+      <Uses
+        bind:this={uses}
+        {stage}
+        load={(fresh) => Service.Uses(stage.id, p.name, d.arn, fresh)}
+        groupsOf={(tasks) => taskGroups(tasks, p, d.versions ?? [])}
+      />
       <div class="panel">
         <div class="bar">
           <strong>{t("parameter.history")}</strong>
@@ -146,7 +169,7 @@
               <tbody>
                 {#each d.versions ?? [] as v (v.number)}
                   {const text = $derived(valueOf(v))}
-                  <tr>
+                  <tr data-version={v.number}>
                     <td>{number(v.number)}{#if v.number === p.number}&nbsp;<span class="muted">{t("parameter.current")}</span>{/if}</td>
                     <td title={text}>
                       {#if text !== undefined}

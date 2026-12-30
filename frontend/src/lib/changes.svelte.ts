@@ -17,6 +17,14 @@ export class Changes {
     return Date.now() - this.#latest < settling;
   }
 
+  /**
+   * How long a list waits before it looks again. A list needs many calls, and everybody
+   * in the account shares those that AWS allows. Only after a change, it hurries.
+   */
+  listPause(): number {
+    return this.settling ? 20_000 : 300_000;
+  }
+
   /** How long to wait before looking again. It is shorter while something changes, or should have changed. */
   pause(isChanging: boolean): number {
     if (this.settling) return 5_000;

@@ -9,7 +9,11 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecs/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/uses"
 )
+
+var paths = uses.Names{Key: "paths", Is: func(value string) bool { return strings.HasPrefix(value, "/") }}
 
 func TestReferences(t *testing.T) {
 	s, f := newFixture(t)
@@ -24,10 +28,18 @@ func TestReferences(t *testing.T) {
 		LogConfiguration: &types.LogConfiguration{SecretOptions: []types.Secret{secret("token", "/logs/token")}},
 	}
 	f.definitions = map[string]*types.TaskDefinition{
-		"api:8":    {ContainerDefinitions: []types.ContainerDefinition{container, container}},
-		"api:7":    {ContainerDefinitions: []types.ContainerDefinition{{Secrets: []types.Secret{secret("POOL", "/orders/old")}}}},
-		"idle:1":   {ContainerDefinitions: []types.ContainerDefinition{{Secrets: []types.Secret{secret("KEY", "/idle")}}}},
-		"export:3": {ContainerDefinitions: []types.ContainerDefinition{{Secrets: []types.Secret{secret("KEY", "/export")}}}},
+		"api:8":  {ContainerDefinitions: []types.ContainerDefinition{container, container}},
+		"api:7":  {ContainerDefinitions: []types.ContainerDefinition{{Secrets: []types.Secret{secret("POOL", "/orders/old")}}}},
+		"idle:1": {ContainerDefinitions: []types.ContainerDefinition{{Secrets: []types.Secret{secret("KEY", "/idle")}}}},
+		"export:3": {
+			ContainerDefinitions: []types.ContainerDefinition{{
+				Secrets:               []types.Secret{secret("KEY", "/export")},
+				RepositoryCredentials: &types.RepositoryCredentials{CredentialsParameter: aws.String("registry/login")},
+			}},
+			Volumes: []types.Volume{{FsxWindowsFileServerVolumeConfiguration: &types.FSxWindowsFileServerVolumeConfiguration{
+				AuthorizationConfig: &types.FSxWindowsFileServerAuthorizationConfig{CredentialsParameter: aws.String("volume/login")},
+			}}, {}},
+		},
 	}
 	service := func(name, definition string) types.Service {
 		return types.Service{ServiceArn: aws.String(arnPrefix + "service/main/" + name), ServiceName: &name, TaskDefinition: aws.String(arnPrefix + "task-definition/" + definition)}
@@ -46,16 +58,18 @@ func TestReferences(t *testing.T) {
 	}
 	f.stopped = []types.Task{task("5", "service:api", "gone:1", start, &later)}
 
-	got, err := s.References(t.Context(), "dev", func(value string) bool { return strings.HasPrefix(value, "/") })
-	api, first := arnPrefix+"service/main/api", TaskStart{start, &later}
-	both := []TaskStart{first, {later, nil}}
-	want := []Reference{
-		{clusterARN, api, "api", "api:8", "", "/logs/token", true, both},
-		{clusterARN, api, "api", "api:8", "PARAM", "/orders/flags", false, both},
-		{clusterARN, api, "api", "api:7", "POOL", "/orders/old", true, []TaskStart{first}},
-		{clusterARN, api, "api", "api:8", "POOL", "/orders/pool", true, both},
-		{clusterARN, "", "export", "export:3", "KEY", "/export", true, []TaskStart{first}},
-		{clusterARN, arnPrefix + "service/main/idle", "idle", "idle:1", "KEY", "/idle", true, nil},
+	got, err := s.References(t.Context(), "dev", paths)
+	api, first := arnPrefix+"service/main/api", uses.TaskStart{Created: start, Started: &later}
+	both := []uses.TaskStart{first, {Created: later}}
+	want := []uses.Reference{
+		{Kind: uses.Service, ARN: api, Name: "api", Cluster: clusterARN, Definition: "api:8", Variable: "", Value: "/logs/token", AtStart: true, Tasks: both},
+		{Kind: uses.Service, ARN: api, Name: "api", Cluster: clusterARN, Definition: "api:8", Variable: "PARAM", Value: "/orders/flags", AtStart: false, Tasks: both},
+		{Kind: uses.Service, ARN: api, Name: "api", Cluster: clusterARN, Definition: "api:7", Variable: "POOL", Value: "/orders/old", AtStart: true, Tasks: []uses.TaskStart{first}},
+		{Kind: uses.Service, ARN: api, Name: "api", Cluster: clusterARN, Definition: "api:8", Variable: "POOL", Value: "/orders/pool", AtStart: true, Tasks: both},
+		{Kind: uses.Task, Name: "export", Cluster: clusterARN, Definition: "export:3", Value: "registry/login", AtStart: true, Registry: true, Tasks: []uses.TaskStart{first}},
+		{Kind: uses.Task, Name: "export", Cluster: clusterARN, Definition: "export:3", Value: "volume/login", AtStart: true, Tasks: []uses.TaskStart{first}},
+		{Kind: uses.Task, ARN: "", Name: "export", Cluster: clusterARN, Definition: "export:3", Variable: "KEY", Value: "/export", AtStart: true, Tasks: []uses.TaskStart{first}},
+		{Kind: uses.Service, ARN: arnPrefix + "service/main/idle", Name: "idle", Cluster: clusterARN, Definition: "idle:1", Variable: "KEY", Value: "/idle", AtStart: true, Tasks: nil},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("References =\n%+v, %v, want\n%+v", got, err, want)
@@ -66,18 +80,25 @@ func TestReferences(t *testing.T) {
 		t.Errorf("%d task definitions with their variables are remembered", len(s.definitions))
 	}
 	described := f.calls["DescribeTaskDefinition"]
-	if again, err := s.References(t.Context(), "dev", nil); err != nil || !reflect.DeepEqual(again, want) || f.calls["DescribeTaskDefinition"] != described {
+	if again, err := s.References(t.Context(), "dev", paths); err != nil || !reflect.DeepEqual(again, want) || f.calls["DescribeTaskDefinition"] != described {
 		t.Errorf("the second time: %+v, %v, %d descriptions after %d", again, err, f.calls["DescribeTaskDefinition"], described)
+	}
+
+	// Other names are looked for again, in what AWS says about the definitions.
+	flags := uses.Names{Key: "flags", Is: func(value string) bool { return value == "/orders/flags" }}
+	f.definitions["idle:1"].ContainerDefinitions[0].Environment = []types.KeyValuePair{{Name: aws.String("FLAGS"), Value: aws.String("/orders/flags")}}
+	if other, err := s.References(t.Context(), "dev", flags); err != nil || len(other) != len(want)+1 {
+		t.Errorf("with other names: %+v, %v", other, err)
 	}
 
 	for _, call := range []string{"ListClusters", "ListServices", "DescribeServices", "ListTasks", "DescribeTasks", "DescribeTaskDefinition"} {
 		f.denied = map[string]error{call: errors.New("denied")}
 		clear(s.settings)
-		if _, err := s.References(t.Context(), "dev", func(string) bool { return false }); !errors.Is(err, f.denied[call]) {
+		if _, err := s.References(t.Context(), "dev", paths); !errors.Is(err, f.denied[call]) {
 			t.Errorf("%s: error %v", call, err)
 		}
 	}
-	if _, err := s.References(t.Context(), "prod", nil); err == nil {
+	if _, err := s.References(t.Context(), "prod", paths); err == nil {
 		t.Error("no error in a stage that is not signed in")
 	}
 }

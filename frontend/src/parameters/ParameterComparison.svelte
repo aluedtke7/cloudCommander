@@ -14,7 +14,7 @@
   import { stages } from "../lib/stages.svelte";
   import StageTag from "../lib/StageTag.svelte";
   import { usePane } from "../lib/workspace.svelte";
-  import { changes, listPause } from "./changes.svelte";
+  import { changes } from "./changes.svelte";
   import { compareFolders, type Pair, type Result } from "./comparison";
 
   /** Compares a folder of a stage with another stage, whose ID is given. */
@@ -25,7 +25,7 @@
 
   // The parent creates a new view for every folder and stage.
   // svelte-ignore state_referenced_locally
-  const lists = [stage.id, otherId].map((id) => new Polled(() => Service.Parameters(id), listPause));
+  const lists = [stage.id, otherId].map((id) => new Polled(() => Service.Parameters(id), () => changes.listPause()));
   const secrets = new Loader<Record<string, boolean | undefined> | null>();
   const refresh = () => lists.forEach((list) => list.refresh());
   untrack(() => other && refresh());

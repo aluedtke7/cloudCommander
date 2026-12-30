@@ -54,7 +54,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Entwürfe für Parameter Store, Secrets Manager und SNS | Am 30.12.2026 freigegeben |
 | Task Definitions | Am 30.12.2026 entschieden: Umschalter in ECS statt eigener Eintrag in der Seitenleiste. Ein Klick zeigt Container, Verwendung und Revisionen. Nur ansehen, Aktionen vielleicht später |
 | Aktionen für Parameter | Wert ändern, frühere Version wiederherstellen und löschen. Alle mit Rückfrage nach der Schutzstufe der Stage |
-| Aktionen für Secrets | Wert ändern, jetzt rotieren und mit Frist zum Löschen vormerken. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Aktionen für Secrets | Wert ändern, jetzt rotieren, mit Frist zum Löschen vormerken und zurückholen. Alle mit Rückfrage nach der Schutzstufe der Stage |
 | Aktionen für Topics | Nachricht senden, mit Rückfrage nach der Schutzstufe der Stage. Sie nennt vorher die Abonnements, die die Nachricht nach ihren Filtern bekommen |
 | Anlegen | Neue Parameter, Secrets und Topics legt die App nicht an |
 | Geheime Werte | Secrets und Parameter vom Typ SecureString bleiben verborgen, bis man sie auf Knopfdruck anzeigt, auch im Vergleich. Danach verbergen sie sich von selbst wieder. Passwörter in einem Secret lassen sich einzeln aufdecken. Das geht auch in Stages mit „nur lesen“, weil es nichts ändert |
@@ -67,10 +67,10 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
-| Lambda, EC2, ECR, SQS und Parameter Store in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Lambda, EC2, ECR, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
+| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -91,7 +91,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Log sichern | Das ganze Log des gewählten Containers oder aller zusammen, auch nicht geladene Zeilen, mit Zeitstempel in UTC |
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues, Parameter, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -284,6 +284,8 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
   Eine neue Version mit gleichem Wert zählt nicht als alter Wert, bei geheimen Werten weiß die App das nicht.
 - **Werte der Liste:** Je zehn auf einmal. Verbietet eine Richtlinie einen davon, fehlen vermutlich alle zehn. Die Oberfläche muss das
   sagen. Die Detailansicht liest jeden Wert einzeln und zeigt ihn trotzdem.
+- **Inhalt im Fenster:** Wie bei den Secrets, über das Kontextmenü des Parameters und seiner Versionen. Nur geheime Werte schließen sich nach
+  einer Minute, normale bleiben offen. Ob ein Wert geheim ist, sagt AWS beim Lesen.
 - **Geheime Werte vergleichen:** Go entschlüsselt beide und meldet nur, ob sie gleich sind. Die Oberfläche bekommt sie dabei nie.
 - **Aktualisieren:** Die Liste liest alle 5 Minuten neu, weil sich alle im Account das Abfragelimit teilen. Nach einer Änderung liest sie eine
   Minute lang alle 20 Sekunden.
@@ -300,8 +302,32 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 
 - **Rotation:** AWS nennt keinen Fehlschlag. Liegt die nächste Rotation in der Vergangenheit, gilt sie als überfällig. Eine Version, die nur
   `AWSPENDING` ist, zeigt eine angefangene Rotation. Von dort geht es zum Log der Funktion, die rotiert.
+- **Aktualität:** Die Liste von AWS kennt Änderungen erst nach bis zu 5 Minuten, die Details sofort. Nach einer Aktion gelten die Details.
+- **Vorgemerkte Löschung:** AWS beschreibt das Datum einmal als Zeitpunkt der Vormerkung und einmal als den der Löschung. Was stimmt, ist noch
+  mit echten Daten zu prüfen, bevor die Oberfläche ein Datum nennt.
+- **Verwaltete Secrets und Kopien:** Manche Secrets gehören einem AWS-Dienst wie RDS, andere sind Kopien aus einer anderen Region. Das Paket
+  liefert beides, damit die Oberfläche dort keine unpassenden Aktionen anbietet.
 - **Zuletzt abgerufen:** AWS nennt nur den Tag. Ab 90 Tagen ist das Secret markiert.
-- **Anzeigen:** Auch die Namen der Felder kennt die App erst nach dem Abruf. AWS protokolliert ihn in CloudTrail.
+- **Anzeigen:** Auch die Namen der Felder kennt die App erst nach dem Abruf. AWS protokolliert ihn in CloudTrail. Offen stehen dann nur Felder, die
+  üblicherweise harmlos sind, wie `username`, `host` und `port`. Alle anderen deckt man einzeln auf.
+- **Inhalt im Fenster:** Das Kontextmenü eines Secrets, seines Werts und seiner Versionen zeigt den ganzen Inhalt, JSON formatiert. Anders als in
+  den Details stehen Passwörter dort offen, weil man den Inhalt ausdrücklich verlangt. Auch dieses Fenster schließt sich nach einer Minute.
+  Kopieren nimmt den Text genau so, wie AWS ihn speichert.
+- **Verwendet von:** Wie beim Parameter Store. Aus Umgebungsvariablen behält die App nur Werte, die der Name eines vorhandenen Secrets oder ein
+  ARN sind. Gibt es keine Erlaubnis für die Liste, zählen nur ARNs. In den `secrets` einer Task-Definition zählt nur der ARN, denn einen bloßen
+  Namen hält ECS für einen Parameter. Dazu kommen die Zugangsdaten für private Registries, dort auch als Name, und für FSx-Laufwerke. Task-Definitionen können eine Version fest nennen, dann gilt ihr Wert nicht als alt.
+- **Alter Wert:** AWS nennt nicht, seit wann eine Version die aktuelle ist. Frühestens ist sie es seit ihrer Entstehung, spätestens seit dem Ende
+  der Rotation, die sie angelegt hat, sonst seit der letzten Änderung am Secret. Tasks, die dazwischen gestartet sind, gelten als unklar. Hat
+  jemand eine ältere Version zurückgeholt oder fehlen die Daten der Versionen, ist auch der Anfang unbekannt.
+- **Log der Rotation:** Welche Log-Gruppe die Funktion nutzt, weiß nur sie selbst. Die App fragt erst beim Klick danach.
+- **Hängende Rotation:** Ist eine angefangene Rotation nach einer Stunde nicht fertig, gilt sie als gescheitert, vorher als laufend.
+- **Ändern:** Bei einem JSON-Objekt Feld für Feld. Dafür liest die App den bisherigen Wert, zeigt aber nur die harmlosen Felder. Geheime ersetzt
+  man, ohne den alten Wert zu sehen, oder man bearbeitet das Ganze als Text. Ist inzwischen eine andere Version die aktuelle, lehnt Go ab.
+  Die Datenbank ändert sich nicht mit, darauf weist die Rückfrage hin. Secrets, die kein Text sind, ändert die App nicht.
+- **Jetzt rotieren:** Startet die eingerichtete Rotation und ändert an ihr nichts. Laut AWS schlägt das fehl, solange eine frühere noch offen ist.
+- **Verwaltete Secrets und Kopien ändern:** Verwaltete kann man nur rotieren, Kopien gar nicht. Hat ein Secret Kopien, müssen sie vor dem Löschen
+  in AWS entfernt werden.
+- **Alle Aktionen** laufen ohne automatische Wiederholungen des SDK.
 - **Löschen:** Nur mit Frist von 7 bis 30 Tagen, Voreinstellung 30. So lange lässt es sich zurücknehmen.
 - **Name zum Bestätigen:** Der Name des Secrets.
 

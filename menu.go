@@ -52,6 +52,8 @@ const (
 	openInTab       = "openInTab"
 	openInWindow    = "openInWindow"
 	toggleFavourite = "toggleFavourite"
+	showContent     = "showContent"
+	copyContent     = "copyContent"
 
 	logNext     = "next" // error or warning
 	logPrevious = "previous"
@@ -279,6 +281,7 @@ type contextItem struct{ key, command string }
 
 // placeMenus returns the menus for entries that lead somewhere, by name. The
 // entry may be a resource, which may be a favourite, and the tab may be full.
+// Parameters and secrets can also show their content.
 func placeMenus() map[string][]contextItem {
 	elsewhere := []contextItem{{"menu.openInTab", openInTab}, {"menu.openInWindow", openInWindow}}
 	beside := append([]contextItem{{"menu.openRight", openRight}, {"menu.openBelow", openBelow}, {}}, elsewhere...)
@@ -287,6 +290,9 @@ func placeMenus() map[string][]contextItem {
 		menus[name] = items
 		menus[name+"-resource"] = append(slices.Clone(items), contextItem{}, contextItem{"favourite.add", toggleFavourite})
 		menus[name+"-favourite"] = append(slices.Clone(items), contextItem{}, contextItem{"favourite.remove", toggleFavourite})
+		for _, resource := range []string{"-resource", "-favourite"} {
+			menus[name+resource+"-content"] = append([]contextItem{{"menu.showContent", showContent}, {}}, menus[name+resource]...)
+		}
 	}
 	return menus
 }
@@ -338,14 +344,18 @@ func tabMenu(only, split, frozen bool) (name string, items []contextItem) {
 	return name, items
 }
 
-// addContextMenus registers the menus for tabs, for entries that lead somewhere
-// and for entries of a log. Apple's guidelines want items that do not apply to
-// be hidden, so there are several of each. TabBar.svelte, placeMenu.ts and
-// entryMenu.ts name them.
+// addContextMenus registers the menus for tabs, for entries that lead somewhere,
+// for the content of parameters and secrets and for entries of a log. Apple's
+// guidelines want items that do not apply to be hidden, so there are several of
+// each. TabBar.svelte, placeMenu.ts, contentMenu.svelte.ts and entryMenu.ts name
+// them.
 func addContextMenus(text messages, send func(command string)) {
 	menus := map[string][]contextItem{
 		"log-entry":      {{"menu.copy", logCopy}},
 		"log-entry-json": {{"menu.showJSON", logShowJSON}, {}, {"menu.copy", logCopy}},
+		"content":        {{"menu.showContent", showContent}},
+		"content-copy":   {{"menu.showContent", showContent}, {}, {"menu.copy", copyContent}},
+		"content-text":   {{"menu.copy", copyContent}},
 	}
 	maps.Copy(menus, tabMenus())
 	maps.Copy(menus, placeMenus())

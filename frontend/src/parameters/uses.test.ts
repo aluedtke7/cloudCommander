@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import type { TaskStart, Use, Version } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/parameters";
-import { taskGroups, usersOf } from "./uses";
+import type { Version } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/parameters";
+import type { TaskStart } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/uses";
+import { taskGroups } from "./uses";
 
 const day = (n: number, hour = 0) => new Date(Date.UTC(2026, 11, n, hour)).toISOString();
 const version = (number: number, value: string | null) => ({ number, value, secret: value === null, changed: day(number * 5), changedBy: "" }) as Version;
@@ -25,13 +26,4 @@ test("does not guess if the value has changed while the task was starting", () =
 
 test("only knows the current version without the history", () => {
   expect(groups([task(day(16)), task(day(7))], [])).toEqual(["1 current 3", "1 old -"]);
-});
-
-test("names everyone who is affected by a change once", () => {
-  const use = (name: string, atStart: boolean, selector = "") => ({ name, atStart, selector }) as Use;
-  const uses = { uses: [use("api", true), use("api", true), use("validate", false), use("fixed", true, "5")], error: "" };
-  expect(usersOf(uses, false)).toEqual({ atStart: ["api"], itself: ["validate"], complete: true });
-  expect(usersOf(uses, true).atStart).toEqual(["api", "fixed"]);
-  expect(usersOf({ uses: null, error: "denied" }, true)).toEqual({ atStart: [], itself: [], complete: false });
-  expect(usersOf(undefined, true).complete).toBe(false);
 });

@@ -78,7 +78,7 @@ type Service struct {
 
 	mu          sync.Mutex
 	definitions map[string]*types.TaskDefinition // a revision never changes
-	settings    map[string][]setting             // by cluster and revision
+	settings    map[string][]setting             // by names, cluster and revision
 }
 
 // Allow reports whether a resource of a stage may be changed. typed is what the

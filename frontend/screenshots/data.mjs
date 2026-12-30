@@ -285,6 +285,25 @@ function parameters(stage) {
 const parameterAt = (stage, name) => parameters(stage).find((p) => p.name === name) ?? parameters(stage)[0];
 const versionsOf = (p) => [{ ...p }, ...["20", "25", "20"].slice(0, p.number - 1).map((value, i) => ({ ...p, number: p.number - 1 - i, value: p.secret ? null : value, changed: ago((28 + 40 * i) * day), changedBy: p.changedBy.replace("deploy-pipeline", ["deploy-pipeline", "Operator", "terraform"][i]) }))];
 
+// Secrets Manager
+
+const secretArn = (stage, name) => arn("secretsmanager", stage, `secret:${name}-${hex(name, 6)}`);
+function secrets(stage) {
+  const rotation = (days, next, last) => ({ enabled: true, next: ago(-next * day), last: ago(last * day), function: functionArn(stage, "rotate-postgres"), days, schedule: `rate(${days} days)`, window: "2h" });
+  const off = { enabled: false, next: null, last: null, function: "", days: null, schedule: "", window: "" };
+  const secret = (name, changed, accessed, rest = {}) => ({ arn: secretArn(stage, name), name, description: "", created: ago(500 * day), changed: ago(changed * day), accessed: ago(accessed * day), deleted: null, rotation: off, owner: "", primaryRegion: "", kmsKey: "", ...rest });
+  return [
+    secret("billing/db", 35, 0, { description: "Login of the billing service", rotation: rotation(30, -5, 35) }), secret("billing/payment-provider", 201, 0), secret("checkout/wallet", 118, 0),
+    secret("customer/db", 18, 0, { rotation: rotation(30, 12, 18) }), secret("email/smtp", 314, 1), secret("inventory/db", 25, 0, { rotation: rotation(30, 5, 25) }), secret("legacy/ftp", 490, 214),
+    secret("old-shop/db", 434, 131, { deleted: ago(-10 * day) }), secret("orders/db", 11, 0, { rotation: rotation(30, 19, 11) }), secret("partner/api-token", 32, 3), secret("reports/warehouse", 28, 1, { rotation: rotation(90, 62, 28) }), secret("shipping/parcel-api", 169, 0),
+  ];
+}
+const secretVersions = (secret) => {
+  const version = (id, stage, days, accessed, unfinished = false) => ({ id: uuid(secret.name + id), stages: [stage], unfinished, created: ago(days * day), accessed: accessed === null ? null : ago(accessed * day) });
+  const stuck = secret.name === "billing/db";
+  return [...(stuck ? [version("c", "AWSPENDING", 5, null, true)] : []), version("b", "AWSCURRENT", 35, 0), version("a", "AWSPREVIOUS", 65, 34)];
+};
+
 const queueAge = { orders: 96, "orders-dead": 3 * 86400, "parcel-events.fifo": 14, "price-updates": 4 };
 const messages = Array.from({ length: 4 }, (_, i) => ({ id: uuid(`message${i}`), receipt: `receipt${i}`, body: JSON.stringify({ orderId: String(20390 + i * 7), reason: "address incomplete", country: ["DE", "AT", "CH", "DE"][i] }), sent: ago((i * 7 + 3) * hour), receives: 6, group: "", attributes: [{ name: "source", value: "shop-web" }] }));
 
@@ -338,6 +357,7 @@ function resources(stage, kind) {
     case "instance": return instances(stage).map((i) => ({ kind, id: i.id, name: i.name, parent: "" }));
     case "parameter": return list(parameters(stage).map((p) => p.name), (n) => n);
     case "taskDefinition": return list(families, (n) => n);
+    case "secret": return list(secrets(stage).filter((s) => !s.deleted).map((s) => s.name), (n) => secretArn(stage, n));
     case "queue": return list(queues(stage).map((q) => q.name), (n) => queueUrl(stage, n));
     case "dashboard": return list(["Shop", "Warehouse"], (n) => n);
     case "logGroup": return list(logGroupNames.map(([n]) => n), (n) => n);
@@ -367,6 +387,8 @@ export const routes = {
   parameters: (stageId) => ({ stageId, view: "parameters" }),
   parameter: (stageId, name = "/orders/db/pool-size") => ({ stageId, view: "parameter", parameter: name }),
   parameterComparison: (stageId, other) => ({ stageId, view: "parameterComparison", folder: "/orders", other }),
+  secrets: (stageId) => ({ stageId, view: "secrets" }),
+  secret: (stageId, name = "billing/db") => ({ stageId, view: "secret", secret: secretArn(stageId, name) }),
   dashboard: (stageId) => ({ stageId, view: "dashboard", dashboard: "Shop" }),
   own: () => ({ stageId: "", view: "ownDashboard", dashboard: ownId }),
   logGroups: (stageId) => ({ stageId, view: "logGroups" }),
@@ -470,8 +492,23 @@ const answers = (scene) => ({
     const known = name.endsWith("pool-size") ? [use("service", "shop-api", "DB_POOL_SIZE", [50, 50, 49, 49]), use("service", "shop-worker", "DB_POOL_SIZE", [2, 2]), use("function", "check-order", "POOL_PARAMETER", [], { atStart: false })] : [];
     return { uses: known, error: "" };
   },
+  "parameters.Content": (stage, name) => {
+    const { value, number, secret } = parameterAt(stage, name);
+    return { text: value ?? "made-up-value", number, secret };
+  },
   "parameters.Reveal": () => "made-up-value",
   "parameters.SameSecrets": (_, __, pairs) => Object.fromEntries(pairs.map(({ name }) => [name, false])),
+  "secretsmanager.Secrets": (stage) => secrets(stage),
+  "secretsmanager.Filter": () => ({ kinds: [], ...noFilter }),
+  "secretsmanager.Details": (stage, id) => {
+    const secret = secrets(stage).find((s) => s.arn === id);
+    return { secret, tags: [{ key: "team", value: secret.name.split("/")[0] }], replicas: [], versions: secretVersions(secret), versionsError: "" };
+  },
+  "secretsmanager.Uses": (stage, name) => {
+    const use = (kind, service, variable, days, rest = {}) => ({ kind, arn: kind === "function" ? functionArn(stage, service) : serviceArn(stage, service), name: service, cluster: kind === "function" ? "" : cluster(stage), variables: [variable], atStart: true, selector: "", tasks: days.map((d) => ({ created: ago(d * day), started: ago(d * day - minute) })), ...rest });
+    return { uses: name === "billing/db" ? [use("service", "billing-api", "DB_PASSWORD", [2, 2, 2]), use("service", "billing-export", "DB_PASSWORD", [41]), use("function", "send-invoice", "DB_SECRET", [], { atStart: false })] : [], error: "" };
+  },
+  "secretsmanager.Reveal": () => ({ text: JSON.stringify({ username: "billing_app", password: "made-up", host: "billing.db.example.com", port: 5432 }), binary: false }),
   "sqs.Queues": (stage) => ({ queues: queues(stage), consumersError: "" }),
   "sqs.Filter": () => ({ kinds: [], ...noFilter }),
   "sqs.Names": (stage) => queues(stage).map(({ url, name }) => ({ url, name })),

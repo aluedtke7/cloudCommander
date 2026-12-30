@@ -27,6 +27,8 @@
   import ParameterComparison from "./parameters/ParameterComparison.svelte";
   import Parameters from "./parameters/Parameters.svelte";
   import ParameterView from "./parameters/ParameterView.svelte";
+  import Secrets from "./secrets/Secrets.svelte";
+  import SecretView from "./secrets/SecretView.svelte";
   import Repositories from "./ecr/Repositories.svelte";
   import RepositoryView from "./ecr/RepositoryView.svelte";
   import Functions from "./lambda/Functions.svelte";
@@ -167,6 +169,10 @@
         <ParameterView stage={view.stage} name={route.parameter} />
       {:else if route.view === "parameterComparison"}
         <ParameterComparison stage={view.stage} folder={route.folder} other={route.other} />
+      {:else if route.view === "secrets"}
+        <Secrets stage={view.stage} />
+      {:else if route.view === "secret"}
+        <SecretView stage={view.stage} arn={route.secret} />
       {:else if route.view === "dashboards"}
         <Dashboards stage={view.stage} />
       {:else if route.view === "dashboard"}

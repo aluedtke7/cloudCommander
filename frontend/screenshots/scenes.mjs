@@ -26,6 +26,7 @@ export const scenes = [
   { name: "sqs", window: wide(tab(beside(r.queues("prod"), r.queue("prod"), 0.45), linked)) },
   { name: "parameters", window: wide(tab(beside(r.parameters("prod"), r.parameter("prod"), 0.5), linked)) },
   { name: "parameter-comparison", window: window(tab(r.parameterComparison("dev", "prod"))) },
+  { name: "secrets", window: wide(tab(beside(r.secrets("prod"), r.secret("prod"), 0.5), linked)), act: `[...document.querySelectorAll(".bar button")].find((button) => button.textContent.trim() === "Show").click(); await wait(500)` },
   { name: "dashboard", window: window(tab(r.dashboard("prod"))) },
   { name: "own-dashboard", window: window(tab(r.own())) },
   { name: "logs", window: wide(tab(beside(r.logGroups("prod"), r.logGroup("prod"), 0.34), linked)) },

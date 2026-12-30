@@ -12,3 +12,13 @@ test("looks more often after a change, even if nothing seems to have changed", (
   vi.advanceTimersByTime(60_000);
   expect([changes.pause(false), changes.pause(true)]).toEqual([60_000, 10_000]);
 });
+
+test("lists look again soon after a change", () => {
+  vi.useFakeTimers();
+  const changes = new Changes();
+  expect(changes.listPause()).toBe(300_000);
+  changes.add();
+  expect(changes.listPause()).toBe(20_000);
+  vi.advanceTimersByTime(60_000);
+  expect(changes.listPause()).toBe(300_000);
+});

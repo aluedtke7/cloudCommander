@@ -16,7 +16,7 @@ import (
 
 	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
-	"github.com/aluedtke7/cloudCommander/internal/memo"
+	"github.com/aluedtke7/cloudCommander/internal/uses"
 )
 
 type ssmAPI interface {
@@ -32,18 +32,17 @@ type ssmAPI interface {
 // Service gives the frontend access to the Parameter Store. Every method names
 // the stage it works with.
 type Service struct {
-	client     func(stageID string) (ssmAPI, error)
-	allow      Allow
-	sources    []ReferenceSource
-	filters    *jsonfile.Store[Filter]
-	references memo.Memo[[]Reference] // by stage and number of the source
+	client  func(stageID string) (ssmAPI, error)
+	allow   Allow
+	uses    *uses.Finder
+	filters *jsonfile.Store[Filter]
 }
 
 // New returns a service that gets its credentials from config. It asks allow
 // before it changes anything. The sources tell what uses the parameters of a
 // stage. It remembers the filters in the file at filterPath and returns an error
 // if it cannot read them, together with a usable service.
-func New(config func(stageID string) (aws.Config, error), allow Allow, sources []ReferenceSource, filterPath string) (*Service, error) {
+func New(config func(stageID string) (aws.Config, error), allow Allow, sources []uses.Source, filterPath string) (*Service, error) {
 	return newService(func(stageID string) (ssmAPI, error) {
 		cfg, err := config(stageID)
 		if err != nil {
@@ -53,9 +52,9 @@ func New(config func(stageID string) (aws.Config, error), allow Allow, sources [
 	}, allow, sources, filterPath)
 }
 
-func newService(client func(string) (ssmAPI, error), allow Allow, sources []ReferenceSource, filterPath string) (*Service, error) {
+func newService(client func(string) (ssmAPI, error), allow Allow, sources []uses.Source, filterPath string) (*Service, error) {
 	filters, err := jsonfile.OpenStore[Filter](filterPath)
-	return &Service{client: client, allow: allow, sources: sources, filters: filters}, err
+	return &Service{client: client, allow: allow, uses: uses.NewFinder(namesOf, sources), filters: filters}, err
 }
 
 // Parameter is a parameter in its current version.

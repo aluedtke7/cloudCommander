@@ -89,6 +89,9 @@ func TestPlaceMenusOfferWhatApplies(t *testing.T) {
 		"place-favourite":     {openRight, openBelow, openInTab, openInWindow, toggleFavourite},
 		"place-full":          {openInTab, openInWindow},
 		"place-full-resource": {openInTab, openInWindow, toggleFavourite},
+
+		"place-resource-content":       {showContent, openRight, openBelow, openInTab, openInWindow, toggleFavourite},
+		"place-full-favourite-content": {showContent, openInTab, openInWindow, toggleFavourite},
 	} {
 		var got []string
 		for _, item := range menus[name] {
