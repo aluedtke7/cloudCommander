@@ -24,6 +24,8 @@ export const scenes = [
   { name: "ecr", window: wide(tab(beside(r.repositories("dev"), r.repository("dev"), 0.5), linked)), act: `[...document.querySelectorAll("tr")].findLast((row) => row.textContent.includes("2.29.0")).click()` },
   { name: "ec2", window: wide(tab(beside(r.instances("dev"), r.instance("dev"), 0.5), linked)) },
   { name: "sqs", window: wide(tab(beside(r.queues("prod"), r.queue("prod"), 0.45), linked)) },
+  { name: "api-gateway", window: wide(tab(beside(r.apis("prod"), r.api("prod"), 0.45), linked)) },
+  { name: "api-calls", window: wide(tab(r.apiRequests("prod"))), act: `document.querySelector("tbody tr").click(); await wait(600)` },
   { name: "sns", window: wide(tab(beside(r.topics("prod"), r.topic("prod"), 0.45), linked)) },
   {
     name: "sns-send",

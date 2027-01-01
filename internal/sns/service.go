@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -21,6 +20,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/awsclient"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 	"github.com/aluedtke7/cloudCommander/internal/metrics"
+	"github.com/aluedtke7/cloudCommander/internal/pace"
 )
 
 type snsAPI interface {
@@ -288,16 +288,5 @@ const (
 // paced calls do for every number below n, each on its own. It begins no more of
 // them once ctx has ended.
 func paced(ctx context.Context, n int, do func(i int)) {
-	var wg sync.WaitGroup
-	defer wg.Wait()
-	for i := range n {
-		if i >= firstCalls {
-			select {
-			case <-time.After(callPause):
-			case <-ctx.Done():
-				return
-			}
-		}
-		wg.Go(func() { do(i) })
-	}
+	pace.Each(ctx, n, firstCalls, callPause, do)
 }

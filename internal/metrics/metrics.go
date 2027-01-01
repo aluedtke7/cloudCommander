@@ -2,6 +2,7 @@
 package metrics
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -85,14 +86,30 @@ func Histories(ctx context.Context, client API, start time.Time, step time.Durat
 	}
 	found := make([][]*float64, len(queries))
 	for i, points := range answers {
-		found[i] = make([]*float64, count)
-		for _, p := range points {
-			if k := int(p.At.Sub(start) / step); k >= 0 && k < count {
-				found[i][k] = &p.Value
-			}
-		}
+		found[i] = History(points, start, step, count)
 	}
 	return found, nil
+}
+
+// History returns count numbers, one per step from start on, oldest first. They
+// are nil for steps without a point.
+func History(points []Point, start time.Time, step time.Duration, count int) []*float64 {
+	found := make([]*float64, count)
+	for _, p := range points {
+		if k := int(p.At.Sub(start) / step); !p.At.Before(start) && k < count {
+			found[k] = &p.Value
+		}
+	}
+	return found
+}
+
+// Highest returns the highest value, or nil if there are no points.
+func Highest(points []Point) *float64 {
+	if len(points) == 0 {
+		return nil
+	}
+	top := slices.MaxFunc(points, func(a, b Point) int { return cmp.Compare(a.Value, b.Value) })
+	return &top.Value
 }
 
 // about names what a query is about.

@@ -45,6 +45,10 @@ function pageOf(region: string, place: ConsolePlace): string | undefined {
       return `/sqs/v3/home?${inRegion}#/queues/${encoded(place.queue)}`;
     case "topic":
       return `/sns/v3/home?${inRegion}#/topic/${place.topic}`;
+    case "api": {
+      const page = place.kind === "REST" ? `apis/${place.api}/resources` : "api-detail";
+      return `/apigateway/main/${page}?api=${place.api}&${inRegion}`;
+    }
     case "parameter":
       // The console decodes the name twice.
       return `/systems-manager/parameters/${encoded(encoded(place.parameter))}/description?${inRegion}`;

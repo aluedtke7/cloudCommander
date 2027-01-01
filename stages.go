@@ -6,6 +6,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/aluedtke7/cloudCommander/internal/apigateway"
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
 	"github.com/aluedtke7/cloudCommander/internal/dashboards"
 	"github.com/aluedtke7/cloudCommander/internal/ec2"
@@ -59,6 +60,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	var parameterStore *parameters.Service
 	var secrets *secretsmanager.Service
 	var containers *ecs.Service
+	var apis *apigateway.Service
 	service := signin.New(signin.Options{
 		Stages:      stages,
 		Secrets:     secret.NewVault(secret.Keychain{Service: keychainEntry}),
@@ -77,6 +79,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 				parameterStore.Forget()
 				secrets.Forget()
 				containers.Forget()
+				apis.Forget()
 			}
 			app.Event.Emit(stagesChangedEvent, views)
 		},
@@ -117,6 +120,10 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without SNS filters", "error", err)
 	}
+	apis, err = apigateway.New(service.Config, service.Allow, filepath.Join(configDir, "api-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without API Gateway filters", "error", err)
+	}
 	// What uses parameters and secrets.
 	settingUses := []uses.Source{containers.References, functions.References}
 	parameterStore, err = parameters.New(service.Config, service.Allow, settingUses, filepath.Join(configDir, "parameter-filters.json"))
@@ -133,7 +140,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without dashboards", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, topics, boards), filepath.Join(configDir, "favourites.json"),
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, topics, apis, boards), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -150,6 +157,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(parameterStore))
 	app.RegisterService(application.NewService(secrets))
 	app.RegisterService(application.NewService(topics))
+	app.RegisterService(application.NewService(apis))
 	app.RegisterService(application.NewService(boards))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)

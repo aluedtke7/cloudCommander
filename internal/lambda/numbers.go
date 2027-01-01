@@ -2,7 +2,6 @@ package lambda
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -85,22 +84,6 @@ type query struct {
 	period                      time.Duration
 }
 
-func highest(points []metrics.Point) *float64 {
-	if len(points) == 0 {
-		return nil
-	}
-	top := slices.MaxFunc(points, func(a, b metrics.Point) int {
-		switch {
-		case a.Value < b.Value:
-			return -1
-		case a.Value > b.Value:
-			return 1
-		}
-		return 0
-	})
-	return &top.Value
-}
-
 func (w window) history(points []metrics.Point) (steps []int, sum int) {
 	steps = make([]int, w.count)
 	for _, p := range points {
@@ -127,7 +110,7 @@ func (w window) newNumbers(answers [][]metrics.Point) Numbers {
 	n.CallHistory, n.Calls = w.history(answers[0])
 	n.ErrorHistory, n.Errors = w.history(answers[1])
 	_, n.Throttled = w.history(answers[2])
-	n.P95 = highest(answers[3])
+	n.P95 = metrics.Highest(answers[3])
 	return n
 }
 
@@ -172,13 +155,13 @@ func (s *Service) Activity(ctx context.Context, stageID, function string, r peri
 		return Activity{}, err
 	}
 	more := answers[len(basic):]
-	a := Activity{Numbers: w.newNumbers(answers), Median: highest(more[0]), P95History: make([]*float64, w.count)}
+	a := Activity{Numbers: w.newNumbers(answers), Median: metrics.Highest(more[0]), P95History: make([]*float64, w.count)}
 	for _, p := range more[1] {
 		if i, ok := w.index(p.At); ok && (a.P95History[i] == nil || *a.P95History[i] < p.Value) {
 			a.P95History[i] = &p.Value
 		}
 	}
-	a.Concurrent = int(aws.ToFloat64(highest(more[2])))
+	a.Concurrent = int(aws.ToFloat64(metrics.Highest(more[2])))
 	return a, nil
 }
 

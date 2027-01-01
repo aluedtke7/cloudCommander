@@ -19,6 +19,8 @@ test("knows the page of every resource", () => {
     [{ view: "instance", instance: "i-0a1b", name: "web" }, `/ec2/home?region=${region}#InstanceDetails:instanceId=i-0a1b`],
     [{ view: "queue", queue: "https://sqs.x/111122223333/jobs" }, `/sqs/v3/home?region=${region}#/queues/https%3A%2F%2Fsqs.x%2F111122223333%2Fjobs`],
     [{ view: "topic", topic: arn("sns", "orders") }, `/sns/v3/home?region=${region}#/topic/${arn("sns", "orders")}`],
+    [{ view: "api", api: "a1b2", kind: "REST", name: "shop" }, `/apigateway/main/apis/a1b2/resources?api=a1b2&region=${region}`],
+    [{ view: "api", api: "a1b2", kind: "HTTP", name: "shop" }, `/apigateway/main/api-detail?api=a1b2&region=${region}`],
     [{ view: "parameter", parameter: "/orders/db" }, `/systems-manager/parameters/%252Forders%252Fdb/description?region=${region}`],
     [{ view: "secret", secret: arn("secretsmanager", "secret:orders/db-AbC123") }, `/secretsmanager/secret?name=orders%2Fdb&region=${region}`],
     [{ view: "dashboard", dashboard: "a b" }, `/cloudwatch/home?region=${region}#dashboards/dashboard/a%20b`],

@@ -28,3 +28,20 @@ func TestWhole(t *testing.T) {
 		}
 	}
 }
+
+func TestHistory(t *testing.T) {
+	start := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	got := History([]Point{{start.Add(-time.Second), 1}, {start.Add(time.Minute), 2}, {start.Add(3 * time.Minute), 3}}, start, time.Minute, 3)
+	if len(got) != 3 || got[0] != nil || got[1] == nil || *got[1] != 2 || got[2] != nil {
+		t.Errorf("History = %v", got)
+	}
+}
+
+func TestHighest(t *testing.T) {
+	if got := Highest(nil); got != nil {
+		t.Errorf("without points: %v", *got)
+	}
+	if got := Highest([]Point{{Value: 1}, {Value: 3}, {Value: 2}}); got == nil || *got != 3 {
+		t.Errorf("Highest = %v", got)
+	}
+}

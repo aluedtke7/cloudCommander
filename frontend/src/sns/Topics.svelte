@@ -5,6 +5,7 @@
   import { BesideList } from "../lib/besideList.svelte";
   import Button from "../lib/Button.svelte";
   import Icon from "../lib/Icon.svelte";
+  import { totalOf } from "../lib/history";
   import { number } from "../lib/localized";
   import type { Route } from "../lib/navigation.svelte";
   import Pill from "../lib/Pill.svelte";
@@ -17,7 +18,7 @@
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
   import { filterOf } from "./filter";
-  import { countOf, isForeignOnly, isOfKind, matches, pendingOf, routeOfTarget, targetsOf, totalOf } from "./topics";
+  import { countOf, isForeignOnly, isOfKind, matches, pendingOf, routeOfTarget, targetsOf } from "./topics";
 
   const pane = usePane();
   let { stage }: { stage: Stage } = $props();

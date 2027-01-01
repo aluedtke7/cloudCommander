@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { Subscription, SubscriptionDetails, Topic } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/sns";
-import { countOf, filterText, firstTime, isForeignOnly, isTopicOf, matches, pendingOf, routeOfTarget, suspectsIn, targetsOf, totalOf } from "./topics";
+import { countOf, filterText, isForeignOnly, isTopicOf, matches, pendingOf, routeOfTarget, suspectsIn, targetsOf } from "./topics";
 
 vi.mock("../../bindings/github.com/aluedtke7/cloudCommander/internal/sns", () => ({
   Kind: { KindFailed: "failed", KindPending: "pending", KindUnsubscribed: "unsubscribed", KindFIFO: "fifo" },
@@ -38,12 +38,6 @@ test("counts subscriptions and hides the addresses of people", () => {
 test("does not take unreadable subscriptions for foreign ones", () => {
   expect(all.filter((t) => isForeignOnly(t, "")).map((t) => t.name)).toEqual(["foreign"]);
   expect(all.filter((t) => isForeignOnly(t, "denied"))).toEqual([]);
-});
-
-test("adds histories", () => {
-  expect([totalOf([1, null, 2]), totalOf(null)]).toEqual([3, 0]);
-  expect(firstTime([null, 0, 3, 4], "2026-12-30T12:00:00Z", 300)).toBe(Date.parse("2026-12-30T12:10:00Z"));
-  expect(firstTime([null, 0], "2026-12-30T12:00:00Z", 300)).toBeUndefined();
 });
 
 test("leads to targets in the same stage", () => {

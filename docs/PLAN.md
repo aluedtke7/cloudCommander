@@ -52,10 +52,17 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Dashboards | Beides: die Dashboards aus CloudWatch, nur lesend, und eigene, in der App zusammengestellte über mehrere Stages |
 | Entwürfe für Queues und Dashboards | Am 27.12.2026 freigegeben. Zuerst werden die Queues gebaut, danach die Dashboards |
 | Entwürfe für Parameter Store, Secrets Manager und SNS | Am 30.12.2026 freigegeben |
+| Entwürfe für API Gateway, DynamoDB, RDS und ElastiCache | Am 01.01.2027 freigegeben |
 | Task Definitions | Am 30.12.2026 entschieden: Umschalter in ECS statt eigener Eintrag in der Seitenleiste. Ein Klick zeigt Container, Verwendung und Revisionen. Nur ansehen, Aktionen vielleicht später |
 | Aktionen für Parameter | Wert ändern, frühere Version wiederherstellen und löschen. Alle mit Rückfrage nach der Schutzstufe der Stage |
 | Aktionen für Secrets | Wert ändern, jetzt rotieren, mit Frist zum Löschen vormerken und zurückholen. Alle mit Rückfrage nach der Schutzstufe der Stage |
 | Aktionen für Topics | Nachricht senden, mit Rückfrage nach der Schutzstufe der Stage. Sie nennt vorher die Abonnements, die die Nachricht nach ihren Filtern bekommen |
+| Aktionen für API Gateway | API-Stage auf ein früheres Deployment zurücksetzen, mit Rückfrage nach der Schutzstufe der Stage |
+| Aktionen für DynamoDB | Einträge anlegen, ändern und löschen. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Aktionen für RDS | Snapshot erstellen und neu starten, bei Multi-AZ wahlweise mit Failover. Alle mit Rückfrage nach der Schutzstufe der Stage |
+| Aktionen für ElastiCache | Failover eines Shards testen, mit Rückfrage nach der Schutzstufe der Stage |
+| Vorgewählte API-Stage | Eine API aus Seitenleiste, Suche oder Favoriten zeigt `$default`, sonst die erste API-Stage nach dem Alphabet. In den Details lässt sie sich umschalten. Favorit ist immer die ganze API |
+| API-Stage | So heißen in der App die Stages von API Gateway, damit man sie nicht mit DEV und PROD verwechselt. Jede hat in der Liste eine eigene Zeile |
 | Anlegen | Neue Parameter, Secrets und Topics legt die App nicht an |
 | Geheime Werte | Secrets und Parameter vom Typ SecureString bleiben verborgen, bis man sie auf Knopfdruck anzeigt, auch im Vergleich. Danach verbergen sie sich von selbst wieder. Passwörter in einem Secret lassen sich einzeln aufdecken. Das geht auch in Stages mit „nur lesen“, weil es nichts ändert |
 | Vergleich von Parametern | Ein ganzer Ordner in einer Tabelle mit beiden Stages: gleich, unterschiedlich, fehlt oder nicht verglichen |
@@ -67,10 +74,10 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
-| Lambda, EC2, ECR, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Lambda, EC2, ECR, API Gateway, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
+| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -92,7 +99,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Link zur AWS-Konsole | Jede Ressource, auch Executions und ECS-Tasks, hat einen Knopf mit einer Wolke, der ihre Seite im Browser öffnet, im Account und in der Rolle der Stage. Mit IAM Identity Center führt er über das Zugriffsportal (dokumentierte „Shortcut Links“). Mit einer anderen Rolle, etwa `role_arn` im Profil, holt Go bei AWS einen Anmelde-Link (`getSigninToken`, am 30.12.2026 so entschieden). Er gilt 15 Minuten, meldet jeden an, der ihn hat, und steht im Browserverlauf. Deshalb geht er direkt von Go an den Browser, nie in die Oberfläche, ein Log oder eine Fehlermeldung. Die Sitzung hält so lange wie die Zugangsdaten der Rolle, höchstens eine Stunde. Laufen sie in weniger als 45 Minuten ab, holt Go vorher neue. Für IAM-User mit dauerhaftem Access Key holt Go mit `GetFederationToken` erst befristete Zugangsdaten mit denselben Rechten. Verbietet AWS das, öffnet sich die nackte Seite, und neben dem Knopf steht der Grund. Ist der Browser schon in einem anderen Account angemeldet, verlangt AWS erst eine Abmeldung, außer die Multi-Session-Unterstützung der Konsole ist eingeschaltet. AWS verweist dafür selbst auf Multi-Session, eine Adresse zum Abmelden mit anschließender Anmeldung ist nicht dokumentiert. Die Schutzstufe der Stage gilt in der Konsole nicht. Die Adressen der Seiten hat AWS nicht dokumentiert, sie können sich ändern |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, APIs, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -351,6 +358,69 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 - **Senden** läuft ohne automatische Wiederholungen des SDK, wie bei SQS.
 - **Name zum Bestätigen:** Der Name des Topics.
 
+### API Gateway
+
+- **Arten:** REST, HTTP und WebSocket. Dafür gibt es bei AWS zwei Schnittstellen, `apigateway` für REST und `apigatewayv2` für die anderen.
+- **Zahlen:** Aufrufe, 4xx, 5xx und Latenz kommen aus CloudWatch, je API-Stage. Je Route gibt es sie nur mit detaillierten Metriken. Sind
+  die aus, steht das statt der Zahlen da.
+- **Aufrufe:** Stehen im Zugriffs-Log der API-Stage. Ist es aus, sagt die App das. Sein Format legt jeder selbst fest, die App liest nur JSON.
+- **Format:** Die App sucht in der Vorlage des Zugriffs-Logs, wo welche Variable steht, auch verschachtelt und ohne Anführungszeichen. Nötig ist
+  nur `$context.status`. Enthält es `$context.apiId` oder `$context.stage`, fallen Einträge anderer APIs im selben Log heraus.
+- **Auswahl der Aufrufe:** Alle, 5xx, 4xx oder ab 1 Sekunde, dazu Suche nach Route, IP oder ID. CloudWatch filtert vor, die App prüft jeden Eintrag
+  noch einmal. Ein Abruf liest höchstens 20.000 Einträge, danach geht es auf Knopfdruck weiter. Zeitraum und Auswahl gelten je Stage.
+- **Vom Aufruf zum Lambda-Log:** Die ID des Lambda-Aufrufs steht in `$context.integration.requestId` oder `$context.awsEndpointRequestId`. Fehlt sie im
+  Format, vergleicht die App die Zeiten und zeigt das Log nur, wenn es eindeutig ist. Die Funktion folgt aus dem heutigen Ziel der Route.
+- **Zurücksetzen:** Stellt die API-Stage auf ein anderes Deployment um. Vorgewählt ist das vor dem heutigen, auch der Weg zurück zu einem neueren
+  geht so. Die Rückfrage nennt die Routen, die dadurch entfallen. Das weiß AWS nur bei REST-APIs, und nicht, ob sich die Ziele unterscheiden.
+  Hat inzwischen jemand anderes das Deployment gewechselt, lehnt Go ab. Bei API-Stages mit automatischem Deployment bietet die App es nicht an.
+- **Canary:** Beantwortet ein Canary einen Teil der Aufrufe mit einem eigenen Deployment, bleibt er beim Zurücksetzen bestehen. Die Details und die
+  Rückfrage weisen darauf hin.
+- **Adressen:** Die eigenen Domains aller APIs kommen aus `apigatewayv2`, auch die der REST APIs. Die Details lesen sie höchstens alle 5 Minuten
+  neu, weil jede Domain eine eigene Abfrage braucht.
+- **Aktualisieren:** Liste, Details und Zahlen alle 5 Minuten.
+- **CORS:** Routen mit `OPTIONS`, die API Gateway selbst beantwortet, zählt die App nur. Sie stünden sonst bei jedem Pfad.
+- **Limit:** AWS erlaubt 10 Abfragen je Sekunde für den ganzen Account. Die App verteilt ihre deshalb, wie bei SNS.
+- **Gleicher Name:** CloudWatch kennt REST APIs nur über ihren Namen, ohne Umlaute und andere Sonderzeichen. Heißen zwei gleich und haben
+  eine gleichnamige API-Stage, sind ihre Zahlen zusammengezählt. Die Liste kennzeichnet sie.
+- **Routen einer REST API:** Es gelten die des Deployments. Ihre Ziele nennt AWS nur im heutigen Stand der API, der neuer sein kann. Bei HTTP
+  und WebSocket kennt AWS auch die Routen nur im heutigen Stand.
+- **Ziele:** Aus URLs entfernt Go Kennwörter und Parameter, weil sie geheim sein können. Variablen der API-Stage sind eingesetzt.
+- **WebSocket:** Gezählt werden Nachrichten statt Aufrufe. Fehler des Ziels gelten alle als 5xx, die Latenz ist die des Ziels.
+- **Noch mit echten Daten zu prüfen:** Ob CloudWatch das Muster `%^5%` für einen Status in Anführungszeichen annimmt, ob die
+  ID des Lambda-Aufrufs bei allen Arten von APIs stimmt, ob die Links zur AWS-Konsole stimmen, ob `apigatewayv2` auch Domains vom Typ „Edge“ nennt, wie CloudWatch die Routen `$default`, `ANY` und die
+  von WebSocket APIs nennt, und ob AWS die Drosselung immer mitschickt, wenn nur die Metriken eingeschaltet sind.
+- **Name zum Bestätigen:** Der Name der API.
+
+### DynamoDB
+
+- **Anzahl und Größe** der Tabellen aktualisiert AWS nur etwa alle 6 Stunden. Die Liste sagt das.
+- **Einträge lesen:** Nur auf Knopfdruck, denn jedes Lesen kostet. Das Ergebnis nennt die gelesenen Einträge und die verbrauchten Leseeinheiten.
+  Ein Filter wirkt erst nach dem Lesen und spart nichts. Ein Scan lädt deshalb Seite für Seite, nie die ganze Tabelle von selbst.
+- **Links:** Werte, die der ARN oder die URL einer bekannten Ressource sind, öffnen sie direkt.
+- **Zahlen in Einträgen** bleiben Text, damit beim Ändern keine Stelle verloren geht.
+- **Ändern und Löschen** nur, wenn der Eintrag noch so ist wie beim Öffnen. Das prüft AWS mit einer Bedingung. Die Rückfrage zeigt den alten
+  und neuen Wert und nennt die Funktionen, die über den Stream davon erfahren.
+- **Alle Aktionen** laufen ohne automatische Wiederholungen des SDK.
+- **Name zum Bestätigen:** Der Name der Tabelle.
+
+### RDS
+
+- **Liste:** Instanzen von Aurora stehen unter ihrem Cluster. Eine gestoppte Datenbank startet AWS nach 7 Tagen von selbst, das Datum steht dabei.
+- **Speicher voll:** Die App rechnet den Verlauf der letzten 14 Tage weiter und nennt das als Schätzung. Aurora wächst mit, dort entfällt es.
+- **Verwendet von:** Wie bei den Secrets, hier über den Endpoint in Umgebungsvariablen und über das Secret mit den Zugangsdaten. Andere
+  Werte aus den Variablen behält die App nicht.
+- **Logs:** Nur, wenn die Datenbank sie an CloudWatch schickt. Sonst steht das da.
+- **Inhalte der Datenbank** zeigt die App nicht. Sie ist meist nur im VPC erreichbar.
+- **Name zum Bestätigen:** Der Name der Instanz.
+
+### ElastiCache
+
+- **Arten:** Valkey, Redis OSS und Memcached, mit eigenen Knoten oder Serverless. Serverless wächst mit, dort steht die Größe statt der Prozente.
+- **Voller Speicher:** Verdrängt der Cache Einträge, nennt die App seit wann und wie sich die Trefferquote seitdem verändert hat.
+- **Failover testen:** Nur mit Replikat und automatischem Failover. AWS erlaubt es für höchstens 15 Shards in 24 Stunden.
+- **Schlüssel und Werte** zeigt die App nicht. Der Cache ist meist nur im VPC erreichbar.
+- **Name zum Bestätigen:** Der Name des Caches.
+
 ### Dashboards aus CloudWatch
 
 - **Quelle:** `GetDashboard` liefert den Aufbau als JSON. `internal/dashboards/body.go` löst die Kurzschreibweise der Metriken (`"."` und
@@ -396,8 +466,12 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 | 14 | Parameter Store: Ordner, Verlauf, „Verwendet von“, Vergleich zwischen Stages, Ändern, Wiederherstellen, Löschen | Nach einer Änderung ist sichtbar, welche ECS-Tasks noch mit dem alten Wert laufen |
 | 15 | Secrets Manager: Liste, Werte auf Knopfdruck, Versionen, Rotation, Ändern, Rotieren, Löschen | Von einer überfälligen Rotation geht es mit einem Klick zum Log der Funktion, die rotiert |
 | 16 | SNS: Topics, Abonnements mit Filtern, Verlauf, Senden | Bei fehlgeschlagenen Zustellungen ist erkennbar, welches Abonnement vermutlich scheitert |
+| 17 | API Gateway: APIs, Routen mit Zielen, Fehler und Latenz, Aufrufe aus dem Zugriffs-Log, Deployment zurücksetzen | Von einem fehlgeschlagenen Aufruf geht es mit einem Klick zum Log genau dieses Lambda-Aufrufs |
+| 18 | DynamoDB: Tabellen, Indizes, Verbrauch, Einträge abfragen, anlegen, ändern, löschen | Bei gedrosselten Zugriffen ist erkennbar, welcher Index schuld ist, und ein ARN in einem Eintrag öffnet die Ressource |
+| 19 | RDS: Datenbanken und Cluster, Verlauf, Ereignisse, Wartung, „Verwendet von“, Snapshot, Neu starten | Eine Datenbank, deren Speicher bald voll ist, ist in der Liste erkennbar, daneben steht, wer sie verwendet |
+| 20 | ElastiCache: Caches, Knoten, Speicher und Trefferquote, „Verwendet von“, Failover testen | Ein voller Cache ist in der Liste erkennbar, daneben steht, seit wann er Einträge verdrängt |
 
-Die Meilensteine 9 bis 16 laufen in denselben Schritten ab, jeder Schritt ergibt einen eigenen Commit:
+Die Meilensteine 9 bis 20 laufen in denselben Schritten ab, jeder Schritt ergibt einen eigenen Commit:
 
 1. Go-Paket mit Liste und Details, zuerst die Tests mit nachgebautem AWS. Prüfung: Seiten, Drosselung, fehlende Rechte und
    abgelaufene Anmeldung sind abgedeckt.
@@ -492,3 +566,6 @@ Ein Tag `vX.Y.Z` startet GitHub Actions. Gebaut wird nativ auf je einem Rechner 
 
 - **Version 1.0:** Erscheint sie vor Lambda, ECR und EC2 oder erst mit ihnen?
 - **Reihenfolge der Meilensteine 14 bis 16:** Vorschlag wie nummeriert, weil Parameter Store und Secrets Manager viel gemeinsam haben.
+- **Reihenfolge der Meilensteine 17 bis 20:** Vorschlag wie nummeriert, weil API Gateway und DynamoDB am engsten mit Lambda und Step Functions
+  zusammenhängen.
+- **Lange Seitenleiste:** Mit den neuen Diensten sind es 15 je Stage. Sollen sich einzelne Dienste je Stage ausblenden lassen?

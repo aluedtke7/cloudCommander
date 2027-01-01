@@ -2,9 +2,11 @@
   import { onDestroy, untrack } from "svelte";
   import { Service } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/sns";
   import { Protection, type Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+  import { routeOfArn } from "../lib/arns";
   import Button from "../lib/Button.svelte";
   import { toPoints } from "../lib/chart";
   import { nameOf } from "../lib/format";
+  import { firstTime, totalOf } from "../lib/history";
   import Icon from "../lib/Icon.svelte";
   import LineChart from "../lib/LineChart.svelte";
   import { number } from "../lib/localized";
@@ -20,7 +22,7 @@
   import { usePane } from "../lib/workspace.svelte";
   import SendDialog from "./SendDialog.svelte";
   import { protocolText } from "./texts";
-  import { filterText, firstTime, routeOfQueue, routeOfTarget, suspectsIn, totalOf } from "./topics";
+  import { filterText, routeOfTarget, suspectsIn } from "./topics";
 
   const { navigation } = usePane();
   let { stage, arn }: { stage: Stage; arn: string } = $props();
@@ -143,7 +145,7 @@
                   </td>
                   <td title={s.deadLetter?.error}>
                     {#if s.deadLetter}
-                      {@render link(s.deadLetter.name, s.deadLetter.url ? routeOfQueue(s.deadLetter.arn, stage) : undefined)}
+                      {@render link(s.deadLetter.name, s.deadLetter.url ? routeOfArn(s.deadLetter.arn, stage) : undefined)}
                       {#if s.deadLetter.messages}<strong class="bad"><Icon name="cross" size={12} />{number(s.deadLetter.messages)}</strong>{:else}<span class="muted">{s.deadLetter.messages === 0 ? t("queues.empty") : t("service.unreadable")}</span>{/if}
                     {:else}
                       <span class="muted">–</span>

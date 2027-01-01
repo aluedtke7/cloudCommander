@@ -1,19 +1,9 @@
 import { Kind, type Filter, type Numbers, type Subscription, type SubscriptionDetails, type Topic } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/sns";
 import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
+import { routeOfArn } from "../lib/arns";
+import { totalOf } from "../lib/history";
 import type { Route } from "../lib/navigation.svelte";
 import { inline, isObject, readJson, type Json } from "../stepfunctions/json";
-import { queueUrl } from "../sqs/queues";
-
-type History = (number | null)[] | null | undefined;
-
-/** Adds the numbers of a history. A topic without any was not used. */
-export const totalOf = (history: History): number => (history ?? []).reduce<number>((sum, n) => sum + (n ?? 0), 0);
-
-/** When the first number above zero was counted, in milliseconds since 1970. */
-export function firstTime(history: History, start: string, step: number): number | undefined {
-  const i = (history ?? []).findIndex((n) => !!n);
-  return i < 0 ? undefined : new Date(start).getTime() + i * step * 1000;
-}
 
 /** How many subscriptions a topic has, or undefined if AWS does not tell. */
 export function countOf({ subscriptions, others }: Topic): number | undefined {
@@ -55,16 +45,7 @@ export function targetsOf({ subscriptions }: Topic): { named: Subscription[]; em
 
 /** Returns the view of a target, if it is in this stage and the app can show it. */
 export function routeOfTarget({ protocol, endpoint }: Subscription, stage: Pick<Stage, "id" | "accountId" | "region">): Route | undefined {
-  if (protocol === "sqs") return routeOfQueue(endpoint, stage);
-  const functions = `arn:aws:lambda:${stage.region}:${stage.accountId}:function:`;
-  // The view is about the function, not about one of its aliases.
-  if (protocol === "lambda" && endpoint.startsWith(functions)) return { stageId: stage.id, view: "function", function: endpoint.split(":").slice(0, 7).join(":") };
-  return undefined;
-}
-
-export function routeOfQueue(arn: string, stage: Pick<Stage, "id" | "accountId" | "region">): Route | undefined {
-  const url = queueUrl(arn, stage);
-  return url ? { stageId: stage.id, view: "queue", queue: url } : undefined;
+  return protocol === "sqs" || protocol === "lambda" ? routeOfArn(endpoint, stage) : undefined;
 }
 
 /** Whether an ARN is that of a topic in this stage. */

@@ -5,7 +5,7 @@ import type { Route } from "./navigation.svelte";
 import { ownNames } from "./ownNames.svelte";
 
 /** The services with views of their own, in the order in which the search shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "sns", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "apigateway", "sns", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -35,6 +35,10 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "topics":
     case "topic":
       return "sns";
+    case "apis":
+    case "api":
+    case "apiRequests":
+      return "apigateway";
     case "queues":
     case "queue":
       return "sqs";
@@ -78,6 +82,8 @@ export function titleOf(route: Route): string {
       return "Parameter Store";
     case "topics":
       return "SNS";
+    case "apis":
+      return "API Gateway";
     case "secrets":
       return "Secrets Manager";
     case "dashboards":
@@ -101,6 +107,8 @@ export function titleOf(route: Route): string {
     case "repository":
       return repositoryName(route.repository);
     case "instance":
+    case "api":
+    case "apiRequests":
       return route.name;
     case "queue":
       return nameOf(route.queue);
@@ -127,7 +135,7 @@ export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
   if (route.view === "ownDashboard") return "dashboard";
   if (route.view === "taskDefinitions" || route.view === "taskDefinition" || route.view === "definitionRevisions") return "document";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", sns: "topic", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", apigateway: "api", sns: "topic", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
@@ -153,6 +161,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "parameter", parameter: id };
     case Kind.Topic:
       return { stageId, view: "topic", topic: id };
+    case Kind.API:
+      return { stageId, view: "api", api: id, kind: parent, name };
     case Kind.Secret:
       return { stageId, view: "secret", secret: id };
     case Kind.Dashboard:
@@ -187,6 +197,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Parameter, id: route.parameter, name: route.parameter, parent: "" };
     case "topic":
       return { kind: Kind.Topic, id: route.topic, name: nameOf(route.topic), parent: "" };
+    case "api":
+      return { kind: Kind.API, id: route.api, name: route.name, parent: route.kind };
     case "secret":
       return { kind: Kind.Secret, id: route.secret, name: secretName(route.secret), parent: "" };
     case "dashboard":
@@ -216,6 +228,7 @@ const fields: Record<Route["view"], string[]> = {
   parameters: [],
   secrets: [],
   topics: [],
+  apis: [],
   dashboards: [],
   logGroups: [],
   executions: ["stateMachine"],
@@ -232,6 +245,8 @@ const fields: Record<Route["view"], string[]> = {
   parameter: ["parameter"],
   secret: ["secret"],
   topic: ["topic"],
+  api: ["api", "kind", "name"],
+  apiRequests: ["api", "kind", "name", "apiStage"],
   parameterComparison: ["folder", "other"],
   dashboard: ["dashboard"],
   ownDashboard: ["dashboard"],
@@ -239,7 +254,7 @@ const fields: Record<Route["view"], string[]> = {
   logGroup: ["group"],
 };
 
-/** Whether two routes lead to the same entry. Names may change, and details such as the stream of a log group do not count. */
+/** Whether two routes lead to the same entry. Names may change, and details such as the stream of a log group or the stage of an API do not count. */
 export function sameEntry(a: Route, b: Route): boolean {
   const [one, other] = [a, b] as (Route & Record<string, unknown>)[];
   return a.stageId === b.stageId && a.view === b.view && fields[a.view].every((field) => field === "name" || one[field] === other[field]);

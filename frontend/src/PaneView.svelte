@@ -22,6 +22,9 @@
   import Dashboards from "./dashboards/Dashboards.svelte";
   import OwnDashboard from "./dashboards/OwnDashboard.svelte";
   import { stagesWithDashboard } from "./dashboards/ranges.svelte";
+  import Apis from "./apigateway/Apis.svelte";
+  import Requests from "./apigateway/Requests.svelte";
+  import ApiView from "./apigateway/ApiView.svelte";
   import Topics from "./sns/Topics.svelte";
   import TopicView from "./sns/TopicView.svelte";
   import Queues from "./sqs/Queues.svelte";
@@ -175,6 +178,12 @@
         <Topics stage={view.stage} />
       {:else if route.view === "topic"}
         <TopicView stage={view.stage} arn={route.topic} />
+      {:else if route.view === "apis"}
+        <Apis stage={view.stage} />
+      {:else if route.view === "api"}
+        <ApiView stage={view.stage} api={route.api} kind={route.kind} name={route.name} apiStage={route.apiStage} />
+      {:else if route.view === "apiRequests"}
+        <Requests stage={view.stage} api={route.api} kind={route.kind} name={route.name} apiStage={route.apiStage} />
       {:else if route.view === "secrets"}
         <Secrets stage={view.stage} />
       {:else if route.view === "secret"}

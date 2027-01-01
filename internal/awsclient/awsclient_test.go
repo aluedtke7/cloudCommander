@@ -14,7 +14,7 @@ import (
 func TestClientsAreHidden(t *testing.T) {
 	config := aws.Config{Region: "eu-central-1"}
 	for _, client := range []any{
-		NewAutoScaling(config), NewCloudWatch(config), NewEC2(config), NewECR(config), NewECS(config),
+		NewAPIGateway(config), NewAPIGatewayV2(config), NewAutoScaling(config), NewCloudWatch(config), NewEC2(config), NewECR(config), NewECS(config),
 		NewLambda(config), NewLoadBalancing(config), NewLogs(config), NewSecretsManager(config), NewSNS(config), NewSQS(config), NewSSM(config), NewStepFunctions(config),
 	} {
 		calls := reflect.ValueOf(client)

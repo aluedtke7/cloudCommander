@@ -1,7 +1,7 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
-EC2, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+EC2, API Gateway, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
 stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
@@ -17,6 +17,7 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
   - [Lambda](#lambda)
   - [ECR](#ecr)
   - [EC2](#ec2)
+  - [API Gateway](#api-gateway)
   - [SNS](#sns)
   - [SQS](#sqs)
   - [Parameter Store](#parameter-store)
@@ -106,6 +107,25 @@ Instances with their status checks, CPU and memory, configuration, volumes and s
 reboot them.
 
 ![List of EC2 instances, and next to it the details of one](screenshots/ec2.png)
+
+### API Gateway
+
+REST, HTTP and WebSocket APIs with their stages, addresses, calls, errors and latency of the last three hours. The
+details show since when calls have failed, and the routes that fail most come first, each with the Lambda function, state
+machine or queue that answers it. From there it is one click to that function. They also tell how callers sign in, which
+deployment is live and where the access log is.
+
+API Gateway has stages of its own. The app calls them API stages, to tell them from yours such as DEV and PROD.
+
+![List of APIs, and next to it the errors and routes of one](screenshots/api-gateway.png)
+
+If a stage writes an access log as JSON, the app lists its calls. You can look for failed, rejected and slow ones, and
+for a route, a caller or an ID. For each call, you see how long API Gateway and the function took, and next to it what
+the Lambda function has logged for exactly this call.
+
+You can roll a stage back to an earlier deployment. Before you do, the app tells which routes will be gone.
+
+![Failed calls of an API, and next to them the log of the function that has answered one](screenshots/api-calls.png)
 
 ### SNS
 
@@ -281,6 +301,7 @@ The app needs these IAM permissions to read:
 | Lambda | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListAliases`, `lambda:ListEventSourceMappings`, `lambda:GetPolicy`, `logs:FilterLogEvents`, `cloudwatch:GetMetricData` |
 | ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
+| API Gateway | `apigateway:GET`, `cloudwatch:GetMetricData`, and `logs:FilterLogEvents`, `lambda:GetFunctionConfiguration`, `logs:GetLogEvents` for the calls and the logs of their functions |
 | SNS | `sns:ListTopics`, `sns:ListSubscriptions`, `sns:GetTopicAttributes`, `sns:ListSubscriptionsByTopic`, `sns:GetSubscriptionAttributes`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, and `sqs:GetQueueUrl`, `sqs:GetQueueAttributes` for dead-letter queues |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
 | Parameter Store | `ssm:DescribeParameters`, `ssm:GetParameters`, `ssm:GetParameterHistory`, `ssm:ListTagsForResource`, and `ssm:GetParameter` to show a secret value, or any value in a window |
@@ -295,6 +316,7 @@ Without `ecs:ListTaskDefinitionFamilies`, only the list of task definitions is m
 Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPolicy`, a function has no aliases or triggers, and without `logs:FilterLogEvents` no invocations.
 Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
+For API Gateway, `apigateway:GET` covers all APIs, stages, routes and custom domains. You can limit it to resources such as `arn:aws:apigateway:eu-central-1::/restapis*`, `/apis*` and `/domainnames*`. Without the last one, only the custom domains are missing. AWS allows only 10 of these calls a second for the whole account, so the app spreads them out. Numbers for each route need detailed metrics, which you turn on for a stage in API Gateway and AWS charges for. The calls need an access log in CloudWatch whose format is a JSON object with `$context.status`. To find the log of a function for certain, it also needs `$context.integration.requestId`. Without that, the app compares the times and only shows a log if there is no other at that time.
 Of the permissions for SNS, only `sns:ListTopics` is needed for the list and `sns:GetTopicAttributes` for the details. Without the others, only these parts are missing. AWS allows only 30 of some of these calls a second for the whole account, so the app spreads them out and reads the first 100 subscriptions of a topic.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.
 Of the permissions for the Parameter Store, only `ssm:DescribeParameters` is needed to list the parameters. Without the others, only these parts are missing. To tell what uses a parameter or a secret, the app needs the permissions to read ECS and `lambda:ListFunctions`. Task definitions and functions come with their environment variables. For this, the app only keeps those that look like the name of a parameter, or are the name or the ARN of a secret, in memory and not on disk. To show or compare secret values that are encrypted with your own KMS key, `kms:Decrypt` for that key is needed too.
@@ -313,6 +335,7 @@ Actions that change something always ask first, and a stage can be set to read-o
 | ECR, delete an image | `ecr:BatchDeleteImage`. The app only deletes after it has read what runs in all stages that are signed in, so it needs the permissions for that as well |
 | EC2, start, stop and reboot an instance | `ec2:StartInstances`, `ec2:StopInstances`, `ec2:RebootInstances` |
 | Open the AWS console, for a stage that signs in with the access key of a user and without a role | `sts:GetFederationToken`. Without it, the page opens in an account that the browser is signed in to |
+| API Gateway, choose another deployment | `apigateway:PATCH` for the stage, such as `arn:aws:apigateway:eu-central-1::/restapis/*/stages/*` or `/apis/*/stages/*` |
 | SNS, send messages | `sns:Publish`, and for a topic with your own KMS key `kms:GenerateDataKey` and `kms:Decrypt` for that key |
 | SQS, look at messages | `sqs:ReceiveMessage`, `sqs:ChangeMessageVisibility`. SQS counts this as an attempt to process a message. A stage that is read-only does not allow it. The button is the confirmation, there is no dialog |
 | SQS, send and delete messages, purge a queue | `sqs:SendMessage`, `sqs:DeleteMessage`, `sqs:PurgeQueue` |

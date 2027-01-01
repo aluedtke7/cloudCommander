@@ -285,6 +285,56 @@ function topicDetails(stage, id) {
     subscriptions: topic.subscriptions.map((s, i) => ({ ...s, filterPolicy: "", filterScope: "MessageAttributes", raw: false, deadLetter: null, error: "", ...more[i] })),
   };
 }
+
+// API Gateway
+
+function apiStages(stage) {
+  const api = (name, kind, apiStage, addresses = []) => ({ id: hex(name, 10), name, kind, stage: apiStage, url: `https://${hex(name, 10)}.execute-api.${region}.amazonaws.com${apiStage === "$default" ? "" : `/${apiStage}`}`, addresses, private: false, sharedNumbers: false, error: "" });
+  return [
+    api("admin-api", "HTTP", "$default", ["admin.example.com"]), api("live-tracking", "WEBSOCKET", "live", ["live.example.com"]), api("partner-api", "REST", "v1", ["partner.example.com"]),
+    api("partner-api", "REST", "v2", ["partner.example.com/v2"]), api("shop-api", "REST", "live", ["api.example.com"]), api("webhooks", "HTTP", "$default"),
+  ];
+}
+const apiLoad = { "admin-api": 34, "live-tracking": 1060, "partner-api": 248, "shop-api": 5100, webhooks: 18 };
+const apiLatency = { "admin-api": 96, "live-tracking": 41, "partner-api": 310, "shop-api": 2810, webhooks: 72 };
+const shopFailures = Array.from({ length: 36 }, (_, i) => (i < 24 ? 0 : [8, 14, 20, 28, 35, 40, 44, 46, 43, 46, 45, 43][i - 24]));
+function apiNumbers(name, apiStage) {
+  const load = (apiLoad[name] ?? 20) / (apiStage === "v2" ? 4 : 1);
+  return {
+    calls: curve(name + apiStage, 36, load, load * 0.3).map(Math.round), clientErrors: curve(`${name}4xx`, 36, load / 100, load / 200).map(Math.round),
+    serverErrors: name === "shop-api" ? shopFailures : Array.from({ length: 36 }, () => 0), p95: apiLatency[name] ?? 80,
+  };
+}
+const apiRoutes = [["POST", "/orders", 6204, 409, 3000], ["GET", "/orders/{id}", 21870, 3, 210], ["POST", "/carts", 4733, 0, 120], ["POST", "/checkout", 1100, 0, 145], ["GET", "/products", 98411, 0, 88], ["GET", "/products/{id}", 51902, 0, 64]];
+function apiDetails(stage, id) {
+  const all = apiStages(stage);
+  const found = all.find((a) => a.id === id) ?? all[4];
+  const lambda = (name) => ({ kind: "lambda", name, arn: functionArn(stage, name), url: "" });
+  const targets = {
+    "/orders": lambda("check-order"), "/orders/{id}": lambda("check-order"), "/carts": lambda("sync-prices"), "/checkout": { kind: "stepfunctions", name: "order-fulfillment", arn: arn("states", stage, "stateMachine:order-fulfillment"), url: "" },
+  };
+  return {
+    stage: found, stages: all.filter((a) => a.id === found.id).map((a) => a.stage), description: "", created: ago(300 * day), deployment: { id: "d1", description: "Checkout v2", created: ago(3 * day) }, autoDeploy: false, canary: 0,
+    throttling: { rate: 500, burst: 1000 }, accessLog: { arn: arn("logs", stage, "log-group:/api/shop"), group: "/api/shop", format: "{}", readable: true, hasTargetId: true, hasLatency: true }, deploymentError: "", addressesError: "", routesError: "",
+    routes: apiRoutes.map(([method, path]) => ({ method, path, target: targets[path] ?? { kind: "private", name: "shop-web", arn: "", url: "" }, authorization: path.startsWith("/products") ? "NONE" : "COGNITO_USER_POOLS", authorizer: path.startsWith("/products") ? "" : "customers", apiKey: false, metrics: true })),
+  };
+}
+const timeoutLog = ({ requestId, started }) =>
+  [
+    [12, `START RequestId: ${requestId} Version: 42`], [31, '{"level":"INFO","message":"Check order","customer":"C-20418","items":3}'], [40, '{"level":"INFO","message":"Ask for the stock","service":"inventory"}'],
+    [1544, '{"level":"WARN","message":"No answer, try again","service":"inventory","attempt":2}'], [3000, `${requestId} Task timed out after 3.00 seconds`], [3001, `REPORT RequestId: ${requestId}\tDuration: 3000.00 ms\tMax Memory Used: 118 MB\tStatus: timeout`],
+  ].map(([ms, message]) => ({ time: new Date(Date.parse(started) + ms).toISOString(), message }));
+function apiRequests() {
+  return Array.from({ length: 28 }, (_, i) => {
+    const other = i % 9 === 4;
+    const [method, path] = other ? ["GET", "/orders/{id}"] : ["POST", "/orders"];
+    const targetLatency = other ? 171 : 3000;
+    const latency = targetLatency + 8 + (i % 7);
+    const started = ago(i * 31_000 + (i % 5) * 4_300 + 4_000);
+    const requestId = uuid(`request${i}`);
+    return { id: String(i), started, logged: started, status: 502, method, path, called: other ? "/live/orders/20418" : "/live/orders", latency, targetLatency, error: "", ip: `203.0.113.${20 + (i % 6)}`, requestId, targetId: uuid(`target${i}`), entry: JSON.stringify({ requestId, httpMethod: method, resourcePath: path, status: 502, responseLatency: latency }) };
+  });
+}
 // Task definitions
 
 const families = ["customer-mailing", "invoice-export", "nightly-import", "parcel-packer", "shop-api", "shop-search", "shop-web", "shop-worker", "thumbnail-batch"];
@@ -392,6 +442,7 @@ function resources(stage, kind) {
     case "taskDefinition": return list(families, (n) => n);
     case "secret": return list(secrets(stage).filter((s) => !s.deleted).map((s) => s.name), (n) => secretArn(stage, n));
     case "topic": return list(topics(stage).map((t) => t.name), (n) => topicArn(stage, n));
+    case "api": return [...new Map(apiStages(stage).map((a) => [a.id, { kind, id: a.id, name: a.name, parent: a.kind }])).values()];
     case "queue": return list(queues(stage).map((q) => q.name), (n) => queueUrl(stage, n));
     case "dashboard": return list(["Shop", "Warehouse"], (n) => n);
     case "logGroup": return list(logGroupNames.map(([n]) => n), (n) => n);
@@ -418,6 +469,9 @@ export const routes = {
   instance: (stageId) => ({ stageId, view: "instance", instance: instances(stageId)[1].id, name: "build-runner-1" }),
   topics: (stageId) => ({ stageId, view: "topics" }),
   topic: (stageId, name = "order-events") => ({ stageId, view: "topic", topic: topicArn(stageId, name) }),
+  apis: (stageId) => ({ stageId, view: "apis" }),
+  api: (stageId, name = "shop-api") => ({ stageId, view: "api", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
+  apiRequests: (stageId, name = "shop-api") => ({ stageId, view: "apiRequests", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
   queues: (stageId) => ({ stageId, view: "queues" }),
   queue: (stageId, name = "orders") => ({ stageId, view: "queue", queue: queueUrl(stageId, name) }),
   parameters: (stageId) => ({ stageId, view: "parameters" }),
@@ -499,8 +553,8 @@ const answers = (scene) => ({
   "lambda.Activity": (_, id) => ({ ...lambdaNumbers(id), median: 118, p95History: curve(`p95${id}`, 24, 260, 120), concurrent: 7 }),
   "lambda.ColdStarts": () => ({ count: 31, complete: true }),
   "lambda.Invocations": (stage) => ({ invocations: invocations(stage), before: null, missing: false }),
-  "lambda.InvocationLog": () => ({ lines: apiLog().slice(0, 6), trimmed: false }),
-  "lambda.FindInvocation": (stage) => ({ function: functions(stage)[0], invocation: invocations(stage)[0], candidates: 1, missing: false }),
+  "lambda.InvocationLog": (_, _group, i) => ({ lines: i.outcome === "timeout" ? timeoutLog(i) : apiLog().slice(0, 6), trimmed: false }),
+  "lambda.FindInvocation": (stage, call) => ({ function: functions(stage)[0], invocation: call.failed ? { ...invocations(stage)[0], requestId: call.requestId, outcome: "timeout", started: call.started, ended: call.stopped } : invocations(stage)[0], candidates: 1, missing: false }),
 
   "ecr.Repositories": (stage) => repositoryNames.map((name) => repository(stage, name)),
   "ecr.Filter": () => ({ traits: [], ...noFilter, images: "all" }),
@@ -558,6 +612,15 @@ const answers = (scene) => ({
     if (value === undefined) return { answer: "no", reason: "missing", key };
     return wanted.includes(value) ? { answer: "yes", reason: "", key: "" } : { answer: "no", reason: "different", key };
   }),
+  "apigateway.Stages": (stage) => ({ stages: apiStages(stage), addressesError: "" }),
+  "apigateway.Filter": () => ({ kinds: [], ...noFilter, hours: 3, from: null, to: null, requests: "failed" }),
+  "apigateway.Numbers": (_, stages) => stages.map((s) => apiNumbers(s.name, s.stage)),
+  "apigateway.Details": (stage, _, id) => apiDetails(stage, id),
+  "apigateway.Activity": (_, s) => ({ ...apiNumbers(s.name, s.stage), p95History: Array.from({ length: 36 }, (_, i) => (i < 24 ? 230 + (i % 5) * 8 : 240 + (i - 23) * 215)), start: ago(3 * hour), step: 300 }),
+  "apigateway.RouteNumbers": (_, s, routes) => routes.map(({ method, path }) => { const [, , calls, serverErrors, p95] = apiRoutes.find(([m, p]) => m === method && p === path); return { calls, serverErrors, p95 }; }),
+  "apigateway.Deployments": () => [{ id: "d1", description: "Checkout v2", created: ago(3 * day) }, { id: "d0", description: "Carts", created: ago(14 * day) }, { id: "c9", description: "", created: ago(40 * day) }],
+  "apigateway.RouteChanges": () => ({ known: true, added: [], removed: [{ method: "POST", path: "/checkout" }, { method: "GET", path: "/checkout/{id}" }], changed: [{ method: "GET", path: "/orders/{id}" }] }),
+  "apigateway.Requests": () => ({ requests: apiRequests(), before: null, unreadable: 0, missing: false }),
   "sqs.Queues": (stage) => ({ queues: queues(stage), consumersError: "" }),
   "sqs.Filter": () => ({ kinds: [], ...noFilter }),
   "sqs.Names": (stage) => queues(stage).map(({ url, name }) => ({ url, name })),
