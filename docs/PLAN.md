@@ -74,10 +74,10 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
-| Lambda, EC2, ECR, API Gateway, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Lambda, EC2, ECR, API Gateway, DynamoDB, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
+| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -99,7 +99,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Link zur AWS-Konsole | Jede Ressource, auch Executions und ECS-Tasks, hat einen Knopf mit einer Wolke, der ihre Seite im Browser öffnet, im Account und in der Rolle der Stage. Mit IAM Identity Center führt er über das Zugriffsportal (dokumentierte „Shortcut Links“). Mit einer anderen Rolle, etwa `role_arn` im Profil, holt Go bei AWS einen Anmelde-Link (`getSigninToken`, am 30.12.2026 so entschieden). Er gilt 15 Minuten, meldet jeden an, der ihn hat, und steht im Browserverlauf. Deshalb geht er direkt von Go an den Browser, nie in die Oberfläche, ein Log oder eine Fehlermeldung. Die Sitzung hält so lange wie die Zugangsdaten der Rolle, höchstens eine Stunde. Laufen sie in weniger als 45 Minuten ab, holt Go vorher neue. Für IAM-User mit dauerhaftem Access Key holt Go mit `GetFederationToken` erst befristete Zugangsdaten mit denselben Rechten. Verbietet AWS das, öffnet sich die nackte Seite, und neben dem Knopf steht der Grund. Ist der Browser schon in einem anderen Account angemeldet, verlangt AWS erst eine Abmeldung, außer die Multi-Session-Unterstützung der Konsole ist eingeschaltet. AWS verweist dafür selbst auf Multi-Session, eine Adresse zum Abmelden mit anschließender Anmeldung ist nicht dokumentiert. Die Schutzstufe der Stage gilt in der Konsole nicht. Die Adressen der Seiten hat AWS nicht dokumentiert, sie können sich ändern |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, APIs, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, APIs, DynamoDB-Tabellen, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -396,11 +396,31 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 - **Anzahl und Größe** der Tabellen aktualisiert AWS nur etwa alle 6 Stunden. Die Liste sagt das.
 - **Einträge lesen:** Nur auf Knopfdruck, denn jedes Lesen kostet. Das Ergebnis nennt die gelesenen Einträge und die verbrauchten Leseeinheiten.
   Ein Filter wirkt erst nach dem Lesen und spart nichts. Ein Scan lädt deshalb Seite für Seite, nie die ganze Tabelle von selbst.
+- **Seiten:** Ohne Filter 100 Einträge, mit Filter bis zu 1 MB je Anfrage, weil dann oft die meisten nicht passen.
+- **Ergebnis behalten:** Geht man von einem Eintrag zu einer Ressource und zurück, ist das Ergebnis noch da, denn erneutes Lesen kostet wieder.
+- **Letzte Abfragen:** Die App merkt sich je Stage und Tabelle fünf, samt den gesuchten Werten, in `table-queries.json`. Ergebnisse speichert sie nicht.
+- **Filter:** Text, Zahl und Boolean findet die App gleichermaßen, weil man den Typ eines Attributs oft nicht kennt. `5` findet `"5"` und `5`.
+- **Indizes ohne alle Attribute:** Den ganzen Eintrag lädt die App erst auf Knopfdruck aus der Tabelle. Vektor-Indizes brauchen andere Abfragen und fehlen.
+- **Verwendet von:** Umgebungsvariablen von ECS und Lambda mit dem Namen oder der ARN der Tabelle, und die Schritte von State Machines des Typs
+  Standard. Andere Werte aus den Variablen behält die App nicht.
 - **Links:** Werte, die der ARN oder die URL einer bekannten Ressource sind, öffnen sie direkt.
 - **Zahlen in Einträgen** bleiben Text, damit beim Ändern keine Stelle verloren geht.
 - **Ändern und Löschen** nur, wenn der Eintrag noch so ist wie beim Öffnen. Das prüft AWS mit einer Bedingung. Die Rückfrage zeigt den alten
   und neuen Wert und nennt die Funktionen, die über den Stream davon erfahren.
+- **Was verglichen wird:** Alle Attribute, die beim Lesen da waren. Geschrieben werden nur die geänderten, damit ein Attribut, das jemand
+  inzwischen ergänzt hat, nicht verloren geht. Bei sehr vielen Attributen (etwa ab 150) lehnt AWS die lange Bedingung ab.
+- **Bearbeiten** als übliches JSON. Mengen und Binärwerte kennt es nicht, sie behalten den Typ, den sie im alten Eintrag haben. Ist das nicht
+  eindeutig, verlangt die App die Ansicht „Mit Typen“, das JSON von DynamoDB. Go liest den Text, weil JavaScript lange Zahlen rundet.
+- **Anlegen** nur, wenn es den Schlüssel noch nicht gibt. Den Schlüssel eines Eintrags kann man nicht ändern.
 - **Alle Aktionen** laufen ohne automatische Wiederholungen des SDK.
+- **Aktualisieren:** Liste, Details und Zahlen alle 5 Minuten. Die Sicherungen kommen nach der Liste und nur alle 30 Minuten, weil AWS nur 10 dieser
+  Abfragen je Sekunde erlaubt.
+- **Verbrauch je Minute:** Der letzte Wert aus CloudWatch. Bei fester Kapazität steht daneben, wie viel Prozent davon das sind.
+- **Gedrosselt:** CloudWatch zählt die Tabelle und jeden globalen Index einzeln. Die Liste addiert sie, die Details trennen sie. Ist ein globaler
+  Index ausgelastet, lehnt AWS auch das Schreiben in die Tabelle ab.
+- **Verbrauch:** Die Zahlen der Tabelle enthalten nicht, was ihre globalen Indizes verbrauchen.
+- **Schlüssel:** Globale Indizes können bis zu vier Attribute für die Partition und vier für die Sortierung haben.
+- **Stream:** Wer ihn liest, weiß nur Lambda. Die ARN bleibt nach dem Ausschalten vermutlich noch stehen, deshalb zählt nur, ob er eingeschaltet ist.
 - **Name zum Bestätigen:** Der Name der Tabelle.
 
 ### RDS

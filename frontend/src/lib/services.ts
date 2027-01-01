@@ -5,6 +5,7 @@ export const services = [
   { service: "apigateway", view: "apis", label: "API Gateway", kind: Kind.API, closed: true },
   { service: "logs", view: "logGroups", label: "CloudWatch Logs", kind: undefined, closed: false },
   { service: "dashboards", view: "dashboards", label: "Dashboards", kind: Kind.Dashboard, closed: false },
+  { service: "dynamodb", view: "tables", label: "DynamoDB", kind: Kind.Table, closed: true },
   { service: "ec2", view: "instances", label: "EC2", kind: Kind.Instance, closed: true },
   { service: "ecr", view: "repositories", label: "ECR", kind: Kind.Repository, closed: true },
   { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster, closed: false },

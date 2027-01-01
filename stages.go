@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -9,6 +10,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/apigateway"
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
 	"github.com/aluedtke7/cloudCommander/internal/dashboards"
+	"github.com/aluedtke7/cloudCommander/internal/dynamodb"
 	"github.com/aluedtke7/cloudCommander/internal/ec2"
 	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
@@ -61,6 +63,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	var secrets *secretsmanager.Service
 	var containers *ecs.Service
 	var apis *apigateway.Service
+	var tables *dynamodb.Service
 	service := signin.New(signin.Options{
 		Stages:      stages,
 		Secrets:     secret.NewVault(secret.Keychain{Service: keychainEntry}),
@@ -80,6 +83,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 				secrets.Forget()
 				containers.Forget()
 				apis.Forget()
+				tables.Forget()
 			}
 			app.Event.Emit(stagesChangedEvent, views)
 		},
@@ -124,8 +128,14 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without API Gateway filters", "error", err)
 	}
-	// What uses parameters and secrets.
+	// What uses parameters, secrets and tables.
 	settingUses := []uses.Source{containers.References, functions.References}
+	tables, err = dynamodb.New(service.Config, service.Allow, append(slices.Clone(settingUses), stepFunctions.TableReferences), dynamodb.Paths{
+		Filters: filepath.Join(configDir, "table-filters.json"), Queries: filepath.Join(configDir, "table-queries.json"),
+	})
+	if err != nil {
+		app.Logger.Error("start without what was remembered for DynamoDB", "error", err)
+	}
 	parameterStore, err = parameters.New(service.Config, service.Allow, settingUses, filepath.Join(configDir, "parameter-filters.json"))
 	if err != nil {
 		app.Logger.Error("start without filters of the Parameter Store", "error", err)
@@ -140,7 +150,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without dashboards", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, topics, apis, boards), filepath.Join(configDir, "favourites.json"),
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, topics, apis, tables, boards), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -158,6 +168,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(secrets))
 	app.RegisterService(application.NewService(topics))
 	app.RegisterService(application.NewService(apis))
+	app.RegisterService(application.NewService(tables))
 	app.RegisterService(application.NewService(boards))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)

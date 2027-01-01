@@ -19,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
 
 	"github.com/aluedtke7/cloudCommander/internal/awsclient"
+	"github.com/aluedtke7/cloudCommander/internal/consumers"
 	"github.com/aluedtke7/cloudCommander/internal/jsonfile"
 	"github.com/aluedtke7/cloudCommander/internal/metrics"
 )
@@ -100,10 +101,10 @@ type Queue struct {
 	Sources []QueueName `json:"sources"`
 	// Consumers are the Lambda functions that read from it. Others are not known
 	// to AWS.
-	Consumers []Consumer `json:"consumers"`
-	Hidden    int        `json:"hidden"`    // seconds a message is hidden once received
-	Retention int        `json:"retention"` // seconds
-	Delay     int        `json:"delay"`     // seconds
+	Consumers []consumers.Consumer `json:"consumers"`
+	Hidden    int                  `json:"hidden"`    // seconds a message is hidden once received
+	Retention int                  `json:"retention"` // seconds
+	Delay     int                  `json:"delay"`     // seconds
 	// ContentDeduplication is true if a FIFO queue needs no deduplication ID.
 	ContentDeduplication bool `json:"contentDeduplication"`
 	// KMSKey is empty if SQS manages the key.
@@ -118,14 +119,6 @@ type Queue struct {
 type DeadLetter struct {
 	QueueName
 	MaxReceives int `json:"maxReceives"`
-}
-
-// Consumer is a Lambda function that reads from a queue.
-type Consumer struct {
-	ARN       string `json:"arn"`
-	Name      string `json:"name"`
-	BatchSize int    `json:"batchSize"`
-	Disabled  bool   `json:"disabled"`
 }
 
 func newQueueName(url string) QueueName { return QueueName{URL: url, Name: path.Base(url)} }
@@ -151,7 +144,7 @@ func newQueue(name QueueName, attributes map[string]string) Queue {
 		Delay:                number(types.QueueAttributeNameDelaySeconds),
 		ContentDeduplication: value(types.QueueAttributeNameContentBasedDeduplication) == "true",
 		KMSKey:               value(types.QueueAttributeNameKmsMasterKeyId),
-		Sources:              []QueueName{}, Consumers: []Consumer{},
+		Sources:              []QueueName{}, Consumers: []consumers.Consumer{},
 	}
 	q.Encrypted = q.KMSKey != "" || value(types.QueueAttributeNameSqsManagedSseEnabled) == "true"
 	if created := number(types.QueueAttributeNameCreatedTimestamp); created > 0 {
@@ -289,48 +282,14 @@ func read(ctx context.Context, client sqsAPI, name QueueName) (Queue, error) {
 // addConsumers asks Lambda which functions read from the queues. It returns why
 // that did not work, if so.
 func addConsumers(ctx context.Context, client lambdaAPI, queues []Queue) string {
-	consumers := map[string][]Consumer{}
-	pages := lambda.NewListEventSourceMappingsPaginator(client, &lambda.ListEventSourceMappingsInput{})
-	for pages.HasMorePages() {
-		page, err := pages.NextPage(ctx)
-		if err != nil {
-			return err.Error()
-		}
-		for _, m := range page.EventSourceMappings {
-			// The ARN of a function has seven parts, a version or an alias may follow.
-			parts := strings.Split(aws.ToString(m.FunctionArn), ":")
-			if len(parts) < 7 {
-				continue
-			}
-			state := aws.ToString(m.State)
-			source := aws.ToString(m.EventSourceArn)
-			consumers[source] = append(consumers[source], Consumer{
-				ARN: strings.Join(parts[:7], ":"), Name: parts[6], BatchSize: int(aws.ToInt32(m.BatchSize)),
-				Disabled: state == "Disabled" || state == "Disabling",
-			})
-		}
+	found, err := consumers.Read(ctx, client)
+	if err != nil {
+		return err.Error()
 	}
 	for i, q := range queues {
-		found := consumers[q.ARN]
-		if found == nil {
-			continue
+		if all := found[q.ARN]; all != nil {
+			queues[i].Consumers = all
 		}
-		slices.SortFunc(found, func(a, b Consumer) int {
-			return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ARN, b.ARN), enabledFirst(a, b))
-		})
-		// Several aliases of a function may read from the same queue.
-		queues[i].Consumers = slices.CompactFunc(found, func(a, b Consumer) bool { return a.ARN == b.ARN })
 	}
 	return ""
-}
-
-func enabledFirst(a, b Consumer) int {
-	switch {
-	case a.Disabled == b.Disabled:
-		return 0
-	case b.Disabled:
-		return -1
-	default:
-		return 1
-	}
 }

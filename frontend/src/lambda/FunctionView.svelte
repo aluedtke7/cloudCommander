@@ -19,6 +19,7 @@
   import Tile from "../lib/Tile.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
+  import { routeOfArn } from "../lib/arns";
   import { isTopicOf } from "../sns/topics";
   import { queueUrl } from "../sqs/queues";
   import LogView from "../logs/LogView.svelte";
@@ -184,7 +185,8 @@
             {/each}
             {#each details.value.triggers ?? [] as trigger (trigger.service + trigger.arn)}
               {const queue = $derived(queueUrl(trigger.arn, stage))}
-              <div title={trigger.arn}>{#if queue}SQS: {@render queueLink(queue)}{:else if isTopicOf(trigger.arn, stage)}SNS: <button type="button" class="link" onclick={() => pane.navigation.go({ stageId: stage.id, view: "topic", topic: trigger.arn })}>{trigger.name}</button>{:else}{triggerText(trigger)}{/if}{#if trigger.disabled}&nbsp;<span class="muted">({t("function.trigger.disabled")})</span>{/if}</div>
+              {const other = $derived(routeOfArn(trigger.arn, stage))}
+              <div title={trigger.arn}>{#if queue}SQS: {@render queueLink(queue)}{:else if isTopicOf(trigger.arn, stage)}SNS: <button type="button" class="link" onclick={() => pane.navigation.go({ stageId: stage.id, view: "topic", topic: trigger.arn })}>{trigger.name}</button>{:else if other?.view === "table"}DynamoDB: <button type="button" class="link" onclick={() => pane.navigation.go(other)}>{other.table}</button>{:else}{triggerText(trigger)}{/if}{#if trigger.disabled}&nbsp;<span class="muted">({t("function.trigger.disabled")})</span>{/if}</div>
             {:else}
               {details.value.triggersError || callers.error || machines.length ? "" : "–"}
             {/each}

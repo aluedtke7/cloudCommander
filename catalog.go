@@ -8,6 +8,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/apigateway"
 	"github.com/aluedtke7/cloudCommander/internal/catalog"
 	"github.com/aluedtke7/cloudCommander/internal/dashboards"
+	"github.com/aluedtke7/cloudCommander/internal/dynamodb"
 	"github.com/aluedtke7/cloudCommander/internal/ec2"
 	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
@@ -21,7 +22,7 @@ import (
 )
 
 // resourceSources lets the catalog list what the AWS services know.
-func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, topics *sns.Service, apis *apigateway.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, topics *sns.Service, apis *apigateway.Service, tables *dynamodb.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
 	return map[catalog.Kind]catalog.Source{
 		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
 			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
@@ -61,6 +62,9 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		}),
 		catalog.API: source(apis.Names, func(a apigateway.API) catalog.Resource {
 			return catalog.Resource{Kind: catalog.API, ID: a.ID, Name: a.Name, Parent: string(a.Kind)}
+		}),
+		catalog.Table: source(tables.Names, func(name string) catalog.Resource {
+			return catalog.Resource{Kind: catalog.Table, ID: name, Name: name}
 		}),
 		catalog.Dashboard: source(boards.List, func(d dashboards.Entry) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Dashboard, ID: d.Name, Name: d.Name}

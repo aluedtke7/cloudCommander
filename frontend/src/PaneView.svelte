@@ -25,6 +25,9 @@
   import Apis from "./apigateway/Apis.svelte";
   import Requests from "./apigateway/Requests.svelte";
   import ApiView from "./apigateway/ApiView.svelte";
+  import Tables from "./dynamodb/Tables.svelte";
+  import Items from "./dynamodb/Items.svelte";
+  import TableView from "./dynamodb/TableView.svelte";
   import Topics from "./sns/Topics.svelte";
   import TopicView from "./sns/TopicView.svelte";
   import Queues from "./sqs/Queues.svelte";
@@ -184,6 +187,12 @@
         <ApiView stage={view.stage} api={route.api} kind={route.kind} name={route.name} apiStage={route.apiStage} />
       {:else if route.view === "apiRequests"}
         <Requests stage={view.stage} api={route.api} kind={route.kind} name={route.name} apiStage={route.apiStage} />
+      {:else if route.view === "tables"}
+        <Tables stage={view.stage} />
+      {:else if route.view === "table"}
+        <TableView stage={view.stage} name={route.table} />
+      {:else if route.view === "items"}
+        <Items stage={view.stage} name={route.table} />
       {:else if route.view === "secrets"}
         <Secrets stage={view.stage} />
       {:else if route.view === "secret"}

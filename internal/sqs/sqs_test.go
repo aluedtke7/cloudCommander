@@ -20,6 +20,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
 	"github.com/aws/smithy-go"
 
+	"github.com/aluedtke7/cloudCommander/internal/consumers"
 	"github.com/aluedtke7/cloudCommander/internal/metrics"
 )
 
@@ -169,12 +170,12 @@ func TestQueues(t *testing.T) {
 	created := time.Unix(1700000000, 0)
 	name := func(name string) QueueName { return QueueName{base + name, name} }
 	plain := func(n string) Queue {
-		return Queue{QueueName: name(n), ARN: arns + n, Sources: []QueueName{}, Consumers: []Consumer{}}
+		return Queue{QueueName: name(n), ARN: arns + n, Sources: []QueueName{}, Consumers: []consumers.Consumer{}}
 	}
 	orders := plain("orders")
 	orders.Ready, orders.InFlight, orders.Delayed, orders.Hidden, orders.Retention, orders.Delay = 14, 3, 2, 30, 345600, 5
 	orders.Encrypted, orders.Created, orders.DeadLetter = true, &created, &DeadLetter{name("orders-dlq"), 5}
-	orders.Consumers = []Consumer{
+	orders.Consumers = []consumers.Consumer{
 		{ARN: "arn:aws:lambda:eu-central-1:111122223333:function:archive", Name: "archive", BatchSize: 10, Disabled: true},
 		{ARN: "arn:aws:lambda:eu-central-1:111122223333:function:validate", Name: "validate", BatchSize: 10},
 	}

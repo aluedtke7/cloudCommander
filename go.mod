@@ -11,6 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/applicationautoscaling v1.53.3
 	github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.79.3
 	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.1
+	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.6
 	github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.0
 	github.com/aws/aws-sdk-go-v2/service/ecr v1.72.3
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.109.2
@@ -39,7 +40,8 @@ require (
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.23 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.23 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.20 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.32 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.34 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/endpoint-discovery v1.13.23 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.20 // indirect
 	github.com/aws/aws-sdk-go-v2/service/signin v1.16.3 // indirect
 	github.com/coder/websocket v1.8.14 // indirect

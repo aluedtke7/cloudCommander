@@ -17,7 +17,7 @@
   import { usePane } from "../lib/workspace.svelte";
   import { usersOf, type TaskGroup, type Users } from "./uses";
 
-  /** Shows what uses a parameter or a secret, and which tasks still have an old value. */
+  /** Shows what uses a parameter, a secret or a table. For the first two, it tells which tasks still have an old value. */
   let {
     stage,
     load,
@@ -27,8 +27,8 @@
     stage: Stage;
     /** Asks AWS. With fresh, whatever is known. */
     load: (fresh: boolean) => CancellablePromise<Uses>;
-    /** Tells which values tasks got when they were started. */
-    groupsOf: (tasks: TaskStart[]) => TaskGroup[];
+    /** Tells which values tasks got when they were started. A table has no such value. */
+    groupsOf?: (tasks: TaskStart[]) => TaskGroup[];
     /** Whether new tasks could start at all. */
     canRedeploy?: boolean;
   } = $props();
@@ -64,16 +64,17 @@
   }
 
   const rows = $derived(
-    (uses.value?.uses ?? []).map((use) => ({ use, groups: use.atStart && !use.selector ? groupsOf(use.tasks ?? []) : [] })),
+    (uses.value?.uses ?? []).map((use) => ({ use, groups: groupsOf && use.atStart && !use.selector ? groupsOf(use.tasks ?? []) : [] })),
   );
   const outdated = $derived(new Set(rows.filter((row) => isOutdated(row.groups)).map((row) => row.use.name)));
   const isOutdated = (groups: TaskGroup[]) => groups.some((g) => g.state === "old");
 
-  const icons: Record<string, IconName> = { [Kind.Service]: "box", [Kind.Task]: "box", [Kind.Function]: "lambda" };
+  const icons: Record<string, IconName> = { [Kind.Service]: "box", [Kind.Task]: "box", [Kind.Function]: "lambda", [Kind.StateMachine]: "flow" };
   const keyOf = ({ kind, arn, name, cluster, selector, atStart }: Use) => [kind, arn, name, cluster, selector, atStart].join("|");
 
   function routeOf({ kind, arn, cluster }: Use): Route {
     if (kind === Kind.Function) return { stageId: stage.id, view: "function", function: arn };
+    if (kind === Kind.StateMachine) return { stageId: stage.id, view: "executions", stateMachine: arn };
     if (kind === Kind.Service) return { stageId: stage.id, view: "service", cluster, service: arn };
     return { stageId: stage.id, view: "cluster", cluster };
   }
@@ -114,8 +115,8 @@
         <thead>
           <tr>
             <th>{t("uses.resource")}</th>
-            <th>{t("uses.variable")}</th>
-            <th class="got">{t("uses.value")}</th>
+            <th>{t(groupsOf ? "uses.variable" : "uses.variable.table")}</th>
+            {#if groupsOf}<th class="got">{t("uses.value")}</th>{/if}
           </tr>
         </thead>
         <tbody>
@@ -125,32 +126,34 @@
                 <button type="button" class="link" onclick={() => navigation.go(routeOf(use))}><Icon name={icons[use.kind]} size={13} /><span>{use.name}</span></button>
               </td>
               <td title={use.variables?.join("\n")}><code>{use.variables?.join(", ") || "–"}</code></td>
-              <td class="got">
-                {#if use.selector}
-                  <span class="muted">{t("uses.fixed", { version: use.selector })}</span>
-                {:else if !use.atStart}
-                  <span class="muted" title={t("uses.itself.note")}>{t("uses.itself")}</span>
-                {:else}
-                  {#each groups as group (`${group.state}|${group.number}`)}
-                    <div class={group.state} title={group.state === "unclear" ? t("uses.tasks.unclear.note") : undefined}>
-                      {#if group.state !== "unclear"}<Icon name={group.state === "old" ? "warning" : "ok"} size={12} />{/if}{textOf(group)}
-                    </div>
+              {#if groupsOf}
+                <td class="got">
+                  {#if use.selector}
+                    <span class="muted">{t("uses.fixed", { version: use.selector })}</span>
+                  {:else if !use.atStart}
+                    <span class="muted" title={t("uses.itself.note")}>{t("uses.itself")}</span>
                   {:else}
-                    <span class="muted">{t("uses.tasks.none")}</span>
-                  {/each}
-                  {#if use.kind === Kind.Service && canRedeploy && isOutdated(groups) && stage.protection !== Protection.ProtectionReadOnly}
-                    <button type="button" class="link" disabled={service.loading} onclick={() => redeploy(use)}>{t("uses.redeploy")}</button>
+                    {#each groups as group (`${group.state}|${group.number}`)}
+                      <div class={group.state} title={group.state === "unclear" ? t("uses.tasks.unclear.note") : undefined}>
+                        {#if group.state !== "unclear"}<Icon name={group.state === "old" ? "warning" : "ok"} size={12} />{/if}{textOf(group)}
+                      </div>
+                    {:else}
+                      <span class="muted">{t("uses.tasks.none")}</span>
+                    {/each}
+                    {#if use.kind === Kind.Service && canRedeploy && isOutdated(groups) && stage.protection !== Protection.ProtectionReadOnly}
+                      <button type="button" class="link" disabled={service.loading} onclick={() => redeploy(use)}>{t("uses.redeploy")}</button>
+                    {/if}
                   {/if}
-                {/if}
-              </td>
+                </td>
+              {/if}
             </tr>
           {/each}
         </tbody>
       </table>
     {:else}
-      <p class="muted">{t("uses.none")}</p>
+      <p class="muted">{t(groupsOf ? "uses.none" : "uses.none.table")}</p>
     {/if}
-    <p class="muted note">{t("uses.note")}</p>
+    <p class="muted note">{t(groupsOf ? "uses.note" : "uses.note.table")}</p>
   {/if}
 </div>
 {#if redeploying && service.value}

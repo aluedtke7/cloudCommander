@@ -16,7 +16,7 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "topics" | "apis" | "queues" | "parameters" | "secrets" | "dashboards" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "topics" | "apis" | "tables" | "queues" | "parameters" | "secrets" | "dashboards" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /**
    * With data, it shows what went into that step and what came out; "" stands for the whole execution.
@@ -42,6 +42,10 @@ export type Route = { stageId: string } & (
   | { view: "topic"; topic: string }
   /** By its ID. The kind is REST, HTTP or WEBSOCKET. Without one of its own stages, the view chooses one. */
   | { view: "api"; api: string; kind: string; name: string; apiStage?: string }
+  /** A table of DynamoDB, by its name. */
+  | { view: "table"; table: string }
+  /** Finds items of a table. */
+  | { view: "items"; table: string }
   /** The calls of an API stage, from its access log. */
   | { view: "apiRequests"; api: string; kind: string; name: string; apiStage: string }
   /** By its name. */

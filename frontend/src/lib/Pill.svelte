@@ -2,10 +2,10 @@
   import type { Snippet } from "svelte";
 
   /** A small button that stays pressed, to choose one of several. */
-  let { pressed, onclick, children }: { pressed: boolean; onclick: () => void; children: Snippet } = $props();
+  let { pressed, title, onclick, children }: { pressed: boolean; title?: string; onclick: () => void; children: Snippet } = $props();
 </script>
 
-<button type="button" aria-pressed={pressed} {onclick}>{@render children()}</button>
+<button type="button" aria-pressed={pressed} {title} {onclick}>{@render children()}</button>
 
 <style>
   button {

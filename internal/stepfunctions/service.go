@@ -59,8 +59,9 @@ type Service struct {
 }
 
 type cachedFlow struct {
-	flow Flow
-	read time.Time
+	flow       Flow
+	definition string
+	read       time.Time
 }
 
 // Allow reports whether a resource of a stage may be changed. typed is what the
@@ -250,22 +251,29 @@ func stateMachineOf(executionARN string) string {
 }
 
 func (s *Service) currentFlow(ctx context.Context, client api, arn string) (Flow, error) {
+	current, err := s.current(ctx, client, arn)
+	return current.flow, err
+}
+
+// current returns the definition of a state machine, as text and as a flow.
+func (s *Service) current(ctx context.Context, client api, arn string) (cachedFlow, error) {
 	s.mu.Lock()
 	cached, ok := s.flows[arn]
 	s.mu.Unlock()
 	if ok && time.Since(cached.read) < flowLifetime {
-		return cached.flow, nil
+		return cached, nil
 	}
 	out, err := client.DescribeStateMachine(ctx, &sfn.DescribeStateMachineInput{StateMachineArn: &arn})
 	if err != nil {
-		return Flow{}, err
+		return cachedFlow{}, err
 	}
 	flow, err := parseFlow(aws.ToString(out.Definition))
 	if err != nil {
-		return Flow{}, err
+		return cachedFlow{}, err
 	}
+	cached = cachedFlow{flow: flow, definition: aws.ToString(out.Definition), read: time.Now()}
 	s.mu.Lock()
-	s.flows[arn] = cachedFlow{flow, time.Now()}
+	s.flows[arn] = cached
 	s.mu.Unlock()
-	return flow, nil
+	return cached, nil
 }

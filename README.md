@@ -1,7 +1,7 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
-EC2, API Gateway, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+EC2, DynamoDB, API Gateway, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
 stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
@@ -17,6 +17,7 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
   - [Lambda](#lambda)
   - [ECR](#ecr)
   - [EC2](#ec2)
+  - [DynamoDB](#dynamodb)
   - [API Gateway](#api-gateway)
   - [SNS](#sns)
   - [SQS](#sqs)
@@ -107,6 +108,32 @@ Instances with their status checks, CPU and memory, configuration, volumes and s
 reboot them.
 
 ![List of EC2 instances, and next to it the details of one](screenshots/ec2.png)
+
+### DynamoDB
+
+Tables with their capacity, size and usage, and how often AWS has throttled them in the last three hours. The list shows
+which Lambda functions read a stream, and you can filter for tables that cannot be restored to an earlier point in time.
+The details tell whether the table itself or one of its indexes was throttled, since an index at its limit also stops
+writes to the table.
+
+![List of tables, and next to it the usage and the indexes of one](screenshots/dynamodb.png)
+
+They also show what uses a table: the ECS services and Lambda functions that have its name in an environment variable, and
+the steps of state machines that work with it.
+
+You can query the items of a table or of one of its indexes, or scan all of them. The app only reads when you press the
+button, page by page, and tells how many items AWS has read and how many read units that took. An item shows the type of each
+value. ARNs and queue URLs in it are links to the execution, queue or function they name. Numbers keep all their digits, also
+when you save the items as JSON. The app remembers your last five queries for each table, with the values in them, in its
+settings folder.
+
+You can create, change and delete items. Before a change, the app shows the old and the new value of each attribute, and which
+Lambda functions get to know of it through the stream. DynamoDB refuses the change if somebody has changed the item since you
+read it.
+
+![Query of the failed orders of a customer, and next to it one of the items](screenshots/dynamodb-items.png)
+
+![Change of an item with the old and the new values](screenshots/dynamodb-change.png)
 
 ### API Gateway
 
@@ -301,6 +328,7 @@ The app needs these IAM permissions to read:
 | Lambda | `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`, `lambda:ListAliases`, `lambda:ListEventSourceMappings`, `lambda:GetPolicy`, `logs:FilterLogEvents`, `cloudwatch:GetMetricData` |
 | ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
+| DynamoDB | `dynamodb:ListTables`, `dynamodb:DescribeTable`, `dynamodb:DescribeContinuousBackups`, `dynamodb:DescribeTimeToLive`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData`, and `dynamodb:Query`, `dynamodb:Scan`, `dynamodb:GetItem` for the items, and to change them `dynamodb:PutItem`, `dynamodb:UpdateItem` and `dynamodb:DeleteItem` |
 | API Gateway | `apigateway:GET`, `cloudwatch:GetMetricData`, and `logs:FilterLogEvents`, `lambda:GetFunctionConfiguration`, `logs:GetLogEvents` for the calls and the logs of their functions |
 | SNS | `sns:ListTopics`, `sns:ListSubscriptions`, `sns:GetTopicAttributes`, `sns:ListSubscriptionsByTopic`, `sns:GetSubscriptionAttributes`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, and `sqs:GetQueueUrl`, `sqs:GetQueueAttributes` for dead-letter queues |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
@@ -316,6 +344,7 @@ Without `ecs:ListTaskDefinitionFamilies`, only the list of task definitions is m
 Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPolicy`, a function has no aliases or triggers, and without `logs:FilterLogEvents` no invocations.
 Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
+Of the permissions for DynamoDB, only `dynamodb:ListTables` and `dynamodb:DescribeTable` are needed. Without the others, only these parts are missing. To query an index, the permissions must cover it as well, such as `arn:aws:dynamodb:eu-central-1:111122223333:table/orders/index/*`. If a table is encrypted with your own KMS key, reading items also needs `kms:Decrypt` for that key. To tell what uses a table, the app needs the permissions to read ECS, `lambda:ListFunctions`, `states:ListStateMachines` and `states:DescribeStateMachine`.
 For API Gateway, `apigateway:GET` covers all APIs, stages, routes and custom domains. You can limit it to resources such as `arn:aws:apigateway:eu-central-1::/restapis*`, `/apis*` and `/domainnames*`. Without the last one, only the custom domains are missing. AWS allows only 10 of these calls a second for the whole account, so the app spreads them out. Numbers for each route need detailed metrics, which you turn on for a stage in API Gateway and AWS charges for. The calls need an access log in CloudWatch whose format is a JSON object with `$context.status`. To find the log of a function for certain, it also needs `$context.integration.requestId`. Without that, the app compares the times and only shows a log if there is no other at that time.
 Of the permissions for SNS, only `sns:ListTopics` is needed for the list and `sns:GetTopicAttributes` for the details. Without the others, only these parts are missing. AWS allows only 30 of some of these calls a second for the whole account, so the app spreads them out and reads the first 100 subscriptions of a topic.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.

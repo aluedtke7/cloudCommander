@@ -28,8 +28,8 @@
 
   type Row = { key: string; heading?: string; icon: IconName; name: string; note: string; places: Route[]; beside?: boolean; tab?: Tab; stages?: Stage[] };
 
-  const kinds = [Kind.StateMachine, Kind.Cluster, Kind.ECSService, Kind.TaskDefinition, Kind.Function, Kind.Repository, Kind.Instance, Kind.Queue, Kind.Parameter, Kind.Secret, Kind.Topic, Kind.API, Kind.Dashboard, Kind.LogGroup];
-  const serviceNames = { stepfunctions: "Step Functions", ecs: "ECS", lambda: "Lambda", ecr: "ECR", ec2: "EC2", apigateway: "API Gateway", sns: "SNS", sqs: "SQS", parameters: "Parameter Store", secrets: "Secrets Manager", dashboards: "Dashboards", logs: "CloudWatch Logs" };
+  const kinds = [Kind.StateMachine, Kind.Cluster, Kind.ECSService, Kind.TaskDefinition, Kind.Function, Kind.Repository, Kind.Instance, Kind.Queue, Kind.Parameter, Kind.Secret, Kind.Topic, Kind.API, Kind.Table, Kind.Dashboard, Kind.LogGroup];
+  const serviceNames = { stepfunctions: "Step Functions", ecs: "ECS", lambda: "Lambda", ecr: "ECR", ec2: "EC2", dynamodb: "DynamoDB", apigateway: "API Gateway", sns: "SNS", sqs: "SQS", parameters: "Parameter Store", secrets: "Secrets Manager", dashboards: "Dashboards", logs: "CloudWatch Logs" };
   const command = System.IsMac() ? "⌘" : t("key.ctrl");
   const signedIn = stages.views.filter((v) => v.status.state === State.StateSignedIn).map((v) => v.stage);
   const stageOf = (id: string) => signedIn.find((s) => s.id === id);

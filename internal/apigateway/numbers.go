@@ -116,35 +116,13 @@ func (s StageName) queries() []metrics.Query {
 func newNumbers(answers [][]metrics.Point, start time.Time) Numbers {
 	n := Numbers{Calls: timeline(answers[0], start), ClientErrors: timeline(answers[1], start), P95: metrics.Highest(answers[2]), ServerErrors: timeline(nil, start)}
 	for _, points := range answers[3:] {
-		for i, value := range timeline(points, start) {
-			n.ServerErrors[i] = plus(n.ServerErrors[i], value)
-		}
+		n.ServerErrors = metrics.Add(n.ServerErrors, timeline(points, start))
 	}
 	return n
 }
 
 func timeline(points []metrics.Point, start time.Time) []*float64 {
 	return metrics.History(points, start, step, int(history/step))
-}
-
-// plus adds numbers that may be missing.
-func plus(a, b *float64) *float64 {
-	switch {
-	case a == nil:
-		return b
-	case b == nil:
-		return a
-	}
-	sum := *a + *b
-	return &sum
-}
-
-func total(points []metrics.Point) *float64 {
-	var sum *float64
-	for _, p := range points {
-		sum = plus(sum, &p.Value)
-	}
-	return sum
 }
 
 func latestStart() time.Time { return time.Now().Truncate(step).Add(-history) }
@@ -215,7 +193,7 @@ func (s *Service) RouteNumbers(ctx context.Context, stageID string, stage StageN
 		return nil, err
 	}
 	for k, i := range asked {
-		numbers[i] = RouteNumbers{Calls: total(answers[3*k]), ServerErrors: total(answers[3*k+1]), P95: metrics.Highest(answers[3*k+2])}
+		numbers[i] = RouteNumbers{Calls: metrics.Total(answers[3*k]), ServerErrors: metrics.Total(answers[3*k+1]), P95: metrics.Highest(answers[3*k+2])}
 	}
 	return numbers, nil
 }

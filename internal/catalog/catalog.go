@@ -29,6 +29,8 @@ const (
 	Topic        Kind = "topic"
 	// API is an API of API Gateway, with all its stages.
 	API Kind = "api"
+	// Table is a table of DynamoDB.
+	Table Kind = "table"
 	// TaskDefinition is a family of revisions.
 	TaskDefinition Kind = "taskDefinition"
 )
@@ -39,7 +41,7 @@ const lifetime = 5 * time.Minute
 // Resource is something in a stage that has a view of its own.
 type Resource struct {
 	Kind Kind   `json:"kind"`
-	ID   string `json:"id"` // the ARN, the name of a log group, a dashboard, a parameter or a task definition, the ID of an instance or an API, or the URL of a queue
+	ID   string `json:"id"` // the ARN, the name of a log group, a dashboard, a parameter, a table or a task definition, the ID of an instance or an API, or the URL of a queue
 	Name string `json:"name"`
 	// Parent is the ARN of the cluster that a service runs in, or the kind of an API.
 	Parent string `json:"parent"`

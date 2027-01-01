@@ -286,6 +286,50 @@ function topicDetails(stage, id) {
   };
 }
 
+// DynamoDB
+
+const tableKey = (name, type = "S") => ({ name, type });
+function tables(stage) {
+  const reader = (name) => ({ arn: functionArn(stage, name), name, batchSize: 100, disabled: false });
+  const table = (name, partition, sort, items, size, rest = {}) => ({ name, arn: arn("dynamodb", stage, `table/${name}`), status: "ACTIVE", onDemand: true, capacity: null, items, size, keys: { partition: [tableKey(partition)], sort: sort ? [tableKey(sort)] : [] }, indexes: [], stream: "", consumers: [], error: "", ...rest });
+  const read = (name, by) => ({ stream: `${arn("dynamodb", stage, `table/${name}`)}/stream/2026-12-01T08:00:00.000`, consumers: [reader(by)] });
+  return [
+    table("carts", "cartId", "", 84_120, 61e6, read("carts", "sync-prices")), table("customers", "customerId", "", 212_904, 318e6), table("feature-flags", "name", "", 38, 12e3), table("idempotency", "requestId", "", 1_402_118, 402e6),
+    table("inventory-locks", "productId", "", 164, 48e3, { onDemand: false, capacity: { read: 20, write: 20 } }), table("orders", "orderId", "", 3_870_452, 6.1e9, { onDemand: false, capacity: { read: 100, write: 50 }, indexes: ["by-customer", "by-status"], ...read("orders", "check-order") }),
+    table("price-history", "productId", "changedAt", 18_204_771, 22.4e9), table("sessions", "sessionId", "", 41_377, 29e6),
+  ];
+}
+const tableLoad = { carts: [1940, 820], customers: [660, 41], "feature-flags": [5200, 0], idempotency: [310, 310], "inventory-locks": [90, 88], orders: [4700, 1800], "price-history": [120, 95], sessions: [2310, 1150] };
+const orderThrottles = Array.from({ length: 36 }, (_, i) => (i < 30 ? 0 : [2, 3, 5, 8, 9, 11][i - 30]));
+function tableNumbers(name) {
+  const [reads, writes] = tableLoad[name] ?? [100, 50];
+  const growing = (values) => (name === "orders" ? values.map((n, i) => n + i * 170) : values);
+  return { reads: curve(`${name}r`, 36, reads * 5, reads).map(Math.round), writes: growing(curve(`${name}w`, 36, writes * 5, writes)).map(Math.round), throttled: name === "orders" ? orderThrottles : Array.from({ length: 36 }, () => 0) };
+}
+function tableDetails(stage, name) {
+  const table = tables(stage).find((t) => t.name === name) ?? tables(stage)[5];
+  const index = (name, partition, size) => ({ name, kind: "global", status: "ACTIVE", keys: { partition: [tableKey(partition)], sort: [tableKey("createdAt")] }, projection: "ALL", attributes: [], items: table.items, size, capacity: { read: 50, write: 20 } });
+  return {
+    table, created: ago(400 * day), indexes: table.indexes.length ? [index("by-customer", "customerId", 2.3e9), index("by-status", "status", 1.9e9)] : [], streamView: table.stream ? "NEW_AND_OLD_IMAGES" : "", expiry: "expiresAt",
+    backup: { enabled: true, earliest: ago(35 * day), latest: ago(5 * minute), error: "" }, protected: true, infrequentAccess: false, kmsKey: "", replicas: [], consumersError: "", expiryError: "",
+  };
+}
+
+const queries = [
+  { table: "orders", index: "by-customer", scan: false, keys: [{ name: "customerId", type: "S", operator: "=", value: "C-50817", to: "" }, { name: "createdAt", type: "S", operator: "beginsWith", value: "2026-12", to: "" }], filters: [{ name: "status", type: "", operator: "=", value: "FAILED", to: "" }], descending: true },
+  { table: "orders", index: "", scan: false, keys: [{ name: "orderId", type: "S", operator: "=", value: "B-20418", to: "" }], filters: [], descending: false },
+];
+function orderItems(stage) {
+  return [["B-20418", "2026-12-30T14:02:11Z", 129.9, 3], ["B-20377", "2026-12-21T09:41:50Z", 64.5, 1], ["B-20193", "2026-12-08T18:27:03Z", 318, 5]].map(([id, created, total, positions]) =>
+    JSON.stringify({
+      orderId: { S: id }, customerId: { S: "C-50817" }, createdAt: { S: created }, status: { S: "FAILED" }, total: { N: total.toFixed(2) }, express: { BOOL: id === "B-20418" },
+      executionArn: { S: machine(stage).replace("stateMachine", "execution") + `:order-${id.slice(2)}` }, queueUrl: { S: queueUrl(stage, "orders") },
+      items: { L: Array.from({ length: positions }, (_, i) => ({ M: { sku: { S: `P-${1040 + i * 7}` }, quantity: { N: String(1 + (i % 2)) } } })) },
+      address: { M: { city: { S: "Leipzig" }, country: { S: "DE" } } }, labels: { SS: ["gift", "web"] }, expiresAt: { N: "1830297600" },
+    }),
+  );
+}
+
 // API Gateway
 
 function apiStages(stage) {
@@ -442,6 +486,7 @@ function resources(stage, kind) {
     case "taskDefinition": return list(families, (n) => n);
     case "secret": return list(secrets(stage).filter((s) => !s.deleted).map((s) => s.name), (n) => secretArn(stage, n));
     case "topic": return list(topics(stage).map((t) => t.name), (n) => topicArn(stage, n));
+    case "table": return list(tables(stage).map((t) => t.name), (n) => n);
     case "api": return [...new Map(apiStages(stage).map((a) => [a.id, { kind, id: a.id, name: a.name, parent: a.kind }])).values()];
     case "queue": return list(queues(stage).map((q) => q.name), (n) => queueUrl(stage, n));
     case "dashboard": return list(["Shop", "Warehouse"], (n) => n);
@@ -469,6 +514,9 @@ export const routes = {
   instance: (stageId) => ({ stageId, view: "instance", instance: instances(stageId)[1].id, name: "build-runner-1" }),
   topics: (stageId) => ({ stageId, view: "topics" }),
   topic: (stageId, name = "order-events") => ({ stageId, view: "topic", topic: topicArn(stageId, name) }),
+  tables: (stageId) => ({ stageId, view: "tables" }),
+  table: (stageId, name = "orders") => ({ stageId, view: "table", table: name }),
+  items: (stageId, name = "orders") => ({ stageId, view: "items", table: name }),
   apis: (stageId) => ({ stageId, view: "apis" }),
   api: (stageId, name = "shop-api") => ({ stageId, view: "api", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
   apiRequests: (stageId, name = "shop-api") => ({ stageId, view: "apiRequests", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
@@ -611,6 +659,31 @@ const answers = (scene) => ({
     const value = draft.attributes.find((a) => a.name === key)?.value;
     if (value === undefined) return { answer: "no", reason: "missing", key };
     return wanted.includes(value) ? { answer: "yes", reason: "", key: "" } : { answer: "no", reason: "different", key };
+  }),
+  "dynamodb.Tables": (stage) => ({ tables: tables(stage), consumersError: "" }),
+  "dynamodb.Filter": () => ({ kinds: [], ...noFilter }),
+  "dynamodb.Numbers": (_, asked) => asked.map(({ table }) => tableNumbers(table)),
+  "dynamodb.Backups": (_, names) => Object.fromEntries(names.map((name) => [name, { enabled: !["feature-flags", "sessions"].includes(name), earliest: null, latest: null, error: "" }])),
+  "dynamodb.Details": (stage, name) => tableDetails(stage, name),
+  "dynamodb.RecentQueries": () => queries,
+  "dynamodb.RememberQuery": () => queries,
+  "dynamodb.Items": (stage) => ({ items: orderItems(stage), read: 42, units: 5.5, next: "" }),
+  "dynamodb.ReadDraft": (text, typed, old) => {
+    const before = JSON.parse(old);
+    const type = (value) => (Array.isArray(value) ? { L: value.map(type) } : typeof value === "object" ? { M: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, type(v)])) } : typeof value === "string" ? { S: value } : typeof value === "boolean" ? { BOOL: value } : { N: String(value) });
+    const plain = (value) => { const [kind, v] = Object.entries(value)[0]; return kind === "N" ? Number(v) : kind === "L" ? v.map(plain) : kind === "M" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)])) : v; };
+    const content = JSON.parse(text);
+    const item = typed ? content : Object.fromEntries(Object.entries(content).map(([k, v]) => [k, before[k] && JSON.stringify(plain(before[k])) === JSON.stringify(v) ? before[k] : type(v)]));
+    const names = [...new Set([...Object.keys(before), ...Object.keys(item)])].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(item[k]));
+    return { item: JSON.stringify(item), changes: names.map((name) => ({ name, before: before[name] ? JSON.stringify(before[name]) : "", after: item[name] ? JSON.stringify(item[name]) : "" })) };
+  },
+  "dynamodb.Uses": (stage) => {
+    const use = (kind, name, arn, variable) => ({ kind, arn, name, cluster: kind === "service" ? cluster(stage) : "", variables: [variable], atStart: false, selector: "", tasks: [] });
+    return { uses: [use("service", "shop-api", serviceArn(stage, "shop-api"), "ORDERS_TABLE"), use("function", "check-order", functionArn(stage, "check-order"), "TABLE_NAME"), use("stateMachine", "order-fulfillment", machine(stage), "Save order")], error: "" };
+  },
+  "dynamodb.Activity": (_, { table }) => ({
+    ...tableNumbers(table), start: ago(3 * hour), step: 300,
+    parts: [{ index: "", reads: 1, writes: 1, readThrottles: null, writeThrottles: null }, ...(table === "orders" ? [{ index: "by-customer", reads: 1, writes: 1, readThrottles: 0, writeThrottles: 38 }, { index: "by-status", reads: 1, writes: 1, readThrottles: 0, writeThrottles: 0 }] : [])],
   }),
   "apigateway.Stages": (stage) => ({ stages: apiStages(stage), addressesError: "" }),
   "apigateway.Filter": () => ({ kinds: [], ...noFilter, hours: 3, from: null, to: null, requests: "failed" }),

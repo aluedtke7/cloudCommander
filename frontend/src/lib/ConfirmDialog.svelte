@@ -17,6 +17,7 @@
     action,
     danger = false,
     valid = true,
+    wide = false,
     run,
     onclose,
     children,
@@ -34,6 +35,8 @@
     danger?: boolean;
     /** Whether what the user has chosen can be done. */
     valid?: boolean;
+    /** Whether the content needs more room. */
+    wide?: boolean;
     /** Makes the change. It gets what the user has typed. */
     run: (typed: string) => Promise<void>;
     onclose: () => void;
@@ -67,7 +70,7 @@
 </script>
 
 <!-- Escape closes a modal dialog by itself, but the result of a change must not get lost. -->
-<dialog bind:this={dialog} {onclose} oncancel={(e) => running && e.preventDefault()} aria-labelledby="{id}-title" aria-describedby="{id}-note">
+<dialog bind:this={dialog} class={{ wide }} {onclose} oncancel={(e) => running && e.preventDefault()} aria-labelledby="{id}-title" aria-describedby="{id}-note">
   <header class="stage-{stage.color}"><strong>{stage.name}</strong> {accountId(stage.accountId)} · {stage.region}</header>
   <form onsubmit={confirm}>
     <h2 id="{id}-title">{title}</h2>
@@ -102,6 +105,9 @@
     background: var(--bg);
     color: var(--text);
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.3);
+  }
+  dialog.wide {
+    width: min(620px, 88vw);
   }
   dialog::backdrop {
     background: rgb(0 0 0 / 0.28);

@@ -1,12 +1,10 @@
 package logs
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -14,6 +12,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+
+	"github.com/aluedtke7/cloudCommander/internal/userfile"
 )
 
 // terminalCodes set colours. The app does not show them either.
@@ -42,7 +42,7 @@ func (s *Service) Save(ctx context.Context, stageID string, sources []Source, pa
 		}
 	}
 	count := 0
-	err := replaceFile(path, func(w io.Writer) error {
+	err := userfile.Replace(path, func(w io.Writer) error {
 		var err error
 		count, err = s.merge(ctx, w, readers)
 		return err
@@ -114,34 +114,4 @@ func (r *reader) fill(ctx context.Context) error {
 		r.token = next
 	}
 	return nil
-}
-
-// replaceFile lets write fill a temporary file, and then copies it to path. The
-// temporary one is elsewhere, because macOS only gives access to the file the
-// user has chosen, not to its folder.
-func replaceFile(path string, write func(io.Writer) error) (err error) {
-	tmp, err := os.CreateTemp("", "cloudCommander-*.log")
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, tmp.Close(), os.Remove(tmp.Name())) }()
-	buffered := bufio.NewWriter(tmp)
-	if err := write(buffered); err != nil {
-		return err
-	}
-	if err := buffered.Flush(); err != nil {
-		return err
-	}
-	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
-	// Logs may contain anything, so only the user may read them.
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return err
-	}
-	// A file that was there keeps its rights otherwise. Some drives have none to change.
-	_ = file.Chmod(0o600)
-	_, err = io.Copy(file, tmp)
-	return errors.Join(err, file.Close())
 }

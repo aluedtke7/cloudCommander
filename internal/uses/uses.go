@@ -1,5 +1,5 @@
 // Package uses finds out what uses a setting that is stored in AWS, such as a
-// parameter or a secret.
+// parameter or a secret, or what uses a table.
 package uses
 
 import (
@@ -22,6 +22,8 @@ const (
 	Service  Kind = "service"  // of ECS
 	Task     Kind = "task"     // tasks of ECS without a service
 	Function Kind = "function" // of Lambda
+	// StateMachine is one of Step Functions. Its variables are the names of steps.
+	StateMachine Kind = "stateMachine"
 )
 
 // Reference is a place where the name or the ARN of a setting is written, such
@@ -183,7 +185,7 @@ func usesOf(references []Reference, refers func(Reference) (string, bool)) []Use
 	for _, use := range found {
 		uses = append(uses, *use)
 	}
-	order := []Kind{Service, Task, Function}
+	order := []Kind{Service, Task, Function, StateMachine}
 	slices.SortFunc(uses, func(a, b Use) int {
 		return cmp.Or(cmp.Compare(slices.Index(order, a.Kind), slices.Index(order, b.Kind)), strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
 			cmp.Compare(a.ARN, b.ARN), cmp.Compare(a.Cluster, b.Cluster), cmp.Compare(a.Selector, b.Selector), compareBool(a.AtStart, b.AtStart))

@@ -1,4 +1,5 @@
-import { Kind, MoveStatus, type Consumer, type Filter, type Move, type Numbers, type Queue } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/sqs";
+import type { Consumer } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/consumers";
+import { Kind, MoveStatus, type Filter, type Move, type Numbers, type Queue } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/sqs";
 import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
 import { duration, nameOf } from "../lib/format";
 

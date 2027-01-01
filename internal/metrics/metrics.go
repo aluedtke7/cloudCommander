@@ -103,6 +103,36 @@ func History(points []Point, start time.Time, step time.Duration, count int) []*
 	return found
 }
 
+// Add adds two histories with the same steps. A step is nil if both have no number.
+func Add(a, b []*float64) []*float64 {
+	sum := make([]*float64, len(a))
+	for i := range a {
+		sum[i] = plus(a[i], b[i])
+	}
+	return sum
+}
+
+// Total adds all values. It is nil if there are no points.
+func Total(points []Point) *float64 {
+	var sum *float64
+	for _, p := range points {
+		sum = plus(sum, &p.Value)
+	}
+	return sum
+}
+
+// plus adds numbers that may be missing.
+func plus(a, b *float64) *float64 {
+	switch {
+	case a == nil:
+		return b
+	case b == nil:
+		return a
+	}
+	sum := *a + *b
+	return &sum
+}
+
 // Highest returns the highest value, or nil if there are no points.
 func Highest(points []Point) *float64 {
 	if len(points) == 0 {

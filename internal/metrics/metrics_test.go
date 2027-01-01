@@ -45,3 +45,16 @@ func TestHighest(t *testing.T) {
 		t.Errorf("Highest = %v", got)
 	}
 }
+
+func TestSums(t *testing.T) {
+	one, two := 1.0, 2.0
+	if got := Add([]*float64{nil, &one, &one}, []*float64{nil, nil, &two}); got[0] != nil || *got[1] != 1 || *got[2] != 3 || one != 1 {
+		t.Errorf("Add = %v", got)
+	}
+	if got := Total(nil); got != nil {
+		t.Errorf("without points: %v", *got)
+	}
+	if got := Total([]Point{{Value: 1}, {Value: 2}}); got == nil || *got != 3 {
+		t.Errorf("Total = %v", got)
+	}
+}

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { Service as Lambda } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/lambda";
-  import { MoveStatus, Service, type Consumer } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/sqs";
+  import type { Consumer } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/consumers";
+  import { MoveStatus, Service } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/sqs";
   import type { Stage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/stage";
   import Button from "../lib/Button.svelte";
   import { dateTime, nameOf } from "../lib/format";
