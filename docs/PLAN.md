@@ -74,10 +74,10 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
-| Lambda, EC2, ECR, API Gateway, DynamoDB, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Lambda, EC2, ECR, API Gateway, DynamoDB, RDS, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
+| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -99,7 +99,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Link zur AWS-Konsole | Jede Ressource, auch Executions und ECS-Tasks, hat einen Knopf mit einer Wolke, der ihre Seite im Browser öffnet, im Account und in der Rolle der Stage. Mit IAM Identity Center führt er über das Zugriffsportal (dokumentierte „Shortcut Links“). Mit einer anderen Rolle, etwa `role_arn` im Profil, holt Go bei AWS einen Anmelde-Link (`getSigninToken`, am 30.12.2026 so entschieden). Er gilt 15 Minuten, meldet jeden an, der ihn hat, und steht im Browserverlauf. Deshalb geht er direkt von Go an den Browser, nie in die Oberfläche, ein Log oder eine Fehlermeldung. Die Sitzung hält so lange wie die Zugangsdaten der Rolle, höchstens eine Stunde. Laufen sie in weniger als 45 Minuten ab, holt Go vorher neue. Für IAM-User mit dauerhaftem Access Key holt Go mit `GetFederationToken` erst befristete Zugangsdaten mit denselben Rechten. Verbietet AWS das, öffnet sich die nackte Seite, und neben dem Knopf steht der Grund. Ist der Browser schon in einem anderen Account angemeldet, verlangt AWS erst eine Abmeldung, außer die Multi-Session-Unterstützung der Konsole ist eingeschaltet. AWS verweist dafür selbst auf Multi-Session, eine Adresse zum Abmelden mit anschließender Anmeldung ist nicht dokumentiert. Die Schutzstufe der Stage gilt in der Konsole nicht. Die Adressen der Seiten hat AWS nicht dokumentiert, sie können sich ändern |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, APIs, DynamoDB-Tabellen, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -427,8 +427,30 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 
 - **Liste:** Instanzen von Aurora stehen unter ihrem Cluster. Eine gestoppte Datenbank startet AWS nach 7 Tagen von selbst, das Datum steht dabei.
 - **Speicher voll:** Die App rechnet den Verlauf der letzten 14 Tage weiter und nennt das als Schätzung. Aurora wächst mit, dort entfällt es.
+  Sie zieht eine Gerade durch die Werte je Stunde und braucht dafür mindestens einen Tag. Wird plötzlich viel frei, weil jemand vergrößert oder
+  aufgeräumt hat, beginnt die Rechnung neu. Liegt das Ende mehr als ein Jahr entfernt, nennt die App nichts.
+- **Speicher knapp:** Weniger als 10 % sind frei, oder er ist nach der Schätzung in weniger als 7 Tagen voll. Kann RDS ihn noch selbst vergrößern,
+  zählt die Datenbank nicht dazu. Status `storage-full` zählt immer.
+- **Zählung:** Ein Cluster zählt mit seinen Instanzen als eine Datenbank. Passt nur eine Instanz zum Filter, bleibt ihr Cluster darüber stehen.
+- **Aktualisieren:** Liste, Details, Ereignisse und Zahlen alle 5 Minuten, der freie Speicher jede Stunde. Wechselt gerade ein Status, liest die App
+  Liste und Details alle 30 Sekunden.
+- **Andere Dienste:** DocumentDB und Neptune nutzen dieselbe Schnittstelle von AWS. Die App lässt sie weg.
+- **Ereignisse** hebt AWS 14 Tage auf.
+- **Ausstehende Änderungen:** Die App nennt, was erst bei der nächsten Wartung oder einem Neustart gilt. Von einem neuen Passwort nennt sie nur,
+  dass es aussteht.
 - **Verwendet von:** Wie bei den Secrets, hier über den Endpoint in Umgebungsvariablen und über das Secret mit den Zugangsdaten. Andere
-  Werte aus den Variablen behält die App nicht.
+  Werte aus den Variablen behält die App nicht. Steht der Endpoint in einer Adresse, behält sie nur den Host, denn daneben kann ein Passwort stehen.
+- **Endpoints im Cluster:** Zum Schreiber zählt auch der Endpoint des Clusters, zu den Lesern der zum Lesen, zu beiden die eigenen Endpoints. Die
+  einzige Instanz eines Clusters ist beides. Das
+  Secret teilen sich alle. Der Cluster zählt auch die Endpoints seiner Instanzen.
+- **Nicht gefunden** werden Programme, die über einen RDS Proxy oder einen eigenen DNS-Namen gehen oder den Endpoint aus einem selbst angelegten
+  Secret lesen. Die Ansicht sagt das.
+- **Snapshot:** Von einer einzelnen Instanz oder einem ganzen Cluster, nicht von einer Instanz darin. Die App schlägt einen Namen mit Datum und
+  Uhrzeit vor. Die Details listen die von Hand erstellten mit Fortschritt auf, den die App alle 10 Sekunden
+  liest, solange einer läuft. AWS nennt den Fortschritt in Prozent, aber keine Restzeit. Löschen kann die App sie nicht.
+- **Neustart:** Einzelne Instanzen, auch die von Aurora. Cluster mit Multi-AZ startet AWS nur als Ganzes neu, das bietet die App nicht an. Failover gibt
+  es nur bei Instanzen mit Multi-AZ, er ist nicht vorgewählt. Die Rückfrage nennt offene Verbindungen und wer die Datenbank verwendet.
+- **Beide Aktionen** gehen nur, solange die Datenbank verfügbar ist oder RDS ihren Speicher ordnet, und laufen ohne automatische Wiederholungen des SDK.
 - **Logs:** Nur, wenn die Datenbank sie an CloudWatch schickt. Sonst steht das da.
 - **Inhalte der Datenbank** zeigt die App nicht. Sie ist meist nur im VPC erreichbar.
 - **Name zum Bestätigen:** Der Name der Instanz.

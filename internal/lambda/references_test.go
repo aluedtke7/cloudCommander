@@ -40,3 +40,15 @@ func TestReferences(t *testing.T) {
 		t.Error("no error in a stage that is not signed in")
 	}
 }
+
+func TestReferencesOnlyKeepThePart(t *testing.T) {
+	s, f := newFixture(t)
+	f.functions = []types.FunctionConfiguration{function("validate", func(c *types.FunctionConfiguration) {
+		c.Environment = &types.EnvironmentResponse{Variables: map[string]string{"URL": "postgres://app:hunter2@db.example.com", "PASSWORD": "hunter2"}}
+	})}
+	host := uses.Names{Key: "host", Part: func(value string) string { _, host, _ := strings.Cut(value, "@"); return host }}
+	got, err := s.References(t.Context(), "dev", host)
+	if want := []uses.Reference{{Kind: uses.Function, ARN: arnPrefix + "validate", Name: "validate", Variable: "URL", Value: "db.example.com"}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("References = %+v, %v, want %+v", got, err, want)
+	}
+}

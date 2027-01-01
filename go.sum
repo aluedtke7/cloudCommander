@@ -38,10 +38,12 @@ github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.34 h1:1q/NSh
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.34/go.mod h1:KWYy6LIvkVp+AOnQX2Eq963oMwgbDIKXMtdyXrTz5xA=
 github.com/aws/aws-sdk-go-v2/service/internal/endpoint-discovery v1.13.23 h1:5nHK2I8TN+8qhofEWb+jSnIRDGFDFv5fzj++fxRc4B8=
 github.com/aws/aws-sdk-go-v2/service/internal/endpoint-discovery v1.13.23/go.mod h1:ICfTaVeIA2yH1TFuESaJXBJ4yY1QI8ebWzJ5A1a9+Jo=
-github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.20 h1:7ya0SOTn3Tj5KX48/3DQt+brRLn1zPwPmwXF2wZ+sNM=
-github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.20/go.mod h1:4+JapOiTvYoBtJDnrPU/mQQZ8D/5udc5Ck5d+3VkimE=
+github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.23 h1:1R0crMP+V6ZLz/lCkbvJiZrI8UUqF0Cm13WdODQ2toI=
+github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.23/go.mod h1:mnK5yH88Q6IxHQ+Wi0yBFsJZen1wa27/bdYmbUh3d7w=
 github.com/aws/aws-sdk-go-v2/service/lambda v1.122.2 h1:Fi7mVxZ0D50ZxaG4k6S8YgSZBvI6a3frawY+A6nVOaI=
 github.com/aws/aws-sdk-go-v2/service/lambda v1.122.2/go.mod h1:78xJw4QkyJPeWkWVvkmtPbWtTJOD4zySYY7pMgTeyNs=
+github.com/aws/aws-sdk-go-v2/service/rds v1.139.5 h1:EqS9sGZgkmTkW1AJVLoYHexc7oPcjFnwF4FnCkEe8LE=
+github.com/aws/aws-sdk-go-v2/service/rds v1.139.5/go.mod h1:nBSvlwEG2q+gr25zIhxYOXkVIhOiDgv7mRO6wNXaeds=
 github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.3 h1:URIJgzk1Z9iCy2HK8XRpgB2WHyCwU+8OVH9YfN5Nbmo=
 github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.3/go.mod h1:u62lqFUVHX8Mg9EoYXvk193cgx5g7k1eRybFZ5n+bo0=
 github.com/aws/aws-sdk-go-v2/service/sfn v1.55.3 h1:w3DvVzib/MxyMMrKUH11JrR8JBclW5SAxuLJ7232E8M=

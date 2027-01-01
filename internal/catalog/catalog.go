@@ -31,6 +31,8 @@ const (
 	API Kind = "api"
 	// Table is a table of DynamoDB.
 	Table Kind = "table"
+	// Database is an instance or a cluster of RDS.
+	Database Kind = "database"
 	// TaskDefinition is a family of revisions.
 	TaskDefinition Kind = "taskDefinition"
 )
@@ -43,7 +45,8 @@ type Resource struct {
 	Kind Kind   `json:"kind"`
 	ID   string `json:"id"` // the ARN, the name of a log group, a dashboard, a parameter, a table or a task definition, the ID of an instance or an API, or the URL of a queue
 	Name string `json:"name"`
-	// Parent is the ARN of the cluster that a service runs in, or the kind of an API.
+	// Parent is the ARN of the cluster that a service runs in, the kind of
+	// an API, or "cluster" for a cluster of RDS.
 	Parent string `json:"parent"`
 }
 

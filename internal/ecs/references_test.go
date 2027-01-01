@@ -3,6 +3,7 @@ package ecs
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -89,6 +90,19 @@ func TestReferences(t *testing.T) {
 	f.definitions["idle:1"].ContainerDefinitions[0].Environment = []types.KeyValuePair{{Name: aws.String("FLAGS"), Value: aws.String("/orders/flags")}}
 	if other, err := s.References(t.Context(), "dev", flags); err != nil || len(other) != len(want)+1 {
 		t.Errorf("with other names: %+v, %v", other, err)
+	}
+
+	// A part of a variable is the name, and the rest may be a password.
+	host := uses.Names{Key: "host", Part: func(value string) string { _, host, _ := strings.Cut(value, "@"); return host }}
+	f.definitions["idle:1"].ContainerDefinitions[0].Environment = []types.KeyValuePair{{Name: aws.String("URL"), Value: aws.String("postgres://app:hunter2@db.example.com")}}
+	parts, err := s.References(t.Context(), "dev", host)
+	if err != nil || !slices.ContainsFunc(parts, func(r uses.Reference) bool { return r.Value == "db.example.com" && !r.AtStart }) {
+		t.Errorf("with a part: %+v, %v", parts, err)
+	}
+	for _, settings := range s.settings {
+		if slices.ContainsFunc(settings, func(s setting) bool { return strings.Contains(s.value, "hunter2") }) {
+			t.Errorf("a password is remembered: %+v", settings)
+		}
 	}
 
 	for _, call := range []string{"ListClusters", "ListServices", "DescribeServices", "ListTasks", "DescribeTasks", "DescribeTaskDefinition"} {

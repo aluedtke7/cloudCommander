@@ -173,7 +173,7 @@
         <p class="muted">{t("table.indexes.none")}</p>
       {/if}
     </div>
-    <Uses bind:this={uses} {stage} load={(fresh) => Service.Uses(stage.id, table.name, table.arn, fresh)} />
+    <Uses bind:this={uses} {stage} about="table" load={(fresh) => Service.Uses(stage.id, table.name, table.arn, fresh)} />
     <div class="panel">
       <div class="bar"><strong>{t("service.config")}</strong></div>
       <dl>

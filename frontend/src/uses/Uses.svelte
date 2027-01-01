@@ -17,17 +17,20 @@
   import { usePane } from "../lib/workspace.svelte";
   import { usersOf, type TaskGroup, type Users } from "./uses";
 
-  /** Shows what uses a parameter, a secret or a table. For the first two, it tells which tasks still have an old value. */
+  /** Shows what uses a parameter, a secret, a table or a database. For the first two, it tells which tasks still have an old value. */
   let {
     stage,
     load,
+    about,
     groupsOf,
     canRedeploy = true,
   }: {
     stage: Stage;
     /** Asks AWS. With fresh, whatever is known. */
     load: (fresh: boolean) => CancellablePromise<Uses>;
-    /** Tells which values tasks got when they were started. A table has no such value. */
+    /** What is used, unless it is a parameter or a secret. */
+    about?: "table" | "database";
+    /** Tells which values tasks got when they were started. Tables and databases have no such value. */
     groupsOf?: (tasks: TaskStart[]) => TaskGroup[];
     /** Whether new tasks could start at all. */
     canRedeploy?: boolean;
@@ -115,7 +118,7 @@
         <thead>
           <tr>
             <th>{t("uses.resource")}</th>
-            <th>{t(groupsOf ? "uses.variable" : "uses.variable.table")}</th>
+            <th>{t(about === "table" ? "uses.variable.table" : "uses.variable")}</th>
             {#if groupsOf}<th class="got">{t("uses.value")}</th>{/if}
           </tr>
         </thead>
@@ -151,9 +154,9 @@
         </tbody>
       </table>
     {:else}
-      <p class="muted">{t(groupsOf ? "uses.none" : "uses.none.table")}</p>
+      <p class="muted">{t(about ? `uses.none.${about}` : "uses.none")}</p>
     {/if}
-    <p class="muted note">{t(groupsOf ? "uses.note" : "uses.note.table")}</p>
+    <p class="muted note">{t(about ? `uses.note.${about}` : "uses.note")}</p>
   {/if}
 </div>
 {#if redeploying && service.value}

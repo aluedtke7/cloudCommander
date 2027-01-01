@@ -15,6 +15,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/parameters"
+	"github.com/aluedtke7/cloudCommander/internal/rds"
 	"github.com/aluedtke7/cloudCommander/internal/secretsmanager"
 	"github.com/aluedtke7/cloudCommander/internal/sns"
 	"github.com/aluedtke7/cloudCommander/internal/sqs"
@@ -22,7 +23,7 @@ import (
 )
 
 // resourceSources lets the catalog list what the AWS services know.
-func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, topics *sns.Service, apis *apigateway.Service, tables *dynamodb.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, topics *sns.Service, apis *apigateway.Service, tables *dynamodb.Service, databases *rds.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
 	return map[catalog.Kind]catalog.Source{
 		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
 			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
@@ -65,6 +66,13 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		}),
 		catalog.Table: source(tables.Names, func(name string) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Table, ID: name, Name: name}
+		}),
+		catalog.Database: source(databases.Names, func(d rds.Database) catalog.Resource {
+			resource := catalog.Resource{Kind: catalog.Database, ID: d.ARN, Name: d.Name}
+			if d.IsCluster {
+				resource.Parent = "cluster" // as an instance of the same name is something else
+			}
+			return resource
 		}),
 		catalog.Dashboard: source(boards.List, func(d dashboards.Entry) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Dashboard, ID: d.Name, Name: d.Name}

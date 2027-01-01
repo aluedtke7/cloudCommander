@@ -3,6 +3,7 @@ const now = Date.now();
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 /** A time in the past. */
 const ago = (ms) => new Date(now - ms).toISOString();
+const ahead = (ms) => ago(-ms);
 const region = "eu-central-1";
 
 const login = (roleName) => ({ method: "sso", startUrl: "https://example.awsapps.com/start", ssoRegion: region, roleName });
@@ -330,6 +331,39 @@ function orderItems(stage) {
   );
 }
 
+// RDS
+
+const databaseArn = (stage, name, kind = "db") => arn("rds", stage, `${kind}:${name}`);
+function databases(stage) {
+  const database = (name, engine, version, storage, rest = {}) => ({ arn: databaseArn(stage, name, rest.isCluster ? "cluster" : "db"), name, isCluster: false, cluster: "", writer: false, engine, version, status: "available", restarts: null, storage, mostStorage: 0, maintenance: [], ...rest });
+  const due = (rest) => ({ action: "system-update", description: "New operating system update is available", planned: null, forced: null, ...rest });
+  const aurora = (name, rest) => database(name, "aurora-postgresql", "16.6", 0, rest);
+  return [
+    database("analytics", "postgres", "16.4", 500), database("billing", "mysql", "8.0.39", 200, { mostStorage: 1000, maintenance: [due({ forced: ahead(11 * day) })] }), database("customer", "postgres", "17.2", 200, { status: "backing-up" }),
+    database("inventory", "postgres", "15.8", 200), aurora("orders", { isCluster: true, maintenance: [due({ action: "db-upgrade", description: "Minor version 16.8 is available" })] }), aurora("orders-1", { cluster: "orders", writer: true }), aurora("orders-2", { cluster: "orders" }),
+    database("orders-archive", "postgres", "14.12", 100, { status: "stopped", restarts: ahead(3 * day) }), database("reports", "postgres", "16.4", 100), database("shop-sessions", "mariadb", "10.11.9", 50),
+  ];
+}
+const databaseLoad = { analytics: [12, 9, 412], billing: [21, 46, 138], customer: [38, 61, 96], inventory: [34, 84, 11], "orders-1": [47, 168], "orders-2": [18, 44], reports: [6, 3, 71], "shop-sessions": [15, 28, 34] };
+const databaseNumbers = (name) => ({ cpu: curve(`${name}c`, 36, databaseLoad[name][0], 8), connections: curve(`${name}n`, 36, databaseLoad[name][1], 5).map(Math.round) });
+function storageOf(name) {
+  const free = databaseLoad[name][2];
+  const falling = name === "inventory";
+  const history = Array.from({ length: 336 }, (_, i) => (free + (falling ? ((335 - i) * 2.75) / 24 : Math.sin(i / 12))) * 1024 ** 3);
+  return { free: free * 1024 ** 3, history, start: ago(14 * day), step: 3600, full: falling ? ahead(4 * day) : null };
+}
+function databaseDetails(stage, id) {
+  const all = databases(stage);
+  const database = all.find((d) => d.arn === id);
+  const host = (kind) => `${database.name}.${kind}c7example.${region}.rds.amazonaws.com`;
+  return {
+    database, members: database.isCluster ? all.filter((d) => d.cluster === database.name) : [], created: ago(700 * day), endpoint: host(database.isCluster ? "cluster-" : ""), readerEndpoint: database.isCluster ? host("cluster-ro-") : "", hosts: [], port: 5432, schema: database.name, user: "app_admin",
+    secret: secretArn(stage, "billing/db"), class: database.isCluster ? "" : "db.t4g.large", zones: [`${region}b`, `${region}a`], standby: true, storageType: "gp3", encrypted: true, kmsKey: "", public: false, protected: true, autoUpgrade: true,
+    backup: { days: 7, window: "01:30-02:00", latest: ago(4 * minute) }, maintenanceWindow: "sun:03:00-sun:03:30", certificateEnd: ahead(900 * day), logGroups: [`/aws/rds/${database.isCluster ? "cluster" : "instance"}/${database.name}/postgresql`], source: "", replicas: [], pending: [], needsRestart: false,
+    clusterError: "", membersError: "", maintenanceError: "",
+  };
+}
+
 // API Gateway
 
 function apiStages(stage) {
@@ -486,6 +520,7 @@ function resources(stage, kind) {
     case "taskDefinition": return list(families, (n) => n);
     case "secret": return list(secrets(stage).filter((s) => !s.deleted).map((s) => s.name), (n) => secretArn(stage, n));
     case "topic": return list(topics(stage).map((t) => t.name), (n) => topicArn(stage, n));
+    case "database": return databases(stage).map((d) => ({ kind, id: d.arn, name: d.name, parent: d.isCluster ? "cluster" : "" }));
     case "table": return list(tables(stage).map((t) => t.name), (n) => n);
     case "api": return [...new Map(apiStages(stage).map((a) => [a.id, { kind, id: a.id, name: a.name, parent: a.kind }])).values()];
     case "queue": return list(queues(stage).map((q) => q.name), (n) => queueUrl(stage, n));
@@ -517,6 +552,8 @@ export const routes = {
   tables: (stageId) => ({ stageId, view: "tables" }),
   table: (stageId, name = "orders") => ({ stageId, view: "table", table: name }),
   items: (stageId, name = "orders") => ({ stageId, view: "items", table: name }),
+  databases: (stageId) => ({ stageId, view: "databases" }),
+  database: (stageId, name = "inventory", kind = "db") => ({ stageId, view: "database", database: databaseArn(stageId, name, kind) }),
   apis: (stageId) => ({ stageId, view: "apis" }),
   api: (stageId, name = "shop-api") => ({ stageId, view: "api", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
   apiRequests: (stageId, name = "shop-api") => ({ stageId, view: "apiRequests", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
@@ -660,6 +697,19 @@ const answers = (scene) => ({
     if (value === undefined) return { answer: "no", reason: "missing", key };
     return wanted.includes(value) ? { answer: "yes", reason: "", key: "" } : { answer: "no", reason: "different", key };
   }),
+  "rds.Databases": (stage) => ({ databases: databases(stage), clustersError: "", maintenanceError: "" }),
+  "rds.Filter": () => ({ kinds: [], ...noFilter }),
+  "rds.Numbers": (_, names) => names.map(databaseNumbers),
+  "rds.Storage": (_, names) => names.map(storageOf),
+  "rds.Details": databaseDetails,
+  "rds.CreateSnapshot": () => null,
+  "rds.Snapshots": () => [{ name: "inventory-20270101-1732", status: "creating", progress: 45, created: null, size: 200 }, { name: "before-migration", status: "available", progress: 100, created: ago(40 * day), size: 100 }],
+  "rds.Uses": (stage) => {
+    const use = (kind, name, arn, variables) => ({ kind, arn, name, cluster: kind === "service" ? cluster(stage) : "", variables, atStart: false, selector: "", tasks: [] });
+    return { uses: [use("service", "shop-api", serviceArn(stage, "shop-api"), ["DB_HOST", "DB_PASSWORD"]), use("function", "check-order", functionArn(stage, "check-order"), ["DATABASE_URL"])], error: "" };
+  },
+  "rds.Activity": (_, name) => ({ ...databaseNumbers(name), highestCpu: 52, highestConnections: 97, start: ago(3 * hour), step: 300 }),
+  "rds.Events": () => [[5, "Free storage is low: 11 GB are left"], [12, "Finished DB instance backup"], [101, "Multi-AZ instance failover completed"]].map(([h, message]) => ({ at: ago(h * hour), message, categories: [] })),
   "dynamodb.Tables": (stage) => ({ tables: tables(stage), consumersError: "" }),
   "dynamodb.Filter": () => ({ kinds: [], ...noFilter }),
   "dynamodb.Numbers": (_, asked) => asked.map(({ table }) => tableNumbers(table)),

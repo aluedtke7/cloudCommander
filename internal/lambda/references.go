@@ -29,7 +29,7 @@ func (s *Service) References(ctx context.Context, stageID string, names uses.Nam
 			continue
 		}
 		for _, variable := range slices.Sorted(maps.Keys(f.Environment.Variables)) {
-			if value := f.Environment.Variables[variable]; names.Is(value) {
+			if value, ok := names.Find(f.Environment.Variables[variable]); ok {
 				found = append(found, uses.Reference{Kind: uses.Function, ARN: aws.ToString(f.FunctionArn), Name: aws.ToString(f.FunctionName), Variable: variable, Value: value})
 			}
 		}

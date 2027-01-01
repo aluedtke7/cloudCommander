@@ -19,6 +19,7 @@ export function routeOfArn(arn: string, stage: Pick<Stage, "id" | "accountId" | 
   if (service === "logs" && type === "log-group" && name) return { stageId: stage.id, view: "logGroup", group: name };
   // Without another slash, the ARN does not tell whether the name begins with one.
   if (service === "ssm" && /^parameter\/.+\//.test(type ?? "")) return { stageId: stage.id, view: "parameter", parameter: type.slice("parameter".length) };
+  if (service === "rds" && (type === "db" || type === "cluster") && name) return { stageId: stage.id, view: "database", database: arn };
   if (service === "ecs") return routeOfContainers(arn, type ?? "", stage.id);
   // Its indexes and streams have longer ARNs, such as table/orders/stream/2026-12-31T12:00:00.000.
   if (service === "dynamodb" && type?.startsWith("table/")) return { stageId: stage.id, view: "table", table: type.split("/")[1] };

@@ -1,7 +1,7 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
-EC2, DynamoDB, API Gateway, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+EC2, DynamoDB, RDS, API Gateway, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
 stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
@@ -18,6 +18,7 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
   - [ECR](#ecr)
   - [EC2](#ec2)
   - [DynamoDB](#dynamodb)
+  - [RDS](#rds)
   - [API Gateway](#api-gateway)
   - [SNS](#sns)
   - [SQS](#sqs)
@@ -134,6 +135,27 @@ read it.
 ![Query of the failed orders of a customer, and next to it one of the items](screenshots/dynamodb-items.png)
 
 ![Change of an item with the old and the new values](screenshots/dynamodb-change.png)
+
+### RDS
+
+Databases and Aurora clusters with their status, CPU load, connections, free storage and maintenance. The instances of a
+cluster stand below it. Databases whose storage runs low stand out: less than 10 % is free, or it will be full within a week if
+it goes on like in the last 14 days. Those that RDS can still enlarge by itself do not count. For a stopped database, the list
+tells when AWS starts it again.
+
+The details show how the free storage has changed, the events of the last 14 days, endpoints, backups and maintenance. They
+also tell which changes wait for a restart, and lead to the secret with the credentials and to the logs in CloudWatch. The app
+does not connect to a database and does not show what is in it.
+
+You can create a snapshot, see how far it is, and restart an instance, with a failover to the other zone for Multi-AZ. Before a restart, the app
+tells how many connections will end and what uses the database.
+
+You also see what uses a database: the ECS services and Lambda functions that have its endpoint in an environment variable,
+also inside of an address, or that get the password from the secret that RDS manages.
+
+![List of databases, and next to it one whose storage is almost full](screenshots/rds.png)
+
+![Restart of a database with the connections and programs it affects](screenshots/rds-restart.png)
 
 ### API Gateway
 
@@ -329,6 +351,7 @@ The app needs these IAM permissions to read:
 | ECR | `ecr:DescribeRepositories`, `ecr:DescribeImages`, `ecr:DescribeImageScanFindings` |
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
 | DynamoDB | `dynamodb:ListTables`, `dynamodb:DescribeTable`, `dynamodb:DescribeContinuousBackups`, `dynamodb:DescribeTimeToLive`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData`, and `dynamodb:Query`, `dynamodb:Scan`, `dynamodb:GetItem` for the items, and to change them `dynamodb:PutItem`, `dynamodb:UpdateItem` and `dynamodb:DeleteItem` |
+| RDS | `rds:DescribeDBInstances`, `rds:DescribeDBClusters`, `rds:DescribePendingMaintenanceActions`, `rds:DescribeEvents`, `rds:DescribeDBSnapshots`, `rds:DescribeDBClusterSnapshots`, `cloudwatch:GetMetricData`, and to change something `rds:CreateDBSnapshot`, `rds:CreateDBClusterSnapshot` and `rds:RebootDBInstance` |
 | API Gateway | `apigateway:GET`, `cloudwatch:GetMetricData`, and `logs:FilterLogEvents`, `lambda:GetFunctionConfiguration`, `logs:GetLogEvents` for the calls and the logs of their functions |
 | SNS | `sns:ListTopics`, `sns:ListSubscriptions`, `sns:GetTopicAttributes`, `sns:ListSubscriptionsByTopic`, `sns:GetSubscriptionAttributes`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, and `sqs:GetQueueUrl`, `sqs:GetQueueAttributes` for dead-letter queues |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
@@ -345,6 +368,7 @@ Without `lambda:ListAliases`, `lambda:ListEventSourceMappings` and `lambda:GetPo
 Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are missing.
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
 Of the permissions for DynamoDB, only `dynamodb:ListTables` and `dynamodb:DescribeTable` are needed. Without the others, only these parts are missing. To query an index, the permissions must cover it as well, such as `arn:aws:dynamodb:eu-central-1:111122223333:table/orders/index/*`. If a table is encrypted with your own KMS key, reading items also needs `kms:Decrypt` for that key. To tell what uses a table, the app needs the permissions to read ECS, `lambda:ListFunctions`, `states:ListStateMachines` and `states:DescribeStateMachine`.
+Of the permissions for RDS, only `rds:DescribeDBInstances` is needed. Without `rds:DescribeDBClusters`, the instances of a cluster stand on their own. Without the others, only these parts are missing. To tell what uses a database, the app needs the permissions to read ECS and `lambda:ListFunctions`. Of an environment variable with an address, it only keeps the host in memory, not the password.
 For API Gateway, `apigateway:GET` covers all APIs, stages, routes and custom domains. You can limit it to resources such as `arn:aws:apigateway:eu-central-1::/restapis*`, `/apis*` and `/domainnames*`. Without the last one, only the custom domains are missing. AWS allows only 10 of these calls a second for the whole account, so the app spreads them out. Numbers for each route need detailed metrics, which you turn on for a stage in API Gateway and AWS charges for. The calls need an access log in CloudWatch whose format is a JSON object with `$context.status`. To find the log of a function for certain, it also needs `$context.integration.requestId`. Without that, the app compares the times and only shows a log if there is no other at that time.
 Of the permissions for SNS, only `sns:ListTopics` is needed for the list and `sns:GetTopicAttributes` for the details. Without the others, only these parts are missing. AWS allows only 30 of some of these calls a second for the whole account, so the app spreads them out and reads the first 100 subscriptions of a topic.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.

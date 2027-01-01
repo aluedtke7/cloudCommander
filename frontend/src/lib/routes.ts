@@ -5,7 +5,7 @@ import type { Route } from "./navigation.svelte";
 import { ownNames } from "./ownNames.svelte";
 
 /** The services with views of their own, in the order in which the search shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "dynamodb", "apigateway", "sns", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "dynamodb", "rds", "apigateway", "sns", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -39,6 +39,9 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "table":
     case "items":
       return "dynamodb";
+    case "databases":
+    case "database":
+      return "rds";
     case "apis":
     case "api":
     case "apiRequests":
@@ -88,6 +91,8 @@ export function titleOf(route: Route): string {
       return "SNS";
     case "tables":
       return "DynamoDB";
+    case "databases":
+      return "RDS";
     case "apis":
       return "API Gateway";
     case "secrets":
@@ -123,6 +128,8 @@ export function titleOf(route: Route): string {
     case "table":
     case "items":
       return route.table;
+    case "database":
+      return nameOf(route.database);
     case "parameter":
       return route.parameter;
     case "secret":
@@ -144,7 +151,7 @@ export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
   if (route.view === "ownDashboard") return "dashboard";
   if (route.view === "taskDefinitions" || route.view === "taskDefinition" || route.view === "definitionRevisions") return "document";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", dynamodb: "table", apigateway: "api", sns: "topic", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", dynamodb: "table", rds: "database", apigateway: "api", sns: "topic", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
@@ -172,6 +179,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "topic", topic: id };
     case Kind.Table:
       return { stageId, view: "table", table: id };
+    case Kind.Database:
+      return { stageId, view: "database", database: id };
     case Kind.API:
       return { stageId, view: "api", api: id, kind: parent, name };
     case Kind.Secret:
@@ -210,6 +219,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Topic, id: route.topic, name: nameOf(route.topic), parent: "" };
     case "table":
       return { kind: Kind.Table, id: route.table, name: route.table, parent: "" };
+    case "database":
+      return { kind: Kind.Database, id: route.database, name: nameOf(route.database), parent: isCluster(route.database) ? "cluster" : "" };
     case "api":
       return { kind: Kind.API, id: route.api, name: route.name, parent: route.kind };
     case "secret":
@@ -228,6 +239,9 @@ export function sameResource(a: Route | undefined, b: Route | undefined): boolea
   return !!one && !!other && a!.stageId === b!.stageId && one.kind === other.kind && one.id === other.id;
 }
 
+/** Whether an ARN of RDS is that of a cluster. */
+const isCluster = (arn: string) => arn.split(":")[5] === "cluster";
+
 /** What a route needs besides its stage, to tell whether a saved one is usable. */
 const fields: Record<Route["view"], string[]> = {
   stage: [],
@@ -243,6 +257,7 @@ const fields: Record<Route["view"], string[]> = {
   topics: [],
   apis: [],
   tables: [],
+  databases: [],
   dashboards: [],
   logGroups: [],
   executions: ["stateMachine"],
@@ -261,6 +276,7 @@ const fields: Record<Route["view"], string[]> = {
   topic: ["topic"],
   table: ["table"],
   items: ["table"],
+  database: ["database"],
   api: ["api", "kind", "name"],
   apiRequests: ["api", "kind", "name", "apiStage"],
   parameterComparison: ["folder", "other"],

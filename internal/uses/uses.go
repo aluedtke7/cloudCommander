@@ -40,7 +40,7 @@ type Reference struct {
 	// Variable is what the program calls it. It is empty for the settings of the
 	// log of a container.
 	Variable string
-	// Value is the ARN or the name of the setting, as it is written there.
+	// Value is the ARN or the name of the setting, as Names.Find returns it.
 	Value string
 	// AtStart is true if ECS hands over the setting when a task starts. Otherwise
 	// the program only knows what it is called, and reads it whenever it likes.
@@ -65,6 +65,19 @@ type Names struct {
 	Key string
 	// Is reports whether a value may be the name or the ARN of a setting.
 	Is func(value string) bool
+	// Part takes the place of Is if only a part of a value is the name, such as the
+	// host in an address. It returns that part, or nothing.
+	Part func(value string) string
+}
+
+// Find returns the name in a value. The rest may be confidential, such as a
+// password in an address, so a source must not keep it.
+func (n Names) Find(value string) (name string, ok bool) {
+	if n.Part != nil {
+		name = n.Part(value)
+		return name, name != ""
+	}
+	return value, n.Is(value)
 }
 
 // Source lists the references in a stage. Variables often contain secrets, so it

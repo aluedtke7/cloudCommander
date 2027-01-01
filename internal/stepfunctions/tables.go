@@ -39,8 +39,8 @@ func (s *Service) TableReferences(ctx context.Context, stageID string, names use
 			continue
 		}
 		for _, use := range tablesIn(current.definition) {
-			if names.Is(use.table) {
-				found = append(found, uses.Reference{Kind: uses.StateMachine, ARN: machine.ARN, Name: machine.Name, Variable: use.state, Value: use.table})
+			if table, ok := names.Find(use.table); ok {
+				found = append(found, uses.Reference{Kind: uses.StateMachine, ARN: machine.ARN, Name: machine.Name, Variable: use.state, Value: table})
 			}
 		}
 	}

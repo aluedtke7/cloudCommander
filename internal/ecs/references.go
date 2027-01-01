@@ -162,7 +162,7 @@ func settingsIn(d *types.TaskDefinition, names uses.Names) []setting {
 			}
 		}
 		for _, variable := range c.Environment {
-			if value := aws.ToString(variable.Value); names.Is(value) {
+			if value, ok := names.Find(aws.ToString(variable.Value)); ok {
 				found = append(found, setting{variable: aws.ToString(variable.Name), value: value})
 			}
 		}

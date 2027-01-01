@@ -28,6 +28,8 @@ export function kindOfResource({ kind, parent }: Resource): string {
       return t("kind.topic");
     case Kind.Table:
       return t("kind.table");
+    case Kind.Database:
+      return t(parent === "cluster" ? "kind.databaseCluster" : "kind.database");
     case Kind.API:
       return t("kind.api");
     case Kind.Secret:

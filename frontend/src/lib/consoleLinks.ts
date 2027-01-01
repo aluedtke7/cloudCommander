@@ -47,6 +47,8 @@ function pageOf(region: string, place: ConsolePlace): string | undefined {
       return `/sns/v3/home?${inRegion}#/topic/${place.topic}`;
     case "table":
       return `/dynamodbv2/home?${inRegion}#table?name=${encoded(place.table)}`;
+    case "database":
+      return `/rds/home?${inRegion}#database:id=${nameOf(place.database)};is-cluster=${place.database.includes(":cluster:")}`;
     case "api": {
       const page = place.kind === "REST" ? `apis/${place.api}/resources` : "api-detail";
       return `/apigateway/main/${page}?api=${place.api}&${inRegion}`;

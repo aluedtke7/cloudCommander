@@ -28,6 +28,8 @@
   import Tables from "./dynamodb/Tables.svelte";
   import Items from "./dynamodb/Items.svelte";
   import TableView from "./dynamodb/TableView.svelte";
+  import Databases from "./rds/Databases.svelte";
+  import DatabaseView from "./rds/DatabaseView.svelte";
   import Topics from "./sns/Topics.svelte";
   import TopicView from "./sns/TopicView.svelte";
   import Queues from "./sqs/Queues.svelte";
@@ -193,6 +195,10 @@
         <TableView stage={view.stage} name={route.table} />
       {:else if route.view === "items"}
         <Items stage={view.stage} name={route.table} />
+      {:else if route.view === "databases"}
+        <Databases stage={view.stage} />
+      {:else if route.view === "database"}
+        <DatabaseView stage={view.stage} arn={route.database} />
       {:else if route.view === "secrets"}
         <Secrets stage={view.stage} />
       {:else if route.view === "secret"}
