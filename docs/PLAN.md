@@ -74,10 +74,10 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Eigene Dashboards | Liegen nur auf diesem Rechner. In der Seitenleiste stehen sie über den Stages, weil sie zu keiner einzelnen gehören |
 | Nachrichten abrufen | Nur auf Knopfdruck, nie von selbst, und nicht in Stages mit „nur lesen“. SQS zählt es als Empfang und kann die Nachricht danach in die DLQ verschieben |
 | Rückstau | Die älteste Nachricht wartet mindestens 10 Minuten. Für Dead-Letter-Queues gilt das nicht |
-| Lambda, EC2, ECR, API Gateway, DynamoDB, RDS, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
+| Lambda, EC2, ECR, API Gateway, DynamoDB, RDS, ElastiCache, SNS, SQS, Parameter Store und Secrets Manager in der Seitenleiste | Anfangs eingeklappt, weil es schnell viele Einträge werden. Ausklappen wird gemerkt wie bei den anderen |
 | Vergleich zwischen Stages | „Mit PROD vergleichen“ sucht dieselbe Ressource unter genau dem gleichen Namen, bei Services zuerst im Cluster mit gleichem Namen |
-| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
-| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
+| Favoriten | State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Caches, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen, je Stage, oben in der Seitenleiste |
+| Suche | ⌘F oder Strg+F. Findet State Machines, Cluster, Services, Task Definitions, Lambda-Funktionen, ECR-Repositories, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Caches, Topics, Queues, Parameter, Secrets, CloudWatch-Dashboards und Log-Gruppen aller Stages und Executions über ihre ID. Als ID gilt auch ein selbst vergebener Name ab 6 Zeichen mit einer Ziffer. Nach ihm sucht die App erst nach einer kurzen Tipppause, weil sie dafür alle State Machines fragt |
 | Schreibzugriff | Lesen und Kernaktionen, immer mit Rückfrage |
 | Schutz vor Änderungen | Je Stage einstellbar: nur lesen, Rückfrage oder Rückfrage mit Eingabe des Ressourcennamens. Neue Stages starten mit der Eingabe des Namens |
 | Name zum Bestätigen | Bei Executions der Name der State Machine, bei Tasks der des Services oder, ohne Service, die ersten 8 Zeichen der ID. IDs sind zu lang zum Eintippen |
@@ -99,7 +99,7 @@ und auf macOS mit einem nachgebauten AWS geprüft.
 | Kontextmenü im Log | „Als JSON anzeigen“ erscheint nur bei Einträgen mit JSON. Es gilt auch für die Log-Einträge in Dashboards: in den Ergebnissen von Logs Insights und in der Kachel „Fehler im Log“. Alle Befehle stehen auch im Menü „Logs“ oder „Bearbeiten“. Im Fenster mit dem JSON blättern ↑ und ↓ durch alle Zeilen, die Markierung geht mit |
 | Link zur AWS-Konsole | Jede Ressource, auch Executions und ECS-Tasks, hat einen Knopf mit einer Wolke, der ihre Seite im Browser öffnet, im Account und in der Rolle der Stage. Mit IAM Identity Center führt er über das Zugriffsportal (dokumentierte „Shortcut Links“). Mit einer anderen Rolle, etwa `role_arn` im Profil, holt Go bei AWS einen Anmelde-Link (`getSigninToken`, am 30.12.2026 so entschieden). Er gilt 15 Minuten, meldet jeden an, der ihn hat, und steht im Browserverlauf. Deshalb geht er direkt von Go an den Browser, nie in die Oberfläche, ein Log oder eine Fehlermeldung. Die Sitzung hält so lange wie die Zugangsdaten der Rolle, höchstens eine Stunde. Laufen sie in weniger als 45 Minuten ab, holt Go vorher neue. Für IAM-User mit dauerhaftem Access Key holt Go mit `GetFederationToken` erst befristete Zugangsdaten mit denselben Rechten. Verbietet AWS das, öffnet sich die nackte Seite, und neben dem Knopf steht der Grund. Ist der Browser schon in einem anderen Account angemeldet, verlangt AWS erst eine Abmeldung, außer die Multi-Session-Unterstützung der Konsole ist eingeschaltet. AWS verweist dafür selbst auf Multi-Session, eine Adresse zum Abmelden mit anschließender Anmeldung ist nicht dokumentiert. Die Schutzstufe der Stage gilt in der Konsole nicht. Die Adressen der Seiten hat AWS nicht dokumentiert, sie können sich ändern |
 | Fenster mit dem JSON | Lässt sich an der Titelzeile verschieben und an allen Rändern skalieren. Größe und Position werden gemerkt, ein Doppelklick auf die Titelzeile stellt die Voreinstellung wieder her |
-| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
+| Pfeiltasten | ↑ und ↓ wählen in den Listen der State Machines, Executions, ECS-Cluster, ECS-Services, Task Definitions, ECS-Tasks, Lambda-Funktionen, Lambda-Aufrufe, ECR-Repositories, Images, EC2-Instanzen, APIs, DynamoDB-Tabellen, RDS-Datenbanken, Caches, Topics, Queues, Parameter, Secrets, Dashboards, Log-Gruppen und abgerufenen Nachrichten und in jedem Log den vorherigen oder nächsten Eintrag. Sie gelten dort, wohin man zuletzt geklickt hat. In den Listen wird erst geladen, wenn die Taste ruht |
 | Gewählter Container | Wird je State Machine und Stage gemerkt, auch nach einem Neustart |
 | Linux-Format | Nur AppImage |
 | Release Notes | Auf Englisch aus den Commits. Nur die Überschriften folgen der App-Sprache. Das Update-Fenster zeigt alle Versionen seit der installierten, zusammengefasst nach Kategorien |
@@ -459,7 +459,22 @@ liefen, auch die Unter-Executions eines Map Runs, höchstens 100.
 
 - **Arten:** Valkey, Redis OSS und Memcached, mit eigenen Knoten oder Serverless. Serverless wächst mit, dort steht die Größe statt der Prozente.
 - **Voller Speicher:** Verdrängt der Cache Einträge, nennt die App seit wann und wie sich die Trefferquote seitdem verändert hat.
+- **Speicher voll:** Der Cache verdrängt Einträge, oder mindestens 90 % sind belegt. Bei Serverless zählt nur die Verdrängung.
+- **Verwendet von:** Wie bei RDS, hier über die Endpoints in Umgebungsvariablen: den des Caches, den zum Lesen und die der Knoten. Bei mehreren
+  Shards nennt AWS die der Knoten nicht. Von einer Adresse behält die App nur den Host.
+- **Ohne Replikat:** Mindestens ein Knoten, dessen Einträge sonst niemand hat. Memcached zählt immer dazu, Serverless nie.
+- **Link zur Konsole:** Nur Caches mit Shards führen direkt zu ihrer Seite, andere zur Übersicht.
+- **Verdrängung:** Sie gilt als andauernd, wenn es in den letzten 30 Minuten eine gab. Ihr Beginn ist die erste nach mindestens 30 Minuten ohne. Liegt
+  er in den ersten 30 Minuten der Zahlen, kann sie auch schon früher begonnen haben, denn die App liest nur 3 Stunden.
+- **Speicher:** Die Prozente sind die des vollsten Knotens, weil schon ein voller Shard Einträge verliert. Bei Memcached rechnet die App sie aus dem
+  belegten und dem freien Speicher aus. Dort kann er schon etwas vor 100 % Einträge verdrängen, weil er auch Platz für die Verwaltung braucht.
+- **Trefferquote:** Treffer und Fehlgriffe aller Knoten zusammen.
+- **Rollen der Knoten:** Bei mehreren Shards nennt AWS nicht, wer Primary ist. Die App liest es aus den Zahlen der Knoten (`IsMaster`). Sie sind einige
+  Minuten alt, deshalb liest die App sie nach einem Failover 10 Minuten lang jede Minute.
+- **CPU:** Bei Valkey und Redis OSS die der Engine, weil ein einzelner Thread die meiste Arbeit macht. Bei Memcached die des Servers.
 - **Failover testen:** Nur mit Replikat und automatischem Failover. AWS erlaubt es für höchstens 15 Shards in 24 Stunden.
+  Immer ein einzelner Shard, den man bei mehreren auswählt. Bei mehreren Replikaten entscheidet AWS, welches übernimmt, die Rückfrage nennt alle. Es
+  geht nur, solange der Cache verfügbar ist, und läuft ohne automatische Wiederholungen des SDK.
 - **Schlüssel und Werte** zeigt die App nicht. Der Cache ist meist nur im VPC erreichbar.
 - **Name zum Bestätigen:** Der Name des Caches.
 

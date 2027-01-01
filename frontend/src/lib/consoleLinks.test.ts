@@ -19,6 +19,8 @@ test("knows the page of every resource", () => {
     [{ view: "instance", instance: "i-0a1b", name: "web" }, `/ec2/home?region=${region}#InstanceDetails:instanceId=i-0a1b`],
     [{ view: "queue", queue: "https://sqs.x/111122223333/jobs" }, `/sqs/v3/home?region=${region}#/queues/https%3A%2F%2Fsqs.x%2F111122223333%2Fjobs`],
     [{ view: "topic", topic: arn("sns", "orders") }, `/sns/v3/home?region=${region}#/topic/${arn("sns", "orders")}`],
+    [{ view: "cache", cache: arn("elasticache", "replicationgroup:cart") }, `/elasticache/home?region=${region}#/redis/cart`],
+    [{ view: "cache", cache: arn("elasticache", "serverlesscache:cart") }, `/elasticache/home?region=${region}#/`],
     [{ view: "database", database: arn("rds", "cluster:orders") }, `/rds/home?region=${region}#database:id=orders;is-cluster=true`],
     [{ view: "database", database: arn("rds", "db:orders-1") }, `/rds/home?region=${region}#database:id=orders-1;is-cluster=false`],
     [{ view: "table", table: "shop.orders" }, `/dynamodbv2/home?region=${region}#table?name=shop.orders`],

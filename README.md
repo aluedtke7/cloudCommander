@@ -1,7 +1,7 @@
 # cloudCommander
 
 Desktop app for macOS, Linux and Windows that gives quick access to AWS resources: Step Functions, ECS, Lambda, ECR,
-EC2, DynamoDB, RDS, API Gateway, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
+EC2, DynamoDB, RDS, ElastiCache, API Gateway, SNS, SQS, Parameter Store, Secrets Manager, CloudWatch dashboards and CloudWatch Logs. You can sign in to several AWS accounts at once and look at two
 stages, such as DEV and PROD, side by side. It is in early development.
 
 Installed versions update themselves from the GitHub releases, after asking you.
@@ -19,6 +19,7 @@ The roadmap is in [docs/PLAN.md](docs/PLAN.md) (German).
   - [EC2](#ec2)
   - [DynamoDB](#dynamodb)
   - [RDS](#rds)
+  - [ElastiCache](#elasticache)
   - [API Gateway](#api-gateway)
   - [SNS](#sns)
   - [SQS](#sqs)
@@ -156,6 +157,26 @@ also inside of an address, or that get the password from the secret that RDS man
 ![List of databases, and next to it one whose storage is almost full](screenshots/rds.png)
 
 ![Restart of a database with the connections and programs it affects](screenshots/rds-restart.png)
+
+### ElastiCache
+
+Caches with Valkey, Redis OSS and Memcached, on nodes of their own or serverless, with their memory, hit rate and evictions of
+the last three hours. Caches that are full stand out: they delete entries to make room, or at least 90 % of their memory are
+used. You can also filter for those without a replica.
+
+The details tell since when a cache has deleted entries and what the hit rate was before. They show each node with its role,
+memory, CPU load and lag, and what the cache does when its memory is full. The app does not connect to a cache and does not show
+what is in it.
+
+You can test the failover of a shard. Before that, the app names the primary, the replica that takes over and how far it is
+behind.
+
+The details also list the ECS services and Lambda functions that have an endpoint of the cache in an environment variable, also inside
+of an address.
+
+![List of caches, and next to it a full one with its hit rate and nodes](screenshots/elasticache.png)
+
+![Test of a failover with the nodes that change their roles](screenshots/elasticache-failover.png)
 
 ### API Gateway
 
@@ -352,6 +373,7 @@ The app needs these IAM permissions to read:
 | EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus`, `ec2:DescribeInstanceTypes`, `ec2:DescribeVolumes`, `ec2:DescribeImages`, `ec2:GetConsoleOutput`, `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics` |
 | DynamoDB | `dynamodb:ListTables`, `dynamodb:DescribeTable`, `dynamodb:DescribeContinuousBackups`, `dynamodb:DescribeTimeToLive`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData`, and `dynamodb:Query`, `dynamodb:Scan`, `dynamodb:GetItem` for the items, and to change them `dynamodb:PutItem`, `dynamodb:UpdateItem` and `dynamodb:DeleteItem` |
 | RDS | `rds:DescribeDBInstances`, `rds:DescribeDBClusters`, `rds:DescribePendingMaintenanceActions`, `rds:DescribeEvents`, `rds:DescribeDBSnapshots`, `rds:DescribeDBClusterSnapshots`, `cloudwatch:GetMetricData`, and to change something `rds:CreateDBSnapshot`, `rds:CreateDBClusterSnapshot` and `rds:RebootDBInstance` |
+| ElastiCache | `elasticache:DescribeReplicationGroups`, `elasticache:DescribeCacheClusters`, `elasticache:DescribeServerlessCaches`, `elasticache:DescribeCacheParameters`, `cloudwatch:GetMetricData`, and `elasticache:TestFailover` to test a failover |
 | API Gateway | `apigateway:GET`, `cloudwatch:GetMetricData`, and `logs:FilterLogEvents`, `lambda:GetFunctionConfiguration`, `logs:GetLogEvents` for the calls and the logs of their functions |
 | SNS | `sns:ListTopics`, `sns:ListSubscriptions`, `sns:GetTopicAttributes`, `sns:ListSubscriptionsByTopic`, `sns:GetSubscriptionAttributes`, `cloudwatch:GetMetricData`, `cloudwatch:DescribeAlarms`, and `sqs:GetQueueUrl`, `sqs:GetQueueAttributes` for dead-letter queues |
 | SQS | `sqs:ListQueues`, `sqs:GetQueueAttributes`, `sqs:ListDeadLetterSourceQueues`, `sqs:ListMessageMoveTasks`, `lambda:ListEventSourceMappings`, `cloudwatch:GetMetricData` |
@@ -369,6 +391,7 @@ Without `ecr:DescribeImageScanFindings`, only the vulnerabilities of images are 
 Of the permissions for EC2, only `ec2:DescribeInstances` is needed to list the instances. Without the others, only these parts are missing.
 Of the permissions for DynamoDB, only `dynamodb:ListTables` and `dynamodb:DescribeTable` are needed. Without the others, only these parts are missing. To query an index, the permissions must cover it as well, such as `arn:aws:dynamodb:eu-central-1:111122223333:table/orders/index/*`. If a table is encrypted with your own KMS key, reading items also needs `kms:Decrypt` for that key. To tell what uses a table, the app needs the permissions to read ECS, `lambda:ListFunctions`, `states:ListStateMachines` and `states:DescribeStateMachine`.
 Of the permissions for RDS, only `rds:DescribeDBInstances` is needed. Without `rds:DescribeDBClusters`, the instances of a cluster stand on their own. Without the others, only these parts are missing. To tell what uses a database, the app needs the permissions to read ECS and `lambda:ListFunctions`. Of an environment variable with an address, it only keeps the host in memory, not the password.
+Of the permissions for ElastiCache, only `elasticache:DescribeReplicationGroups` is needed. Without the others, only these parts are missing, such as Memcached and the versions without `elasticache:DescribeCacheClusters`. To tell what uses a cache, the app needs the permissions to read ECS and `lambda:ListFunctions`. Of an environment variable with an address, it only keeps the host in memory, not the password.
 For API Gateway, `apigateway:GET` covers all APIs, stages, routes and custom domains. You can limit it to resources such as `arn:aws:apigateway:eu-central-1::/restapis*`, `/apis*` and `/domainnames*`. Without the last one, only the custom domains are missing. AWS allows only 10 of these calls a second for the whole account, so the app spreads them out. Numbers for each route need detailed metrics, which you turn on for a stage in API Gateway and AWS charges for. The calls need an access log in CloudWatch whose format is a JSON object with `$context.status`. To find the log of a function for certain, it also needs `$context.integration.requestId`. Without that, the app compares the times and only shows a log if there is no other at that time.
 Of the permissions for SNS, only `sns:ListTopics` is needed for the list and `sns:GetTopicAttributes` for the details. Without the others, only these parts are missing. AWS allows only 30 of some of these calls a second for the whole account, so the app spreads them out and reads the first 100 subscriptions of a topic.
 Of the permissions for SQS, only `sqs:ListQueues` and `sqs:GetQueueAttributes` are needed to list the queues. Without the others, only these parts are missing.

@@ -28,6 +28,8 @@
   import Tables from "./dynamodb/Tables.svelte";
   import Items from "./dynamodb/Items.svelte";
   import TableView from "./dynamodb/TableView.svelte";
+  import Caches from "./elasticache/Caches.svelte";
+  import CacheView from "./elasticache/CacheView.svelte";
   import Databases from "./rds/Databases.svelte";
   import DatabaseView from "./rds/DatabaseView.svelte";
   import Topics from "./sns/Topics.svelte";
@@ -195,6 +197,10 @@
         <TableView stage={view.stage} name={route.table} />
       {:else if route.view === "items"}
         <Items stage={view.stage} name={route.table} />
+      {:else if route.view === "caches"}
+        <Caches stage={view.stage} />
+      {:else if route.view === "cache"}
+        <CacheView stage={view.stage} arn={route.cache} />
       {:else if route.view === "databases"}
         <Databases stage={view.stage} />
       {:else if route.view === "database"}

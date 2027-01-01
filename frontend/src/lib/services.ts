@@ -9,6 +9,7 @@ export const services = [
   { service: "ec2", view: "instances", label: "EC2", kind: Kind.Instance, closed: true },
   { service: "ecr", view: "repositories", label: "ECR", kind: Kind.Repository, closed: true },
   { service: "ecs", view: "clusters", label: "ECS", kind: Kind.Cluster, closed: false },
+  { service: "elasticache", view: "caches", label: "ElastiCache", kind: Kind.Cache, closed: true },
   { service: "lambda", view: "functions", label: "Lambda", kind: Kind.Function, closed: true },
   { service: "parameters", view: "parameters", label: "Parameter Store", kind: Kind.Parameter, closed: true },
   { service: "rds", view: "databases", label: "RDS", kind: Kind.Database, closed: true },

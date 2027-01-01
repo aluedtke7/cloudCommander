@@ -17,7 +17,7 @@
   import { usePane } from "../lib/workspace.svelte";
   import { usersOf, type TaskGroup, type Users } from "./uses";
 
-  /** Shows what uses a parameter, a secret, a table or a database. For the first two, it tells which tasks still have an old value. */
+  /** Shows what uses a parameter, a secret, a table, a database or a cache. For the first two, it tells which tasks still have an old value. */
   let {
     stage,
     load,
@@ -29,8 +29,8 @@
     /** Asks AWS. With fresh, whatever is known. */
     load: (fresh: boolean) => CancellablePromise<Uses>;
     /** What is used, unless it is a parameter or a secret. */
-    about?: "table" | "database";
-    /** Tells which values tasks got when they were started. Tables and databases have no such value. */
+    about?: "table" | "database" | "cache";
+    /** Tells which values tasks got when they were started. The others have no such value. */
     groupsOf?: (tasks: TaskStart[]) => TaskGroup[];
     /** Whether new tasks could start at all. */
     canRedeploy?: boolean;

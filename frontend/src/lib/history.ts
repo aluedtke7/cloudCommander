@@ -8,3 +8,9 @@ export function firstTime(history: History, start: string, step: number): number
   const i = (history ?? []).findIndex((n) => !!n);
   return i < 0 ? undefined : new Date(start).getTime() + i * step * 1000;
 }
+
+/** CloudWatch may be this many steps behind. */
+const late = 2;
+
+/** The number of late, or nothing if there has not been any. */
+export const latestOf = (history: History): number | undefined => (history ?? []).slice(-1 - late).findLast((n) => n !== null) ?? undefined;

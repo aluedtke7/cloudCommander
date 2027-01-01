@@ -220,6 +220,7 @@ test("the entry of every list follows it", () => {
     [{ stageId: "dev", view: "topics" }, { stageId: "dev", view: "topic", topic: "arn" }],
     [{ stageId: "dev", view: "apis" }, { stageId: "dev", view: "api", api: "a", kind: "REST", name: "n", apiStage: "live" }],
     [{ stageId: "dev", view: "tables" }, { stageId: "dev", view: "table", table: "t" }],
+    [{ stageId: "dev", view: "caches" }, { stageId: "dev", view: "cache", cache: "c" }],
     [{ stageId: "dev", view: "databases" }, { stageId: "dev", view: "database", database: "d" }],
     [{ stageId: "dev", view: "secrets" }, { stageId: "dev", view: "secret", secret: "arn" }],
     [{ stageId: "dev", view: "parameters" }, { stageId: "dev", view: "parameter", parameter: "/p" }],

@@ -5,7 +5,7 @@ import type { Route } from "./navigation.svelte";
 import { ownNames } from "./ownNames.svelte";
 
 /** The services with views of their own, in the order in which the search shows them. */
-export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "dynamodb", "rds", "apigateway", "sns", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
+export const awsServices = ["stepfunctions", "ecs", "lambda", "ecr", "ec2", "dynamodb", "rds", "elasticache", "apigateway", "sns", "sqs", "parameters", "secrets", "dashboards", "logs"] as const;
 export type AwsService = (typeof awsServices)[number];
 
 /** The AWS service a view belongs to. The logs of tasks are reached from others. */
@@ -42,6 +42,9 @@ export function serviceOf(view: Route["view"] | undefined): AwsService | undefin
     case "databases":
     case "database":
       return "rds";
+    case "caches":
+    case "cache":
+      return "elasticache";
     case "apis":
     case "api":
     case "apiRequests":
@@ -93,6 +96,8 @@ export function titleOf(route: Route): string {
       return "DynamoDB";
     case "databases":
       return "RDS";
+    case "caches":
+      return "ElastiCache";
     case "apis":
       return "API Gateway";
     case "secrets":
@@ -130,6 +135,8 @@ export function titleOf(route: Route): string {
       return route.table;
     case "database":
       return nameOf(route.database);
+    case "cache":
+      return nameOf(route.cache);
     case "parameter":
       return route.parameter;
     case "secret":
@@ -151,7 +158,7 @@ export function iconOf(route: Route): IconName {
   if (route.view === "logs") return "lines";
   if (route.view === "ownDashboard") return "dashboard";
   if (route.view === "taskDefinitions" || route.view === "taskDefinition" || route.view === "definitionRevisions") return "document";
-  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", dynamodb: "table", rds: "database", apigateway: "api", sns: "topic", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
+  const icons = { stepfunctions: "flow", ecs: "box", lambda: "lambda", ecr: "layers", ec2: "server", dynamodb: "table", rds: "database", elasticache: "memory", apigateway: "api", sns: "topic", sqs: "queue", parameters: "parameter", secrets: "secret", dashboards: "dashboard", logs: "lines" } as const;
   const service = serviceOf(route.view);
   return service ? icons[service] : "key";
 }
@@ -179,6 +186,8 @@ export function routeTo(stageId: string, { kind, id, name, parent }: Resource): 
       return { stageId, view: "topic", topic: id };
     case Kind.Table:
       return { stageId, view: "table", table: id };
+    case Kind.Cache:
+      return { stageId, view: "cache", cache: id };
     case Kind.Database:
       return { stageId, view: "database", database: id };
     case Kind.API:
@@ -219,6 +228,8 @@ export function resourceOf(route: Route | undefined): Resource | undefined {
       return { kind: Kind.Topic, id: route.topic, name: nameOf(route.topic), parent: "" };
     case "table":
       return { kind: Kind.Table, id: route.table, name: route.table, parent: "" };
+    case "cache":
+      return { kind: Kind.Cache, id: route.cache, name: nameOf(route.cache), parent: "" };
     case "database":
       return { kind: Kind.Database, id: route.database, name: nameOf(route.database), parent: isCluster(route.database) ? "cluster" : "" };
     case "api":
@@ -258,6 +269,7 @@ const fields: Record<Route["view"], string[]> = {
   apis: [],
   tables: [],
   databases: [],
+  caches: [],
   dashboards: [],
   logGroups: [],
   executions: ["stateMachine"],
@@ -277,6 +289,7 @@ const fields: Record<Route["view"], string[]> = {
   table: ["table"],
   items: ["table"],
   database: ["database"],
+  cache: ["cache"],
   api: ["api", "kind", "name"],
   apiRequests: ["api", "kind", "name", "apiStage"],
   parameterComparison: ["folder", "other"],

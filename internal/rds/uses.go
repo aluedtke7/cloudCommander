@@ -25,7 +25,7 @@ func partOf(value string) string {
 	if secretName.MatchString(value) {
 		return value
 	}
-	return strings.ToLower(strings.Join(hostName.FindAllString(value, -1), " "))
+	return uses.HostsIn(value, hostName)
 }
 
 func namesOf(context.Context, string) (uses.Names, error) {
@@ -37,10 +37,7 @@ func namesOf(context.Context, string) (uses.Names, error) {
 // rely on what it has read a moment ago.
 func (s *Service) Uses(ctx context.Context, stageID string, hosts []string, secret string, fresh bool) (uses.Uses, error) {
 	found, err := s.uses.Find(ctx, stageID, fresh, func(r uses.Reference) (string, bool) {
-		if isSecret(r, secret) {
-			return "", true
-		}
-		return "", !r.AtStart && slices.ContainsFunc(strings.Fields(r.Value), func(host string) bool { return slices.Contains(hosts, host) })
+		return "", isSecret(r, secret) || r.HasHost(hosts)
 	})
 	found.Uses = merged(found.Uses)
 	return found, err

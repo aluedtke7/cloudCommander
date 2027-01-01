@@ -1,9 +1,8 @@
 import { Kind, Setting, type Database, type Filter, type Maintenance, type Numbers, type Pending, type Snapshot, type Storage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/rds";
+import { latestOf } from "../lib/history";
 import type { Key } from "../lib/i18n";
 import { percent } from "../lib/localized";
 import { t } from "../lib/preferences.svelte";
-
-type History = (number | null)[] | null | undefined;
 
 /** An instance on its own, or a cluster with its instances. */
 export type Group = { first: Database; members: Database[] };
@@ -70,12 +69,6 @@ export function snapshotName(database: string, at: Date, most: number): string {
   const time = `-${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}`;
   return database.slice(0, most - time.length).replace(/-$/, "") + time;
 }
-
-/** CloudWatch may be this many steps behind. */
-const late = 2;
-
-/** The number of late, or nothing if the database has not reported any. */
-export const latestOf = (history: History): number | undefined => (history ?? []).slice(-1 - late).findLast((n) => n !== null) ?? undefined;
 
 /** The connections of all instances of a cluster, or nothing if none is known. */
 export function connectionsOf(members: (Numbers | undefined)[]): number | undefined {

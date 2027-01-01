@@ -5,6 +5,7 @@
   import { BesideList } from "../lib/besideList.svelte";
   import Button from "../lib/Button.svelte";
   import { bytes } from "../lib/format";
+  import { latestOf } from "../lib/history";
   import Icon from "../lib/Icon.svelte";
   import { number, percent } from "../lib/localized";
   import type { Route } from "../lib/navigation.svelte";
@@ -18,7 +19,7 @@
   import { stages } from "../lib/stages.svelte";
   import ViewHeader from "../lib/ViewHeader.svelte";
   import { usePane } from "../lib/workspace.svelte";
-  import { connectionsOf, engineText, freeShare, groupsOf, hasKind, isBusy, isLow, isStopped, latestOf, maintenanceText, visibleOf } from "./databases";
+  import { connectionsOf, engineText, freeShare, groupsOf, hasKind, isBusy, isLow, isStopped, maintenanceText, visibleOf } from "./databases";
   import { changes } from "./changes.svelte";
   import DatabaseStatus from "./DatabaseStatus.svelte";
   import { filterOf } from "./filter";

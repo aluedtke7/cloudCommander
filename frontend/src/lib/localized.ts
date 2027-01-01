@@ -22,6 +22,11 @@ export function percent(value: number | null | undefined): string {
   return value == null ? "–" : `${value.toLocaleString(preferences.view.activeLanguage, { maximumFractionDigits: 0 })} %`;
 }
 
+/** Writes a percentage with a decimal, where small differences matter. */
+export function precisePercent(value: number | null | undefined): string {
+  return value == null ? "–" : `${value.toLocaleString(preferences.view.activeLanguage, { maximumFractionDigits: 1 })} %`;
+}
+
 /** Writes how long something took, or has been running until now. */
 export function lasted({ started, stopped }: { started: string | null; stopped: string | null }): string {
   if (!started) return "";

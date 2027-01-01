@@ -29,6 +29,8 @@ export const scenes = [
   { name: "dynamodb-change", window: wide(tab(r.items("prod"))), act: `find("button", "Query").click(); await wait(500); document.querySelector("tbody tr").click(); await wait(200); find("button", "Change").click(); await wait(400); const field = document.querySelector("dialog textarea"); field.value = field.value.replace("FAILED", "OPEN").replace('"express": true', '"retryCount": 0'); field.dispatchEvent(new Event("input", { bubbles: true })); await wait(500)` },
   { name: "rds", window: wide(tab(beside(r.databases("prod"), r.database("prod"), 0.5), linked)) },
   { name: "rds-restart", window: wide(tab(r.database("prod"))), act: `find("button", "Restart").click(); await wait(300); document.querySelector("dialog [type=checkbox]").click(); await wait(300)` },
+  { name: "elasticache", window: wide(tab(beside(r.caches("prod"), r.cache("prod"), 0.48), linked)) },
+  { name: "elasticache-failover", window: wide(tab(r.cache("prod"))), act: `find("button", "Test failover").click(); await wait(400)` },
   { name: "api-gateway", window: wide(tab(beside(r.apis("prod"), r.api("prod"), 0.45), linked)) },
   { name: "api-calls", window: wide(tab(r.apiRequests("prod"))), act: `document.querySelector("tbody tr").click(); await wait(600)` },
   { name: "sns", window: wide(tab(beside(r.topics("prod"), r.topic("prod"), 0.45), linked)) },

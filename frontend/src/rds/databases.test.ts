@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { Database, Maintenance, Numbers, Pending, Snapshot, Storage } from "../../bindings/github.com/aluedtke7/cloudCommander/internal/rds";
-import { canReboot, connectionsOf, engineText, freeShare, gigabyte, groupsOf, hasKind, isBusy, isLow, isReady, isSnapshotName, latestOf, maintenanceText, pendingText, snapshotName, snapshotNamed, snapshotText, snapshotTone, statusText, visibleOf } from "./databases";
+import { canReboot, connectionsOf, engineText, freeShare, gigabyte, groupsOf, hasKind, isBusy, isLow, isReady, isSnapshotName, maintenanceText, pendingText, snapshotName, snapshotNamed, snapshotText, snapshotTone, statusText, visibleOf } from "./databases";
 
 vi.mock("../../bindings/github.com/aluedtke7/cloudCommander/internal/rds", () => ({ Kind: { KindLow: "low", KindMaintenance: "maintenance", KindStopped: "stopped" }, Setting: { SettingStandby: "standby" } }));
 vi.mock("../lib/preferences.svelte", () => ({ t: (key: string, values?: Record<string, string>) => [key, ...Object.values(values ?? {})].join(" ") }));
@@ -57,11 +57,7 @@ test("names engines and statuses", () => {
   expect(["available", "stopped", "failed", "inaccessible-encryption-credentials", "rebooting"].map((status) => isBusy(database("a", { status })))).toEqual([false, false, false, false, true]);
 });
 
-test("only takes numbers of late", () => {
-  expect(latestOf([1, 2, null, null])).toBe(2);
-  expect(latestOf([1, null, null, null])).toBeUndefined();
-  expect(latestOf([5, 0])).toBe(0);
-  expect(latestOf(null)).toBeUndefined();
+test("adds the connections of the instances", () => {
   const n = (connections: (number | null)[]) => ({ cpu: null, connections }) as Numbers;
   expect([connectionsOf([n([3]), undefined, n([4])]), connectionsOf([undefined])]).toEqual([7, undefined]);
 });

@@ -47,6 +47,9 @@ function pageOf(region: string, place: ConsolePlace): string | undefined {
       return `/sns/v3/home?${inRegion}#/topic/${place.topic}`;
     case "table":
       return `/dynamodbv2/home?${inRegion}#table?name=${encoded(place.table)}`;
+    case "cache":
+      // The address of others depends on more than their ARN, so they lead to the overview.
+      return `/elasticache/home?${inRegion}#/${place.cache.includes(":replicationgroup:") ? `redis/${nameOf(place.cache)}` : ""}`;
     case "database":
       return `/rds/home?${inRegion}#database:id=${nameOf(place.database)};is-cluster=${place.database.includes(":cluster:")}`;
     case "api": {

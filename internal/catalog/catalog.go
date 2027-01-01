@@ -33,6 +33,8 @@ const (
 	Table Kind = "table"
 	// Database is an instance or a cluster of RDS.
 	Database Kind = "database"
+	// Cache is a cache of ElastiCache.
+	Cache Kind = "cache"
 	// TaskDefinition is a family of revisions.
 	TaskDefinition Kind = "taskDefinition"
 )

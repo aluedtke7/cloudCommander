@@ -364,6 +364,42 @@ function databaseDetails(stage, id) {
   };
 }
 
+// ElastiCache
+
+const cacheArn = (stage, name, kind = "replicationgroup") => arn("elasticache", stage, `${kind}:${name}`);
+function caches(stage) {
+  const cache = (name, engine, version, rest = {}) => ({ arn: cacheArn(stage, name), name, form: "group", engine, version, status: "available", shards: 1, nodes: [], ...rest });
+  const nodes = (name, shards, each) => Array.from({ length: shards * each }, (_, i) => {
+    const shard = String(Math.floor(i / each) + 1).padStart(4, "0");
+    return { cluster: shards > 1 ? `${name}-${shard}-00${(i % each) + 1}` : `${name}-00${i + 1}`, id: "0001", shard, role: i % each ? "replica" : "primary", zone: `${region}${"ab"[i % 2]}` };
+  });
+  return [
+    cache("cart", "valkey", "8.1", { nodes: nodes("cart", 1, 2) }), cache("catalog", "valkey", "8.1", { shards: 2, nodes: nodes("catalog", 2, 2) }),
+    cache("legacy-pages", "memcached", "1.6.22", { arn: cacheArn(stage, "legacy-pages", "cluster"), form: "cluster", shards: 0, nodes: [1, 2, 3].map((i) => ({ cluster: "legacy-pages", id: `000${i}`, shard: "", role: "", zone: `${region}a` })) }),
+    cache("pricing", "valkey", "8.1", { arn: cacheArn(stage, "pricing", "serverlesscache"), form: "serverless", shards: 0 }), cache("rate-limits", "redis", "7.1.0", { status: "modifying", nodes: nodes("rate-limits", 1, 2) }),
+    cache("search-suggest", "redis", "7.1.0", { nodes: nodes("search-suggest", 1, 1) }), cache("sessions", "redis", "7.1.0", { shards: 3, nodes: nodes("sessions", 3, 2) }),
+  ];
+}
+const cacheLoad = { cart: [41, 98.2], catalog: [98, 71.4], "legacy-pages": [63, 88], pricing: [0, 94.7], "rate-limits": [9, 99.1], "search-suggest": [55, 91.3], sessions: [48, 97.5] };
+function cacheNumbers(name) {
+  const [memory, hits] = cacheLoad[name];
+  const none = Array.from({ length: 36 }, () => null), zero = none.map(() => 0);
+  const falling = name === "catalog";
+  const ending = (values, last) => [...values.slice(0, -1), last];
+  return {
+    memory: name === "pricing" ? none : falling ? zero.map((_, i) => Math.min(98, 74 + i * 1.3)) : ending(curve(`${name}m`, 36, memory, 3), memory), bytes: name === "pricing" ? zero.map((_, i) => (1.1 + i / 360) * 1024 ** 3) : none,
+    hitRate: falling ? zero.map((_, i) => (i < 20 ? 96 - (i % 3) * 0.4 : 96 - (i - 19) * 1.54)) : ending(curve(`${name}h`, 36, hits, 1).map((n) => Math.min(99.8, n)), hits), evictions: falling ? zero.map((_, i) => (i < 20 ? 0 : 130 + i * 4.8)) : name === "legacy-pages" ? zero.map((_, i) => (i === 9 ? 12 : 0)) : zero,
+    pressure: falling ? { since: ago(80 * minute), earlier: false, before: 95.7, after: 83.1 } : null,
+  };
+}
+function cacheDetails(stage, id) {
+  const cache = caches(stage).find((c) => c.arn === id);
+  return {
+    cache, description: "", created: ago(500 * day), shards: Array.from({ length: cache.shards }, (_, i) => ({ id: `000${i + 1}`, slots: cache.shards > 1 ? `${i * 8192}-${i * 8192 + 8191}` : "", status: "available" })), endpoint: `clustercfg.${cache.name}.example.euc1.cache.amazonaws.com`, readerEndpoint: "", port: 6379, readerPort: 0, hosts: [],
+    nodeType: "cache.r7g.large", failover: true, zones: true, policy: "allkeys-lru", encryptedStored: true, encryptedMoving: true, kmsKey: "", login: true, autoUpgrade: true, backup: { days: 3, window: "02:00-03:00" }, maintenanceWindow: "sun:03:00-sun:04:00", logGroups: [`/elasticache/${cache.name}/slow-log`], needsRestart: false, limits: null, clusterError: "", policyError: "",
+  };
+}
+
 // API Gateway
 
 function apiStages(stage) {
@@ -520,6 +556,7 @@ function resources(stage, kind) {
     case "taskDefinition": return list(families, (n) => n);
     case "secret": return list(secrets(stage).filter((s) => !s.deleted).map((s) => s.name), (n) => secretArn(stage, n));
     case "topic": return list(topics(stage).map((t) => t.name), (n) => topicArn(stage, n));
+    case "cache": return caches(stage).map((c) => ({ kind, id: c.arn, name: c.name, parent: "" }));
     case "database": return databases(stage).map((d) => ({ kind, id: d.arn, name: d.name, parent: d.isCluster ? "cluster" : "" }));
     case "table": return list(tables(stage).map((t) => t.name), (n) => n);
     case "api": return [...new Map(apiStages(stage).map((a) => [a.id, { kind, id: a.id, name: a.name, parent: a.kind }])).values()];
@@ -554,6 +591,8 @@ export const routes = {
   items: (stageId, name = "orders") => ({ stageId, view: "items", table: name }),
   databases: (stageId) => ({ stageId, view: "databases" }),
   database: (stageId, name = "inventory", kind = "db") => ({ stageId, view: "database", database: databaseArn(stageId, name, kind) }),
+  caches: (stageId) => ({ stageId, view: "caches" }),
+  cache: (stageId, name = "catalog", kind) => ({ stageId, view: "cache", cache: cacheArn(stageId, name, kind) }),
   apis: (stageId) => ({ stageId, view: "apis" }),
   api: (stageId, name = "shop-api") => ({ stageId, view: "api", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
   apiRequests: (stageId, name = "shop-api") => ({ stageId, view: "apiRequests", api: hex(name, 10), kind: "REST", name, apiStage: "live" }),
@@ -696,6 +735,18 @@ const answers = (scene) => ({
     const value = draft.attributes.find((a) => a.name === key)?.value;
     if (value === undefined) return { answer: "no", reason: "missing", key };
     return wanted.includes(value) ? { answer: "yes", reason: "", key: "" } : { answer: "no", reason: "different", key };
+  }),
+  "elasticache.Caches": (stage) => ({ caches: caches(stage), clustersError: "", serverlessError: "" }),
+  "elasticache.Filter": () => ({ kinds: [], ...noFilter }),
+  "elasticache.Numbers": (_, asked) => asked.map(({ name }) => cacheNumbers(name)),
+  "elasticache.Details": cacheDetails,
+  "elasticache.Uses": (stage) => {
+    const use = (kind, name, arn, variable) => ({ kind, arn, name, cluster: kind === "service" ? cluster(stage) : "", variables: [variable], atStart: false, selector: "", tasks: [] });
+    return { uses: [use("service", "shop-api", serviceArn(stage, "shop-api"), "CACHE_URL"), use("service", "shop-web", serviceArn(stage, "shop-web"), "REDIS_HOST"), use("function", "sync-prices", functionArn(stage, "sync-prices"), "CACHE_HOST")], error: "" };
+  },
+  "elasticache.Activity": (_, { name, nodes }) => ({
+    ...cacheNumbers(name), connections: curve(`${name}n`, 36, 340, 20), start: ago(3 * hour), step: 300,
+    nodes: nodes.map(({ role }, i) => ({ memory: cacheLoad[name][0] - Math.floor(i / 2), cpu: role === "replica" ? 12 - i / 2 : 44 - i * 2, lag: role === "replica" ? 0.3 - i / 20 : null, role })),
   }),
   "rds.Databases": (stage) => ({ databases: databases(stage), clustersError: "", maintenanceError: "" }),
   "rds.Filter": () => ({ kinds: [], ...noFilter }),

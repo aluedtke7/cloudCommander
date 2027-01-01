@@ -14,6 +14,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/ec2"
 	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
+	"github.com/aluedtke7/cloudCommander/internal/elasticache"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/parameters"
@@ -66,6 +67,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	var apis *apigateway.Service
 	var tables *dynamodb.Service
 	var databases *rds.Service
+	var caches *elasticache.Service
 	service := signin.New(signin.Options{
 		Stages:      stages,
 		Secrets:     secret.NewVault(secret.Keychain{Service: keychainEntry}),
@@ -87,6 +89,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 				apis.Forget()
 				tables.Forget()
 				databases.Forget()
+				caches.Forget()
 			}
 			app.Event.Emit(stagesChangedEvent, views)
 		},
@@ -131,11 +134,15 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without API Gateway filters", "error", err)
 	}
-	// What uses parameters, secrets, tables and databases.
+	// What uses parameters, secrets, tables, databases and caches.
 	settingUses := []uses.Source{containers.References, functions.References}
 	databases, err = rds.New(service.Config, service.Allow, settingUses, filepath.Join(configDir, "database-filters.json"))
 	if err != nil {
 		app.Logger.Error("start without RDS filters", "error", err)
+	}
+	caches, err = elasticache.New(service.Config, service.Allow, settingUses, filepath.Join(configDir, "cache-filters.json"))
+	if err != nil {
+		app.Logger.Error("start without ElastiCache filters", "error", err)
 	}
 	tables, err = dynamodb.New(service.Config, service.Allow, append(slices.Clone(settingUses), stepFunctions.TableReferences), dynamodb.Paths{
 		Filters: filepath.Join(configDir, "table-filters.json"), Queries: filepath.Join(configDir, "table-queries.json"),
@@ -157,7 +164,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	if err != nil {
 		app.Logger.Error("start without dashboards", "error", err)
 	}
-	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, topics, apis, tables, databases, boards), filepath.Join(configDir, "favourites.json"),
+	names, err = catalog.New(resourceSources(stepFunctions, containers, containerLogs, functions, images, servers, queues, parameterStore, secrets, topics, apis, tables, databases, caches, boards), filepath.Join(configDir, "favourites.json"),
 		func(all []catalog.Favourite) { app.Event.Emit(favouritesChangedEvent, all) })
 	if err != nil {
 		app.Logger.Error("start without favourites", "error", err)
@@ -177,6 +184,7 @@ func addStages(app *application.App, windows *Windows, configDir string) {
 	app.RegisterService(application.NewService(apis))
 	app.RegisterService(application.NewService(tables))
 	app.RegisterService(application.NewService(databases))
+	app.RegisterService(application.NewService(caches))
 	app.RegisterService(application.NewService(boards))
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go service.Run(app.Context(), windows.settings.Get().Settings.RenewSignIns)

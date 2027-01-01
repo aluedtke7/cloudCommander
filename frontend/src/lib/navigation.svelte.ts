@@ -16,7 +16,7 @@ export type LogTarget = {
 
 /** What a view shows. */
 export type Route = { stageId: string } & (
-  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "topics" | "apis" | "tables" | "databases" | "queues" | "parameters" | "secrets" | "dashboards" | "logGroups" }
+  | { view: "stage" | "stateMachines" | "clusters" | "taskDefinitions" | "functions" | "repositories" | "instances" | "topics" | "apis" | "tables" | "databases" | "caches" | "queues" | "parameters" | "secrets" | "dashboards" | "logGroups" }
   | { view: "executions"; stateMachine: string }
   /**
    * With data, it shows what went into that step and what came out; "" stands for the whole execution.
@@ -46,6 +46,8 @@ export type Route = { stageId: string } & (
   | { view: "table"; table: string }
   /** An instance or a cluster of RDS, by its ARN. */
   | { view: "database"; database: string }
+  /** A cache of ElastiCache, by its ARN. */
+  | { view: "cache"; cache: string }
   /** Finds items of a table. */
   | { view: "items"; table: string }
   /** The calls of an API stage, from its access log. */

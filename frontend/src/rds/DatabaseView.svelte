@@ -6,6 +6,7 @@
   import Button from "../lib/Button.svelte";
   import { toPoints } from "../lib/chart";
   import { bytes, dateTime, nameOf } from "../lib/format";
+  import { latestOf } from "../lib/history";
   import Icon from "../lib/Icon.svelte";
   import LineChart from "../lib/LineChart.svelte";
   import { number, percent, period } from "../lib/localized";
@@ -21,7 +22,7 @@
   import Warning from "../lib/Warning.svelte";
   import Uses from "../uses/Uses.svelte";
   import { usePane } from "../lib/workspace.svelte";
-  import { engineText, freeShare, gigabyte, isBusy, isLow, latestOf, leastShare, isUnfinished, maintenanceText, pendingText, snapshotNamed, snapshotText, snapshotTone } from "./databases";
+  import { engineText, freeShare, gigabyte, isBusy, isLow, leastShare, isUnfinished, maintenanceText, pendingText, snapshotNamed, snapshotText, snapshotTone } from "./databases";
   import { changes } from "./changes.svelte";
   import DatabaseActions from "./DatabaseActions.svelte";
   import DatabaseStatus from "./DatabaseStatus.svelte";

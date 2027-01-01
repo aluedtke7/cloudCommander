@@ -12,6 +12,7 @@ import (
 	"github.com/aluedtke7/cloudCommander/internal/ec2"
 	"github.com/aluedtke7/cloudCommander/internal/ecr"
 	"github.com/aluedtke7/cloudCommander/internal/ecs"
+	"github.com/aluedtke7/cloudCommander/internal/elasticache"
 	"github.com/aluedtke7/cloudCommander/internal/lambda"
 	"github.com/aluedtke7/cloudCommander/internal/logs"
 	"github.com/aluedtke7/cloudCommander/internal/parameters"
@@ -23,7 +24,7 @@ import (
 )
 
 // resourceSources lets the catalog list what the AWS services know.
-func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, topics *sns.Service, apis *apigateway.Service, tables *dynamodb.Service, databases *rds.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
+func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, containerLogs *logs.Service, functions *lambda.Service, images *ecr.Service, servers *ec2.Service, queues *sqs.Service, settings *parameters.Service, secrets *secretsmanager.Service, topics *sns.Service, apis *apigateway.Service, tables *dynamodb.Service, databases *rds.Service, caches *elasticache.Service, boards *dashboards.Service) map[catalog.Kind]catalog.Source {
 	return map[catalog.Kind]catalog.Source{
 		catalog.StateMachine: source(machines.StateMachines, func(m stepfunctions.StateMachine) catalog.Resource {
 			return catalog.Resource{Kind: catalog.StateMachine, ID: m.ARN, Name: m.Name}
@@ -66,6 +67,9 @@ func resourceSources(machines *stepfunctions.Service, containers *ecs.Service, c
 		}),
 		catalog.Table: source(tables.Names, func(name string) catalog.Resource {
 			return catalog.Resource{Kind: catalog.Table, ID: name, Name: name}
+		}),
+		catalog.Cache: source(caches.Names, func(c elasticache.Cache) catalog.Resource {
+			return catalog.Resource{Kind: catalog.Cache, ID: c.ARN, Name: c.Name}
 		}),
 		catalog.Database: source(databases.Names, func(d rds.Database) catalog.Resource {
 			resource := catalog.Resource{Kind: catalog.Database, ID: d.ARN, Name: d.Name}
